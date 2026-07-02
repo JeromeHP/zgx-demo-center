@@ -1,0 +1,9 @@
+FROM ./models/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf
+TEMPLATE """{{- range .Messages }}<|{{ .Role }}|>
+{{ .Content }}</s>
+{{ end }}<|assistant|>
+"""
+PARAMETER stop </s>
+PARAMETER stop <|user|>
+PARAMETER stop <|system|>
+PARAMETER temperature 0.3
