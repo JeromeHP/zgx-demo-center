@@ -2,6 +2,7 @@
 # Internal project source-of-truth: S3 buckets, HP-SSO/SharePoint notes, CWC
 # rollout plans, roadmap, internal names. Not needed to run the demos.
 demos/STATE.md
+CLAUDE.md
 
 # ── Model weights (downloaded at install time into each demo's models/) ──────
 # These are large (tens of GB) and pulled fresh by the installers — never commit.

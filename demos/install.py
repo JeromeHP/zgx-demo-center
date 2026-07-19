@@ -279,9 +279,12 @@ def phase_preflight(flags: Flags) -> None:
 
     # 8. wmctrl — start_demo_center.sh forces the kiosk window fullscreen with
     # `wmctrl -b add,fullscreen`. Without it the launcher opens but never goes
-    # fullscreen. Hard check (same pattern as Docker) — installed by
-    # setup-prereqs.sh alongside xdotool.
-    if _cmd_ok(["wmctrl", "-m"]):
+    # fullscreen. Installed by setup-prereqs.sh alongside xdotool.
+    # Check that the binary is *present* (shutil.which, like the browser check),
+    # NOT `wmctrl -m` — that queries the running window manager over $DISPLAY and
+    # fails "Cannot open display" under headless/SSH installs even though wmctrl
+    # is installed. Whether a display is up is a launch-time concern, not install.
+    if shutil.which("wmctrl"):
         log_check("wmctrl available")
     else:
         msg = (

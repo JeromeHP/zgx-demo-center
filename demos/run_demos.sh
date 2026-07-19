@@ -13,9 +13,22 @@ LOG_DIR="$DEMO_DIR/logs"
 mkdir -p "$LOG_DIR"
 LOG_HTML="$LOG_DIR/demo_launcher.log"
 LOG_API="$LOG_DIR/demo_api.log"
-# Show localhost in the URLs, not the LAN IP (hostname -I) — the end user's
-# browser can't reach that, it only causes confusion.
+# On-box access is localhost; remote is the tailnet address printed at startup.
+# Both work with no forwarding because every server binds 0.0.0.0. See RUNBOOK.md
+# "Access" (incl. why not to route demos through VS Code auto-forwarding).
 HOST_IP="localhost"
+# Resolve the tailnet address at runtime (never hard-code it). Empty if Tailscale
+# is down — then only the on-box localhost URL is shown.
+TS_IP=""; TS_DNS=""
+if command -v tailscale >/dev/null 2>&1; then
+    TS_IP="$(tailscale ip -4 2>/dev/null | head -1)"
+    # Must be .Self.DNSName — grepping the first "DNSName" can hit a peer.
+    # No jq => skip it; the IP URL below always works.
+    if command -v jq >/dev/null 2>&1; then
+        TS_DNS="$(tailscale status --json 2>/dev/null \
+            | jq -r '.Self.DNSName // empty' | sed 's/\.$//')"
+    fi
+fi
 
 # Pin the interpreter — a bare `python3` can resolve to a conda env and drift
 # the whole stack onto the wrong Python. Fall back to PATH only if absent.
@@ -89,6 +102,16 @@ printf '  │%-63s│\n' ""
 printf '  │%-63s│\n' "  ZGX Performance Lab runs separately on port 8080"
 printf '  └'; printf '─%.0s' $(seq "$BAR"); printf '┘\n'
 echo ""
+if [ -n "$TS_IP" ]; then
+    echo "  Remote access (tailnet — from any device on the tailnet, no forwarding):"
+    echo "     ▶  http://$TS_IP:$DEMO_PORT/$DEMO_FILE"
+    [ -n "$TS_DNS" ] && echo "     (or via MagicDNS if enabled: http://$TS_DNS:$DEMO_PORT/$DEMO_FILE)"
+    echo ""
+else
+    echo "  Remote access: Tailscale not detected — start it (sudo tailscale up) to"
+    echo "  reach the launcher from other tailnet devices without VS Code forwarding."
+    echo ""
+fi
 echo "  Press Ctrl+C to stop."
 echo ""
 

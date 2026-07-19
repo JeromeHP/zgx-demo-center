@@ -9,34 +9,19 @@ need to survive reboots. Accessed **remotely** (no monitor attached).
 
 ---
 
-## Setup deltas — changes needed to install this way (Projects + headless)
+## Setup delta — the `~/demos` symlink
 
-The bundle assumes it lives at `~/demos` and runs on a Nano with a monitor. We
-keep it in `~/Projects/` (for git) and run headless, which required two changes:
+We keep the repo in `~/Projects/` for git, but `run_demos.sh` and
+`start_demo_center.sh` hardcode `$HOME/demos` (`install.py` doesn't). Create the
+symlink **before installing** or Phase 5 fails with
+`zgx-demo-launcher.html not found`:
 
-1. **Run the installer with `--skip-preflight`.** Preflight hard-stops on Chromium
-   and `wmctrl`, which are display-only (the on-device fullscreen kiosk we don't
-   use). `--skip-preflight` bypasses that gate; all the checks that matter (GPU,
-   Docker, disk, network, Ollama) were separately confirmed green.
-   ```bash
-   bash ~/demos/install.sh --skip-preflight
-   ```
+```bash
+ln -s ~/Projects/zgx-demo-center/demos ~/demos     # one-time
+```
 
-2. **Create the `~/demos` symlink BEFORE installing / launching.** `install.py` is
-   location-independent (`REPO_ROOT = __file__`-relative), but the **shell scripts
-   are not** — `run_demos.sh` hardcodes `DEMO_DIR="$HOME/demos"` and
-   `start_demo_center.sh` hardcodes `RUN_DEMOS="$HOME/demos/run_demos.sh"`. Without
-   the symlink, install **Phase 5 fails** with
-   `ERROR: zgx-demo-launcher.html not found in /home/<user>/demos`.
-   ```bash
-   ln -s ~/Projects/zgx-demo-center/demos ~/demos     # one-time
-   ```
-   It's just a pointer (real files stay in Projects); it dangles if Projects is
-   moved/renamed (re-create it), and `rm ~/demos` removes only the pointer.
-
-> Cleaner long-term alternative (not done, to keep the vendored HP scripts
-> identical to their canonical repo): edit `run_demos.sh` / `start_demo_center.sh`
-> to derive their dir from the script location instead of `$HOME/demos`.
+Re-create it if `~/Projects` moves. Fixing the scripts to derive their dir from
+`$0` would remove the need, but diverges from the canonical HP scripts.
 
 
 ---
@@ -51,7 +36,7 @@ stacks.
 One-time heavy install (already done): miniforge/conda env `zgx`, Python deps,
 Ollama models (`llama3.1:70b`, `nomic-embed-text`), native asset staging
 (`~/yolov8s.onnx`, `~/zgx_videos`), TRT engine build (`~/yolov8s.trt`), and all
-demo Docker images. Re-run with `bash demos/install.sh --skip-preflight`.
+demo Docker images. Re-run with `bash demos/install.sh` (~10 min when warm).
 
 ---
 
@@ -80,20 +65,19 @@ Docker containers, so they persist independently of `run_demos.sh`.
 
 ## Access
 
-Two ways in, both over the tailnet — nothing to forward manually:
+**Nothing needs forwarding.** Every server binds `0.0.0.0` and the launcher and
+demo frontends derive their URLs from `window.location.hostname`, so all demo
+and back-end ports ride whichever host you open the launcher on.
 
-- **Direct (recommended):** browse to the device's tailnet address on **:8085**
-  (`/zgx-demo-launcher.html`). Every server binds `0.0.0.0` and the launcher
-  builds demo URLs from `window.location.hostname`, so all iframes ride the same
-  connection.
-- **VS Code Remote-SSH:** open the device in VS Code; it auto-forwards listening
-  ports to your laptop, so you browse `http://localhost:8085/zgx-demo-launcher.html`
-  and manage tunnels in the **Ports** tab.
+- **On-box** (monitor attached): `http://localhost:8085/zgx-demo-launcher.html`
+- **Remote**: same path on the device's tailnet address — `run_demos.sh` prints
+  the exact URL on startup. Use the raw tailnet IP if MagicDNS doesn't resolve.
 
-Caveat (VS Code route only): via `localhost`, the launcher's iframes resolve to
-`localhost:<demoport>`, so each demo's port must be forwarded too. VS Code
-usually auto-detects a port when its container starts; if a demo iframe is blank,
-add it manually in the Ports tab (see map below).
+> **Do NOT deliver demos through VS Code Remote-SSH auto-forwarding.** It only
+> tunnels ports it *detects*, so it routinely misses demo ports and the back-end
+> ports `8083`/`8191`/`8192` that demo frontends call directly — one missed port
+> is a blank iframe or a dead demo. This is the "ports don't forward reliably"
+> symptom. Use VS Code for editing and the terminal only.
 
 ## Port map (authoritative — from launcher PORT_CONFLICTS / PORT_PATHS)
 
@@ -106,12 +90,16 @@ add it manually in the Ports tab (see map below).
 | maritime     | 8000         | /                       | shares 8000                            |
 | pharmacy     | 8000         | /                       | shares 8000                            |
 | pii          | 8000 (+8083) | /app/                   | shares 8000                            |
-| construction | 8091         | /                       |                                        |
-| translation  | 8092         | /                       | manual "Load Models" click in the demo |
+| construction | 8091 (+8191) | /                       | back-end API on **8191**               |
+| translation  | 8092 (+8192) | /                       | back-end API on **8192**; manual "Load Models" click in the demo |
 | medical      | 8090         | /                       | **disabled** — needs Reachy robot      |
 
 > maritime / pharmacy / pii share **:8000** — only one of the three runs at a
 > time; the launcher stops one before starting another on that port.
+>
+> The parenthesised back-end ports (**8083**, **8191**, **8192**) are *not* in
+> the launcher's `PORT_CONFLICTS` map. They resolve automatically when accessed
+> as above; only a forwarding/proxy layer would need them enumerated.
 
 ## Stop / teardown
 
