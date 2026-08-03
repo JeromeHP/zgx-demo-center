@@ -6,7 +6,7 @@ A multi-demo orchestration tool for the HP ZGX Nano (and similar GB10 / Blackwel
 
 Demo Center is a launcher that lets an HP SE walk a customer through several AI demos on a single ZGX Nano without leaving the browser. It boots a static HTML launcher on port 8085 and a small install/launch API on port 8086. Demos themselves run on their own ports (see below) — the launcher knows how to install, start, and link to each one.
 
-All demo source code is vendored directly into this repo. There are no submodules and no runtime clones from external GitHub. After `git clone`, everything you need is on disk.
+All demo source code is vendored directly into the kit. There are no submodules and no runtime clones from external GitHub — once you unzip the bundle, everything you need is on disk.
 
 ## Prerequisites
 
@@ -62,17 +62,20 @@ You install Demo Center from a single download. No git, no tokens, nothing to cl
 5. **Wait — the first install takes a couple of hours.** It downloads a 42 GB AI model, registers the per-demo models with Ollama, builds the vision engine (~15–20 minutes — this is normal, not a hang), and builds the demo containers. It runs **unattended**, so once it's going you can walk away. (If anything required is missing, preflight stops early with a clear message — pointing you back at step 3 — before the long downloads start.)
 6. **Launch it.** When the install finishes, **double-click the "HP ZGX Demo Center" icon on the desktop**. It brings the demos up and opens fullscreen in Chromium (forced fullscreen via `wmctrl`).
 
-### Developer / from-source path
+### Developer path — running the services without a full install
 
-If you want to run from source instead of the bundle, clone and start the launcher directly — this is the **developer** path, not the rep path:
+The bundle above is the **only** way the kit is distributed. This section is for someone who already has the files on the box and wants to start the launcher directly without running the full install.
+
+**The bundle does not have to be unzipped in `$HOME`.** If you unzipped it somewhere else, run the launcher from wherever it landed — `install.sh` and `run_demos.sh` both point `~/demos` at that location on first run:
 
 ```bash
-git clone <your repo URL> ~/demos
-cd ~/demos
-bash run_demos.sh
+cd /wherever/you/unzipped/demos
+bash run_demos.sh          # links ~/demos → this copy, then starts :8085/:8086
 ```
 
-Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher will detect which demos are installed, which need their models pulled, and which are ready to launch. (From-source skips the bundled asset tarballs; you'll need the native assets — `yolov8s.onnx`, `zgx_videos/` — staged separately, or run `./install.sh` which stages them.)
+`~/demos` is a fixed convention, not an accident: demos contributed to the kit hardcode `$HOME/demos/<demo>/...` in their launch scripts and Modelfiles, so the link is what lets the files live anywhere. If `~/demos` already exists and points somewhere else, the scripts **stop with an explanation rather than overwrite it** — they never delete a real directory. See `ensure_demos_link.sh`.
+
+Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher will detect which demos are installed, which need their models pulled, and which are ready to launch. (Starting the services this way skips the install phases, so the native assets — `yolov8s.onnx`, `zgx_videos/` — won't be staged; run `./install.sh` for that.)
 
 ## Architecture
 
@@ -131,12 +134,12 @@ Pipeline Pulse and AI Vision are native (non-Docker) demos developed in this rep
 
 ## Stability and updates
 
-**Reps update by re-downloading the latest `zgx-demo-center-bundle.zip`** from the same link and re-running `./install.sh` (it's safe to re-run — it skips anything already installed). **Developers** update from source with `git pull`:
+**Updating means re-downloading the latest `zgx-demo-center-bundle.zip`** from the same link and re-running `./install.sh` — it's safe to re-run, and skips anything already installed. Unzip the new bundle over the old location, then:
 
 ```bash
 cd ~/demos
-git pull
+./install.sh        # re-stages assets and installs anything new
 bash run_demos.sh   # restart launcher + install server
 ```
 
-Demos are tested as a unit at each commit — pulling latest may change multiple demos at once. If a new demo fails to start, check that its model weights still exist under its `models/` directory; if they were cleared, re-run install from the launcher.
+The kit is released and tested as a unit — a new bundle may change multiple demos at once. If a demo fails to start after an update, check that its model weights still exist under its `models/` directory; if they were cleared, re-run install for that demo from the launcher.

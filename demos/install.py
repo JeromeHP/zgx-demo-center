@@ -305,6 +305,36 @@ def phase_preflight(flags: Flags) -> None:
         log_error(msg)
         failures.append(msg)
 
+    # 10. ~/demos resolves to THIS checkout. install.sh normally guarantees this
+    # before handing off, but install.py can be run directly, and the link can be
+    # clobbered between runs. Demos hardcode $HOME/demos/... by convention, so a
+    # wrong link means we install into one tree and launch from another — which
+    # historically surfaced much later as a confusing "launcher not found" in
+    # phase_start_servers. Name it here instead.
+    demos_link = Path.home() / "demos"
+    try:
+        link_ok = demos_link.resolve() == REPO_ROOT
+    except OSError:
+        link_ok = False
+    if link_ok:
+        log_check(f"~/demos → {REPO_ROOT}")
+    else:
+        actual = "missing"
+        if demos_link.is_symlink() or demos_link.exists():
+            try:
+                actual = str(demos_link.resolve())
+            except OSError:
+                actual = "broken link"
+        msg = (
+            f"~/demos does not point at this checkout (it is: {actual}). The "
+            f"demos hardcode $HOME/demos/... paths, so they would install here "
+            f"({REPO_ROOT}) but launch from there. Fix with:\n"
+            f"      ln -s '{REPO_ROOT}' ~/demos\n"
+            f"    or just run install.sh, which sets it up for you."
+        )
+        log_error(msg)
+        failures.append(msg)
+
     if failures:
         print()
         log_error(f"Preflight failed — {len(failures)} issue(s) must be fixed:")

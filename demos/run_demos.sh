@@ -6,6 +6,16 @@
 
 DEMO_PORT=8085
 API_PORT=8086
+
+# ~/demos must resolve to this checkout before anything else — the developer
+# path skips install.sh, so this is the only place the link gets ensured when
+# running the services directly. See ensure_demos_link.sh for why the path is
+# a fixed convention rather than script-relative.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=ensure_demos_link.sh
+source "$SCRIPT_DIR/ensure_demos_link.sh"
+ensure_demos_link "$SCRIPT_DIR" || exit 1
+
 DEMO_DIR="$HOME/demos"
 DEMO_FILE="zgx-demo-launcher.html"
 API_FILE="demo_install_server.py"

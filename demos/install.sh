@@ -113,6 +113,25 @@ PYTHON_STATUS="✗"
 CONDA_STATUS="✗"
 ZGX_ENV_STATUS="✗"
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Section: ~/demos path
+#
+# Runs FIRST — before any prereq or Python work. Demos hardcode $HOME/demos/...
+# by convention (see ensure_demos_link.sh), so nothing downstream is meaningful
+# until that path resolves here. A conflict is fatal, not a warning: continuing
+# would install into one tree and launch from another.
+# ──────────────────────────────────────────────────────────────────────────────
+log_section "Demo Path"
+
+# shellcheck source=ensure_demos_link.sh
+source "$SCRIPT_DIR/ensure_demos_link.sh"
+if ! ensure_demos_link "$SCRIPT_DIR" "$DRY_RUN"; then
+    log_error "Cannot continue until ~/demos resolves to this checkout."
+    exit 1
+fi
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Section: Prerequisites
 # ──────────────────────────────────────────────────────────────────────────────
@@ -229,7 +248,6 @@ fi
 # ──────────────────────────────────────────────────────────────────────────────
 log_section "Python Orchestrator"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PYTHON_ORCHESTRATOR="$SCRIPT_DIR/install.py"
 
 if $DRY_RUN; then
