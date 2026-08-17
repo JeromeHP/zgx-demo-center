@@ -100,7 +100,7 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 | AI Vision | Native FastAPI + WebSocket + TensorRT | 8094 | Real-time multi-camera object detection. YOLOv8s FP16 on GB10. LLM alert engine (llama3.1:70b). |
 | Maritime Surveillance | Docker, vLLM | 8000 | Aerial-imagery vessel intel via Qwen3-VL 8B FP8. |
 | Clinical Drug Interaction | Docker, Ollama | 8000 | Mixtral-8x7B with RAG over a 302K-record DDI database (ChromaDB). |
-| PII Detection & Masking | Docker, llama-cpp-python (CPU) | 8000 | Side-by-side base TinyLlama vs. fine-tuned Qwen2.5-32B PII detector. |
+| PII Detection & Masking | Docker, Ollama | 8000 | Side-by-side base Qwen2.5-32B vs. fine-tuned Qwen2.5-32B PII detector (~19GB base + ~20GB fine-tuned). Also supports Word/PDF upload with a downloadable redacted document. |
 | Construction Safety | Docker, voice-enabled | 8091 | OSHA Q&A with offline fallback for job-site use. |
 | Document Translation | Python venv, NLLB-200 | 8092 | 54 language pairs, fully on-device. |
 | Robotic Medical Triage | Docker, vLLM + Whisper + Piper | 8090 | Voice triage. Requires a Pollen Robotics Reachy Mini on the same network. |
@@ -110,7 +110,7 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 - The first time you install a Docker-based demo, the launcher will pull the image and download the model weights. Maritime is ~9 GB, Pharmacy ~28 GB, Robotic ~4 GB. Plan accordingly.
 - Model files (`*.gguf`, `*.safetensors`, `*.onnx`, `*.engine`, `*.trt`, `models/` directories) are gitignored. They are not in this repo and never will be — they're downloaded at install time.
 - **The installer pulls the global Ollama models for you.** Ollama itself is installed by `setup-prereqs.sh` (the host-prereq step); then during the install run (Phase 3), `install.sh` pulls `llama3.1:70b` and `nomic-embed-text` automatically — you do not run `ollama pull` by hand. (If you're on the developer path and want them ahead of time, the equivalent manual commands are `ollama pull llama3.1:70b` and `ollama pull nomic-embed-text`.)
-- **Per-demo models are handled by each demo's install.** Container demos download their own weights when the launcher installs them (see sizes above). The `medical-mixtral` (Pharmacy) and the two PII Ollama models (`tinyllama-pii`, `pii-detector`) are downloaded as GGUFs and **registered automatically** by their install steps via `ollama create -f Modelfile` (idempotent — skipped if already registered). The global models, Ollama itself, and the conda env are all automated too — nothing model-related is done by hand.
+- **Per-demo models are handled by each demo's install.** Container demos download their own weights when the launcher installs them (see sizes above). The `medical-mixtral` (Pharmacy) and PII's fine-tuned `pii-detector` are downloaded as GGUFs and **registered automatically** by their install steps via `ollama create -f Modelfile` (idempotent — skipped if already registered); PII's base comparison model (`qwen2.5:32b`) is pulled directly from the Ollama library. The global models, Ollama itself, and the conda env are all automated too — nothing model-related is done by hand.
 
 ## Constraints and known issues
 
@@ -118,14 +118,13 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 - **GPU memory pressure.** llama3.1:70b alone occupies ~42 GB of unified memory. Before launching a vLLM-based demo (Maritime, Robotic), call `/ollama_release` from the launcher to evict resident Ollama models.
 - **INT8 inference is broken on SM 12.1.** The TensorRT calibration scales are silently discarded and the engine falls back to FP16/FP32. Use FP16 baselines only.
 - **TensorRT containers 24.12 and 25.02 fail on GB10.** Use `nvcr.io/nvidia/tensorrt:25.05-py3` for any engine builds. Native engines built with host TRT 10.15.1 are not version-compatible with engines built inside the container — pick one and stick with it per demo.
-- **PII demo runs on CPU only.** GPU-accelerated llama-cpp-python is broken on SM 12.1; a CPU fallback ships in the demo.
 
 ## Credits
 
 Curtis Burkhalter authored the original versions of Maritime, Pharmacy, PII, Construction, Translation, and Robotic Triage. The versions vendored in this repo include modifications for ZGX Nano / GB10 compatibility:
 
 - Pharmacy: ported from llama-cpp-python (broken on SM 12.1) to Ollama, with a 302K-row DDI ChromaDB
-- PII: GPU path replaced with CPU fallback for the same SM 12.1 reason
+- PII: ported from llama-cpp-python (broken on SM 12.1) to Ollama, with a size-matched base-vs-finetuned comparison and Word/PDF upload + redacted-document download
 - Construction: port remapped from 8080 to 8091 to avoid launcher conflicts
 - Translation: port remapped from 8080 to 8092 for the same reason
 - All Docker demos: dynamic-IP detection so they bind to whichever interface the Nano is currently using

@@ -67,21 +67,23 @@ INSTALL_PLANS = {
         "name": "PII Detection & Masking",
         "dir": "pii-demo-containerized-docker",
         "steps": [
-            # Download both GGUFs via the in-repo helper (correct $HOME/demos path,
-            # *.gguf only). Use the zgx env python (has huggingface_hub from
+            # Download the fine-tuned detector GGUF via the in-repo helper (correct
+            # $HOME/demos path). Use the zgx env python (has huggingface_hub from
             # requirements.txt). snapshot_download is itself idempotent.
-            {"label": "Downloading PII models (~22GB — TinyLlama + fine-tuned PII detector GGUFs)", "cmd": "cd {dir} && $HOME/miniforge3/envs/zgx/bin/python3 _dl_models.py",
-             "heartbeat": {"label": "PII models", "path": "{dir}/models", "total_gb": 22}},
-            # Register both with Ollama (host-level; backend reads BASE/FINETUNED model
-            # names from host Ollama). Idempotent guards; cd {dir} so the Modelfiles'
-            # relative `FROM ./models/*.gguf` resolve.
-            {"label": "Registering Ollama model (tinyllama-pii)", "cmd": "ollama list | grep -q '^tinyllama-pii' || (cd {dir} && ollama create tinyllama-pii -f Modelfile.tinyllama-pii)"},
+            {"label": "Downloading fine-tuned PII detector GGUF (~20GB)", "cmd": "cd {dir} && $HOME/miniforge3/envs/zgx/bin/python3 _dl_models.py",
+             "heartbeat": {"label": "PII models", "path": "{dir}/models", "total_gb": 20}},
+            # Register the fine-tuned model with Ollama (host-level; backend reads
+            # BASE/FINETUNED model names from host Ollama). Idempotent guard; cd {dir}
+            # so the Modelfile's relative `FROM ./models/*.gguf` resolves.
             {"label": "Registering Ollama model (pii-detector)", "cmd": "ollama list | grep -q '^pii-detector' || (cd {dir} && ollama create pii-detector -f Modelfile.pii-detector)"},
+            # Base comparison model is a stock Ollama-library model (size-matched to
+            # pii-detector — see backend/main.py's module docstring for why).
+            {"label": "Pulling base comparison model (~19-20GB — qwen2.5:32b)", "cmd": "ollama pull qwen2.5:32b"},
         ],
         "launch_cmd": "cd {dir} && docker compose up -d",
         "port": 8000,
         "port_path": "/app/",
-        "health_url": "http://localhost:8000/",
+        "health_url": "http://localhost:8000/api/health",
         "teardown_strategy": {"type": "docker_compose"},
         "discovery": {"type": "docker_container", "patterns": ["pii"]},
     },

@@ -150,7 +150,60 @@
             color: white;
             border-color: #667eea;
         }
-        
+
+        .upload-zone {
+            border: 2px dashed #ccc;
+            border-radius: 10px;
+            padding: 1.5rem;
+            text-align: center;
+            margin-bottom: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #666;
+            font-size: 0.95rem;
+        }
+
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: #667eea;
+            background: #f5f6ff;
+            color: #333;
+        }
+
+        .upload-zone.has-file {
+            border-style: solid;
+            border-color: #4CAF50;
+            background: #f0fff0;
+        }
+
+        .upload-status {
+            margin-top: 0.5rem;
+            font-size: 0.85rem;
+            color: #555;
+        }
+
+        .download-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 1rem;
+        }
+
+        .download-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .download-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         .text-input {
             width: 100%;
             padding: 1rem;
@@ -410,9 +463,20 @@
                 <button class="sample-btn" onclick="loadSample('sled')">SLED</button>
                 <button class="sample-btn" onclick="loadSample('healthcare')">Healthcare</button>
             </div>
-            <textarea 
-                class="text-input" 
-                id="inputText" 
+            <div class="upload-zone" id="uploadZone">
+                <input type="file" id="fileInput" accept=".docx,.pdf" style="display:none">
+                <div id="uploadPlaceholder">
+                    <strong>Click to upload</strong> or drag and drop a Word (.docx) or PDF document
+                    <div style="font-size:0.8rem;color:#999;margin-top:0.25rem;">Text-layer documents only, max 15MB</div>
+                </div>
+                <div class="upload-status" id="uploadStatus" style="display:none;"></div>
+            </div>
+            <button class="download-btn" id="downloadBtn" style="display:none;" onclick="downloadRedactedDocument()">
+                ⬇ Generate &amp; Download Redacted Document
+            </button>
+            <textarea
+                class="text-input"
+                id="inputText"
                 placeholder="Enter text containing PII (names, phone numbers, SSN, addresses, etc.)..."
             ></textarea>
             <div class="controls">
@@ -436,7 +500,7 @@
             <div class="model-output base-model">
                 <div class="model-header">
                     <span class="model-title">Base Model</span>
-                    <span class="model-badge">TinyLlama</span>
+                    <span class="model-badge" id="baseBadge">Qwen2.5-32B</span>
                 </div>
                 <div class="output-text" id="baseOutput">
                     <span class="output-placeholder">Waiting for input...</span>
@@ -460,7 +524,7 @@
             <div class="model-output finetuned-model">
                 <div class="model-header">
                     <span class="model-title">Finetuned Model</span>
-                    <span class="model-badge">Qwen2.5-32B Finetuned</span>
+                    <span class="model-badge" id="finetunedBadge">pii-detector (Finetuned)</span>
                 </div>
                 <div class="output-text" id="finetunedOutput">
                     <span class="output-placeholder">Waiting for input...</span>
@@ -489,7 +553,7 @@
         
         // Sample texts
         const samples = {
-            federal: `Security Clearance Investigation - Case File FC-2024-08817. Subject: Robert James Whitfield, DOB: 03/15/1982, SSN: 298-44-6173. Current residence: 1847 Sycamore Terrace, Apt 12B, Springfield, VA 22153. Subject holds a GS-13 position at the Department of Energy, Employee ID: DOE-2019-44281. Phone: (202) 586-4307. Email: robert.whitfield@energy.gov. Financial review flagged a $47,250 outstanding balance on credit card Account #4716-XXXX-XXXX-8834. Subject's spouse: Catherine Marie Whitfield, SSN: 412-67-5598, DOB: 07/29/1984.`,
+            federal: `Security Clearance Investigation - Case File FC-2024-08817. Subject: Robert James Whitfield, DOB: 03/15/1982, SSN: 298-44-6173. Current residence: 1847 Sycamore Terrace, Apt 12B, Springfield, VA 22153. Subject holds a GS-13 position at the Department of Energy, Employee ID: DOE-2019-44281. Phone: (202) 586-4307. Email: robert.whitfield@energy.gov. Financial review flagged a $47,250 outstanding balance on credit card Account #4716-XXXX-XXXX-8834. Spouse of subject: Catherine Marie Whitfield, SSN: 412-67-5598, DOB: 07/29/1984.`,
 
             sled: `Incident Report #CDE-IR-2024-03392. Filed by: Principal Donna Vasquez, Employee ID: CDE-T-88214, Lakewood Heights Elementary, 4520 West Colfax Avenue, Lakewood, CO 80215. Phone: (303) 982-4471. Email: donna.vasquez@jeffco.k12.co.us. Parent Kevin Darryl Bressler (DOB: 11/03/1979, Driver License: CO-2018-445672, phone: (720) 331-5587) arrived demanding release of his son Tyler Bressler (Student ID: JC-2022-55918, DOB: 06/22/2016). Ex-wife Angela Marie Thornton (phone: (303) 445-2098, email: angela.thornton@gmail.com, address: 892 Wadsworth Blvd, Apt 4, Lakewood, CO 80214) has sole custody per Court Order #2023-DR-04417.`,
 
@@ -500,14 +564,18 @@
         async function checkConnection() {
             const statusDot = document.getElementById('statusDot');
             const statusText = document.getElementById('statusText');
-            
+
             try {
-                const response = await fetch(`${API_URL}/`);
+                const response = await fetch(`${API_URL}/api/health`);
                 const data = await response.json();
-                
-                statusDot.className = 'status-dot connected';
-                statusText.textContent = 'Connected - Ready';
-                
+
+                const ok = data.status === 'ok';
+                statusDot.className = ok ? 'status-dot connected' : 'status-dot error';
+                statusText.textContent = ok ? 'Connected - Ready' : 'Ollama unreachable';
+
+                if (data.model_base) document.getElementById('baseBadge').textContent = data.model_base;
+                if (data.model_finetuned) document.getElementById('finetunedBadge').textContent = data.model_finetuned + ' (Finetuned)';
+
             } catch (error) {
                 statusDot.className = 'status-dot error';
                 statusText.textContent = 'Disconnected';
@@ -650,18 +718,26 @@ function formatOutput(text) {
         .replace(/\[Employee ID Redacted\]/g, '<span class="pii-tag id">[Employee ID Redacted]</span>')
         .replace(/\[Student ID Redacted\]/g, '<span class="pii-tag id">[Student ID Redacted]</span>')
         
-        // Catch-all: any remaining [Something Redacted] or [Something Something] tags not yet matched
-        .replace(/\[([A-Z][a-z]+(?:\s[A-Z][a-z]+)*(?:\sRedacted)?)\]/g, function(match, inner) {
+        // Catch-all: any remaining [SOMETHING] tag not yet matched above, in
+        // ANY casing style (ALL_CAPS_WITH_UNDERSCORES, Title Case, Mixed
+        // Case...) — the finetuned model doesn't draw from a fixed tag
+        // vocabulary (confirmed: it produces tags like [HOSPITAL_NAME],
+        // [PHYSICIAN_NAME], [NPI_NUMBER] that no fixed whitelist above this
+        // line covers), so this needs to match on shape, not on specific
+        // known words. The previous version only matched Title-Case tags
+        // (`[A-Z][a-z]+`) and silently left ALL_CAPS tags as plain,
+        // uncolored bracket text.
+        .replace(/\[([A-Za-z][A-Za-z0-9_ ]*)\]/g, function(match, inner) {
             // Determine color based on keywords in the tag
             let cls = 'id';  // default
             const lower = inner.toLowerCase();
             if (lower.includes('name')) cls = 'name';
             else if (lower.includes('phone')) cls = 'phone';
             else if (lower.includes('email')) cls = 'email';
-            else if (lower.includes('ssn') || lower.includes('social security')) cls = 'ssn';
+            else if (lower.includes('ssn') || lower.includes('social_security') || lower.includes('social security')) cls = 'ssn';
             else if (lower.includes('address') || lower.includes('city') || lower.includes('state') || lower.includes('zip')) cls = 'address';
             else if (lower.includes('date') || lower.includes('birth') || lower.includes('dob')) cls = 'date';
-            else if (lower.includes('credit') || lower.includes('card')) cls = 'credit_card';
+            else if (lower.includes('credit') || lower.includes('card') || lower.includes('currency') || lower.includes('amount')) cls = 'credit_card';
             return '<span class="pii-tag ' + cls + '">[' + inner + ']</span>';
         });
 }
@@ -733,27 +809,105 @@ function formatOutput(text) {
                 document.getElementById('finetunedLoading').classList.remove('active');
             }
         }
-        
+
+        // ── Document upload (drop a .docx/.pdf in, extract text, redact) ──
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const downloadBtn = document.getElementById('downloadBtn');
+        let uploadedFile = null;
+
+        const MAX_UPLOAD_MB = 15;
+        const AUTO_COMPARE_MAX_CHARS = 6000; // keep the auto-run snappy; longer docs still get the
+                                              // full comparison, just via a manual click on the existing button
+
+        uploadZone.addEventListener('click', () => fileInput.click());
+        uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+        uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) handleFileUpload(e.dataTransfer.files[0]);
+        });
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) handleFileUpload(e.target.files[0]);
+        });
+
+        async function handleFileUpload(file) {
+            if (!/\.(docx|pdf)$/i.test(file.name)) { alert('Please upload a .docx or .pdf file'); return; }
+            if (file.size > MAX_UPLOAD_MB * 1024 * 1024) { alert(`File is too large — max ${MAX_UPLOAD_MB}MB`); return; }
+
+            uploadedFile = file;
+            uploadZone.classList.add('has-file');
+            uploadStatus.style.display = 'block';
+            uploadStatus.textContent = `Extracting text from ${file.name}...`;
+            downloadBtn.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch(`${API_URL}/api/extract_text`, { method: 'POST', body: formData });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.detail || 'Failed to extract text');
+
+                document.getElementById('inputText').value = data.text;
+                downloadBtn.style.display = 'inline-block';
+
+                if (data.text.length <= AUTO_COMPARE_MAX_CHARS) {
+                    uploadStatus.textContent = `Extracted ${data.char_count} characters — running comparison...`;
+                    processPII(); // additive: reuses the exact existing comparison flow, unchanged
+                } else {
+                    uploadStatus.textContent = `Extracted ${data.char_count} characters — click "Process & Compare" when ready (long document)`;
+                }
+            } catch (error) {
+                uploadStatus.textContent = `Error: ${error.message}`;
+            }
+        }
+
+        async function downloadRedactedDocument() {
+            if (!uploadedFile) return;
+            downloadBtn.disabled = true;
+            const originalLabel = downloadBtn.textContent;
+            downloadBtn.textContent = 'Redacting...';
+
+            const formData = new FormData();
+            formData.append('file', uploadedFile);
+
+            try {
+                const response = await fetch(`${API_URL}/api/redact_document`, { method: 'POST', body: formData });
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.detail || 'Failed to redact document');
+                }
+                const count = response.headers.get('X-PII-Redaction-Count') || '0';
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `redacted_${uploadedFile.name}`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                uploadStatus.textContent = `Redacted ${count} PII item(s) — download started`;
+            } catch (error) {
+                alert('Error generating redacted document: ' + error.message);
+            } finally {
+                downloadBtn.disabled = false;
+                downloadBtn.textContent = originalLabel;
+            }
+        }
+
         // Initialize
         window.onload = function() {
             checkConnection();
             // Check connection every 5 seconds
             setInterval(checkConnection, 5000);
-            
+
             // Load a sample by default
             loadSample('federal');
         };
     </script>
-<script>
-// Demo Center iframe escape relay
-(function() {
-  if (window.parent === window) return; // not iframed, do nothing
-  window.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-      window.parent.postMessage({ type: 'demo-shell-return' }, '*');
-    }
-  });
-})();
-</script>
 </body>
 </html>

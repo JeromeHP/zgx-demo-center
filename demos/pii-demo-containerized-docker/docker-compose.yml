@@ -2,10 +2,8 @@
 # PII Masking Demo - Docker Compose (Ollama backend)
 #
 # Inference via Ollama on host (GPU) — container is a thin FastAPI client that
-# runs backend/main_ollama.py and reaches host Ollama at localhost:11434.
+# runs backend/main.py and reaches host Ollama at localhost:11434.
 # Modeled on the pharmacy demo: network_mode host + OLLAMA_* env.
-# (The legacy in-container llama-cpp GGUF backend / Dockerfile is preserved as
-#  docker-compose.yml.gguf-bak — it crashes on SM 12.1, hence the move to Ollama.)
 #
 # Usage:
 #   ./start.sh --build             # First time / after code changes
@@ -13,7 +11,7 @@
 #   docker compose down            # Stop everything
 #
 # Prerequisites:
-#   - Ollama running on host with tinyllama-pii + pii-detector models
+#   - Ollama running on host with qwen2.5:32b + pii-detector models
 # =============================================================================
 
 services:
@@ -26,10 +24,9 @@ services:
     # (same pattern as the pharmacy demo). Serves API + /app/ frontend on :8000.
     network_mode: host
     environment:
-      - OLLAMA_URL=http://localhost:11434
-      - BASE_MODEL_NAME=tinyllama-pii
-      - FINETUNED_MODEL_NAME=pii-detector
-      - PII_PORT=8000
+      - OLLAMA_HOST=http://localhost:11434
+      - OLLAMA_MODEL_BASE=qwen2.5:32b
+      - OLLAMA_MODEL_FINETUNED=pii-detector:latest
       - TOKENIZERS_PARALLELISM=false
       - OMP_NUM_THREADS=4
       # Host IP for clickable URLs — auto-detected by start.sh
@@ -37,7 +34,7 @@ services:
     restart: on-failure
     stop_grace_period: 30s
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
       interval: 30s
       timeout: 10s
       retries: 3
