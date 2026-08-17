@@ -23,6 +23,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
+import pillow_avif  # noqa: F401 — registers AVIF decode support with Pillow
 import httpx
 
 # Configure logging
