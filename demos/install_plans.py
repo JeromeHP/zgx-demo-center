@@ -107,6 +107,49 @@ INSTALL_PLANS = {
         "teardown_strategy": {"type": "docker_compose"},
         "discovery": {"type": "docker_container", "patterns": ["ballistics"]},
     },
+    "spectrum": {
+        "name": "Spectrum Duel — AI Electronic Warfare",
+        "dir": "ew-spectrum-duel",
+        # Native demo: runs under the zgx env python (see start_demo_8089.sh), so
+        # its imports must be installed INTO that env. ew_engine/ew_infer need
+        # numpy + pycuda + tensorrt; ew_hw.py needs pynvml; ew_demo.py needs
+        # httpx. Pins match ai-vision's clean-box validated set deliberately —
+        # both native TRT demos share one env, so they must not drift apart.
+        #
+        # The third step is the interesting one: it TRAINS the jam classifier
+        # from scratch on this box (pure numpy, no torch, no ONNX) and then
+        # builds the FP16 engine straight through the TensorRT network-definition
+        # API. Because it runs under the SAME env python as the runtime, the
+        # build-TRT == runtime-TRT invariant holds by construction. Measured on
+        # GB10: ~60 s cold, under 2 s warm — it is idempotent, and an engine that
+        # still deserializes under the current TensorRT is kept as-is.
+        "steps": [
+            {"label": "Installing EW deps into zgx env (numpy, pycuda, tensorrt, pynvml, httpx — pycuda compiles from source on aarch64; slow is normal)", "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 --extra-index-url https://pypi.nvidia.com numpy==2.4.6 pycuda==2026.1 tensorrt-cu13==10.15.1.29 pynvml httpx"},
+            {"label": "Verifying EW imports (numpy, pycuda, tensorrt, pynvml, httpx)", "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import numpy, pycuda.driver, tensorrt, pynvml, httpx; print(\"ew imports OK — numpy\", numpy.__version__, \"| tensorrt\", tensorrt.__version__)'"},
+            {"label": "Training jam classifier on-device + building FP16 TensorRT engine (~1–3 min)", "cmd": "cd {dir} && $HOME/miniforge3/envs/zgx/bin/python3 ew_train.py"},
+        ],
+        "launch_cmd": "bash $HOME/demos/ew-spectrum-duel/start_demo_8089.sh",
+        "port": 8089,
+        "port_path": "/",
+        "health_url": None,
+        # process_pattern (not port_kill): same load-race as AI Vision and
+        # Pipeline Pulse — ew_demo.py deserializes the TRT engine and warms
+        # llama3.1:70b before it binds :8089, so an Exit-while-loading would
+        # orphan a process a port-kill cannot see. The name is unique; port 8089
+        # is still added as a fallthrough by both teardown paths.
+        "teardown_strategy": {"type": "process_pattern", "patterns": ["ew_demo.py"]},
+        "discovery": {"type": "port_probe"},
+        "readiness_check": {
+            "files": [
+                "~/demos/ew-spectrum-duel/ew_demo.py",
+                "~/demos/ew-spectrum-duel/ew_demo.html",
+                "~/demos/ew-spectrum-duel/models/jammer_cls.trt",
+                "~/demos/ew-spectrum-duel/models/jammer_cls.npz",
+            ],
+            "ollama_model": "llama3.1:70b",
+            "path": "~/demos/ew-spectrum-duel",
+        },
+    },
     "construction": {
         "name": "Construction Safety Assistant",
         "dir": "AEC-construction-safety",

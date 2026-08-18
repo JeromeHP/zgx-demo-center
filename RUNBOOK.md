@@ -86,6 +86,7 @@ and back-end ports ride whichever host you open the launcher on.
 | Launcher UI  | 8085         | /zgx-demo-launcher.html |                                        |
 | Install API  | 8086         | /health                 | FastAPI/uvicorn, SSE                   |
 | pipeline     | 8088         | /                       | Pipeline Pulse                         |
+| spectrum     | 8089         | /                       | TRT jam classifier + 70B briefs        |
 | vision       | 8094         | /                       | YOLOv8s TRT                            |
 | maritime     | 8000         | /                       | shares 8000                            |
 | pharmacy     | 8000         | /                       | shares 8000                            |

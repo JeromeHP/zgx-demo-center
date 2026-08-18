@@ -803,15 +803,17 @@ def phase_start_servers(flags: Flags) -> None:
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# PHASE 6 — trigger the 9 web-UI demo installs (server-side, no browser)
+# PHASE 6 — trigger the 10 web-UI demo installs (server-side, no browser)
 # ──────────────────────────────────────────────────────────────────────────────
 # All installable demos, in launcher order. vision + pipeline are native (no
 # Docker) but DO have install steps now — they pip-install their runtime deps
 # into the zgx env (see install_plans.py). vision MUST run before phase_build_engine
 # (it installs the env's tensorrt-cu13, which the in-env engine build then uses).
+# spectrum must follow vision for the same reason — its install step trains a
+# classifier and builds a TRT engine using that same in-env tensorrt.
 # Every step is install-if-missing, so on a provisioned box these stream skips
 # and finish fast.
-WEB_INSTALL_IDS = ["maritime", "pharmacy", "pii", "ballistics", "medical", "construction", "translation", "vision", "pipeline"]
+WEB_INSTALL_IDS = ["maritime", "pharmacy", "pii", "ballistics", "medical", "construction", "translation", "vision", "spectrum", "pipeline"]
 INSTALL_STREAM_READ_TIMEOUT_S = 600  # per-read socket timeout — guards a stalled stream
 
 

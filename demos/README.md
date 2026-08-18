@@ -84,6 +84,7 @@ Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher
 | 8085 | Demo Center launcher (static HTML, served by `python3 -m http.server`) | `zgx-demo-launcher.html` |
 | 8086 | Install / launch API (FastAPI + uvicorn, SSE-streamed) | `demo_install_server.py` |
 | 8088 | Pipeline Pulse (native, no Docker) | `pipeline-pulse/` |
+| 8089 | Spectrum Duel (native, no Docker) | `ew-spectrum-duel/` |
 | 8094 | AI Vision (native, no Docker) | `ai-vision/` |
 | 8000 | Maritime, Pharmacy, or PII (one at a time — they share the port by design) | their subdirs |
 | 8093 | NAWSCL Aircraft Classification | `ballistics-containerized-docker/` |
@@ -98,6 +99,7 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 | Demo | Stack | Port | Notes |
 |------|-------|------|-------|
 | Pipeline Pulse | Native FastAPI + Ollama | 8088 | Live oil-rig dashboard with LLM-written incident briefs (llama3.1:70b). Real GPU telemetry from pynvml. |
+| Spectrum Duel | Native FastAPI + WebSocket + TensorRT + Ollama | 8089 | AI jammer vs. AI radar over a synthetic X-band spectrum. 5-class jam classifier (TensorRT FP16, trained on-device at install), reactive counter-EW agents, llama3.1:70b EW briefs. |
 | AI Vision | Native FastAPI + WebSocket + TensorRT | 8094 | Real-time multi-camera object detection. YOLOv8s FP16 on GB10. LLM alert engine (llama3.1:70b). |
 | Maritime Surveillance | Docker, vLLM | 8000 | Aerial-imagery vessel intel via Qwen3-VL 8B FP8. |
 | Clinical Drug Interaction | Docker, Ollama | 8000 | Mixtral-8x7B with RAG over a 302K-record DDI database (ChromaDB). |
@@ -132,7 +134,7 @@ Curtis Burkhalter authored the original versions of Maritime, Pharmacy, PII, Bal
 - Translation: port remapped from 8080 to 8092 for the same reason
 - All Docker demos: dynamic-IP detection so they bind to whichever interface the Nano is currently using
 
-Pipeline Pulse and AI Vision are native (non-Docker) demos developed in this repo.
+Pipeline Pulse, AI Vision and Spectrum Duel are native (non-Docker) demos developed in this repo.
 
 ## Stability and updates
 
