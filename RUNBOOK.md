@@ -90,6 +90,7 @@ and back-end ports ride whichever host you open the launcher on.
 | maritime     | 8000         | /                       | shares 8000                            |
 | pharmacy     | 8000         | /                       | shares 8000                            |
 | pii          | 8000 (+8083) | /app/                   | shares 8000                            |
+| ballistics   | 8093         | /                       | NAWSCL Aircraft Classification         |
 | construction | 8091 (+8191) | /                       | back-end API on **8191**               |
 | translation  | 8092 (+8192) | /                       | back-end API on **8192**; manual "Load Models" click in the demo |
 | medical      | 8090         | /                       | **disabled** — needs Reachy robot      |

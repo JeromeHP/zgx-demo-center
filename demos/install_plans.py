@@ -87,6 +87,20 @@ INSTALL_PLANS = {
         "teardown_strategy": {"type": "docker_compose"},
         "discovery": {"type": "docker_container", "patterns": ["pii"]},
     },
+    "ballistics": {
+        "name": "NAWSCL Aircraft Classification",
+        "dir": "ballistics-containerized-docker",
+        "steps": [
+            {"label": "Pulling vision model (~6GB — qwen2.5vl:7b)", "cmd": "ollama pull qwen2.5vl:7b"},
+            {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
+        ],
+        "launch_cmd": "cd {dir} && bash ./start.sh -d",
+        "port": 8093,
+        "port_path": "/",
+        "health_url": "http://localhost:8093/api/health",
+        "teardown_strategy": {"type": "docker_compose"},
+        "discovery": {"type": "docker_container", "patterns": ["ballistics"]},
+    },
     "construction": {
         "name": "Construction Safety Assistant",
         "dir": "AEC-construction-safety",
