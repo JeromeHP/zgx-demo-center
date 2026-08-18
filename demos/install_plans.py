@@ -79,6 +79,12 @@ INSTALL_PLANS = {
             # Base comparison model is a stock Ollama-library model (size-matched to
             # pii-detector — see backend/main.py's module docstring for why).
             {"label": "Pulling base comparison model (~19-20GB — qwen2.5:32b)", "cmd": "ollama pull qwen2.5:32b"},
+            # This step was previously missing entirely, which meant `docker compose
+            # up -d` in launch_cmd below just kept reusing whatever image happened to
+            # already exist (e.g. a stale build from months earlier) instead of
+            # picking up backend code changes — silently, since `up` without `--build`
+            # never rebuilds. Always rebuild before launch.
+            {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
         ],
         "launch_cmd": "cd {dir} && docker compose up -d",
         "port": 8000,

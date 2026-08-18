@@ -32,6 +32,7 @@ gives a clean, correct answer (14 tokens). qwen2.5:32b has a real Go
 template (handles .System/.Messages natively) so it does not need this.
 """
 
+import asyncio
 import io
 import json
 import os
@@ -54,6 +55,34 @@ OLLAMA_MODEL_FINETUNED = os.getenv("OLLAMA_MODEL_FINETUNED", os.getenv("OLLAMA_M
 # for pii-detector via /api/show. Substring match so a future retag like
 # "pii-detector:v2" still matches without a code change.
 CHATML_PASSTHROUGH_MODELS = ("pii-detector",)
+
+
+@app.on_event("startup")
+async def _warm_models_on_startup():
+    """
+    Fire-and-forget: start loading both ~19-20GB models into VRAM the moment
+    the container comes up, instead of waiting for the operator's first
+    click in the demo (measured cold: ~35s combined load+first-generate;
+    warm: ~11s). Does NOT block startup/health — /api/health only checks
+    Ollama reachability, not model residency, so the container still reports
+    healthy immediately; this just runs concurrently in the background so
+    the wait, if any, happens during install/launch rather than mid-demo.
+    keep_alive=30m matches call_model()'s value so this stays resident.
+    """
+    import httpx
+    ollama_host = os.getenv("OLLAMA_HOST", "http://host-gateway:11434")
+
+    async def _warm(model: str):
+        payload = {"model": model, "prompt": "ok", "stream": False, "think": False,
+                   "keep_alive": "30m", "options": {"num_predict": 1}}
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                await client.post(f"{ollama_host}/api/generate", json=payload)
+        except Exception:
+            pass  # best-effort — a failed warm-up just means the first real request pays the cold-load cost instead
+
+    asyncio.create_task(_warm(OLLAMA_MODEL_BASE))
+    asyncio.create_task(_warm(OLLAMA_MODEL_FINETUNED))
 
 
 def _needs_chatml(model_name: str) -> bool:
@@ -173,7 +202,12 @@ Identify any personal information and replace it with [REDACTED]."""
         # easy to hit. Skipping the reasoning phase avoids it entirely and
         # is also just faster.
         call_options = {**options, **(extra_options or {})}
-        payload = {"model": model, "prompt": prompt, "stream": False, "think": False}
+        # keep_alive=30m — Ollama's default is 5m, which is shorter than a
+        # typical pause in a live sales demo (explaining the report while
+        # not actively clicking). Letting it expire mid-demo means the next
+        # click pays the full ~20-25s cold-load penalty again, which reads
+        # as "still loading" even though the container itself is healthy.
+        payload = {"model": model, "prompt": prompt, "stream": False, "think": False, "keep_alive": "30m"}
         if call_options:
             payload["options"] = call_options
         t0 = time.monotonic()
@@ -386,6 +420,7 @@ async def _extract_pii_strings(text: str) -> list[str]:
         "stream": False,
         "think": False,
         "format": {"type": "array", "items": {"type": "string"}},
+        "keep_alive": "30m",  # see _run_pii_comparison's call_model for why
         # repeat_penalty=1.1, temperature=0 — same validated config as the
         # comparison path's finetuned call (see _run_pii_comparison for why
         # temperature=0 specifically: this model has a real silent-leak
