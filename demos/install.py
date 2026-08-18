@@ -919,22 +919,52 @@ def phase_web_installs(flags: Flags) -> list[str]:
 # prerequisite, verified up front by Phase 1 preflight (the browser check), so
 # the long unattended install never stalls on an interactive sudo password at
 # the very end.
+#
+# TWO PATHS, DELIBERATELY. Our own file operations (does the wrapper exist,
+# chmod +x it) use REPO_ROOT — the PHYSICAL location, which is what we must
+# touch on disk. The .desktop Exec/Icon instead point through $HOME/demos, the
+# symlink ensure_demos_link.sh guarantees. A .desktop's Exec must be absolute,
+# and REPO_ROOT is absolute but NOT stable: it is wherever the checkout happened
+# to sit during the install. Move or rename the checkout afterwards (unzip to
+# ~/Downloads, install, then tidy it into place) and every REPO_ROOT-baked entry
+# is orphaned — GNOME runs a path that no longer exists, and because
+# Terminal=false there is no error anywhere, just an icon that does nothing.
+# $HOME/demos is the one path the kit re-points on every install.sh/run_demos.sh
+# run, so an icon built on it survives the checkout moving. This also matches
+# demo_install_server.py, which already resolves demos via Path.home()/"demos".
 WRAPPER_FILE = REPO_ROOT / "start_demo_center.sh"
 ICON_FILE = REPO_ROOT / "assets" / "ZGX_Demo_Center_icon_512.png"
+DEMOS_LINK = Path.home() / "demos"
+WRAPPER_LINK_PATH = DEMOS_LINK / "start_demo_center.sh"
+ICON_LINK_PATH = DEMOS_LINK / "assets" / "ZGX_Demo_Center_icon_512.png"
 DESKTOP_ENTRY_NAME = "HP ZGX Demo Center"
 DESKTOP_FILE_BASENAME = "hp-zgx-demo-center.desktop"
 
 
+def _desktop_exec_quote(path: Path) -> str:
+    """Quote a path for a .desktop Exec= line.
+
+    Per the freedesktop Desktop Entry spec an Exec argument containing reserved
+    characters (space among them) must be double-quoted, with backslash and the
+    quote character escaped inside. Unquoted, a checkout under a path with a
+    space — "~/My Demos/..." — makes GNOME parse the Exec as several arguments
+    and silently refuse to launch: another dead icon with no error.
+    """
+    escaped = str(path).replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
 def _desktop_entry_text() -> str:
-    """The .desktop file body (absolute on-device paths)."""
+    """The .desktop file body (absolute, symlink-stable on-device paths)."""
     return (
         "[Desktop Entry]\n"
         "Version=1.0\n"
         "Type=Application\n"
         f"Name={DESKTOP_ENTRY_NAME}\n"
         "Comment=Launch the HP ZGX AI Demo Center fullscreen\n"
-        f"Exec={WRAPPER_FILE}\n"
-        f"Icon={ICON_FILE}\n"
+        f"Exec={_desktop_exec_quote(WRAPPER_LINK_PATH)}\n"
+        # Icon= is a plain path, not a command line — it takes no quoting.
+        f"Icon={ICON_LINK_PATH}\n"
         "Terminal=false\n"
         "Categories=Utility;\n"
         "StartupNotify=true\n"
@@ -979,6 +1009,16 @@ def phase_chromium_desktop(flags: Flags) -> None:
         WRAPPER_FILE.chmod(0o755)
         log_done(f"Launch wrapper executable: {WRAPPER_FILE}")
 
+    # 7.1b — the Exec= path is the ~/demos link, not REPO_ROOT, so confirm the
+    # link actually reaches the wrapper before writing an entry that depends on
+    # it. Preflight already asserts the link, but this phase ALWAYS runs (even
+    # after earlier phases fail), so it can be reached with the link clobbered.
+    # Warn rather than exit: a wrong icon must not fail an otherwise-good install.
+    if not flags.dry_run and not WRAPPER_LINK_PATH.exists():
+        log_warn(f"{WRAPPER_LINK_PATH} does not resolve — the desktop icon will "
+                 f"be dead until ~/demos points at this checkout. Fix with:\n"
+                 f"      ln -sfn '{REPO_ROOT}' '{DEMOS_LINK}'")
+
     # 7.2 — icon presence (warn-but-proceed if missing).
     if not ICON_FILE.exists():
         log_warn(f"Branded icon not found at {ICON_FILE} — the .desktop entries "
@@ -991,8 +1031,8 @@ def phase_chromium_desktop(flags: Flags) -> None:
     if flags.dry_run:
         log_info(f"would create .desktop entry: {apps_desktop}")
         log_info(f"would create .desktop entry: {desk_desktop} (GNOME-trusted)")
-        log_info(f"  Exec={WRAPPER_FILE}")
-        log_info(f"  Icon={ICON_FILE}")
+        log_info(f"  Exec={_desktop_exec_quote(WRAPPER_LINK_PATH)}")
+        log_info(f"  Icon={ICON_LINK_PATH}")
         log_info("(browser is a prerequisite — Phase 1 verifies it; not installed here)")
         return
 
