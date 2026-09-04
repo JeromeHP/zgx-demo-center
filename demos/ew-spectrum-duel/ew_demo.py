@@ -12,7 +12,8 @@ HP ZGX Nano · AI-vs-AI electronic warfare demo · port 8089
   GET  /api/events          → last 100 engagement events
 
 Threading: one simulation thread owns the RF scene, both agents, and the CUDA
-context (inference is inline — 0.03 ms against a 50 ms budget). The event loop
+context (inference is inline — ~0.28 ms end-to-end, host-to-host, against a
+50 ms frame budget, so a queue would only add staleness). The event loop
 only ever reads lock-guarded snapshots, so it never blocks. The LLM brief runs
 as a single asyncio task shared by every connected client, so two open browsers
 still mean exactly one call into the 70B.
@@ -57,11 +58,20 @@ DEFENDER_EVERY = 15             # 0.75 s — the defender turns inside...
 JAMMER_EVERY = 140              # 7 s
 UPTIME_WINDOW = 1200            # 60 s of frames for the scoreboard
 BRIEF_MIN_GAP_S = 14.0
+# Rolling classifier scorecard: 600 classifications at 5 Hz = the last 2 min.
+# The demo has ground truth, so it can grade itself on stage instead of asking
+# the room to take a training-time number on faith.
+ACC_WINDOW = 600
+# A tile is "settled" once the whole 64-row window post-dates the last technique
+# change. Before that it straddles two techniques and is genuinely hard — that
+# distinction is the honest way to report accuracy, and it is also the entire
+# explanation for every error the classifier makes.
+SETTLED_AFTER = E.TILE_ROWS
 
 # Plain-language names. The screen says "DRFM"; the narration says what that
 # actually means to the person watching.
 PLAIN = {
-    "CLEAR":   "clear band",
+    "CLEAR":   "nothing — the emitter has gone quiet",
     "BARRAGE": "barrage noise across the whole band",
     "SPOT":    "a spot tone on our frequency",
     "SWEPT":   "a tone sweeping the band",
@@ -84,6 +94,22 @@ COUNTER_PLAIN = {
     E.WIDEBAND: "Changing our waveform so the copy stops matching",
     E.BURN:     "Turning up power to burn through",
 }
+# The model is told what these mean. Left to itself, llama3.1 expands the class
+# names into plausible-sounding nonsense — it produced "SPOT (Saturate Pulse
+# Overload Technique)" on this box — and an EW audience reads an invented
+# acronym as the whole demo being invented.
+GLOSS = {
+    "CLEAR":   "no jamming — the band is clear",
+    "BARRAGE": "barrage noise jamming: broadband noise radiated across the "
+               "entire band at once",
+    "SPOT":    "spot jamming: a single narrowband tone parked on the victim's "
+               "operating frequency",
+    "SWEPT":   "swept-spot jamming: a narrowband tone swept repeatedly across "
+               "the band, hitting the victim on each pass",
+    "DRFM":    "DRFM repeater jamming: digital radio frequency memory stores "
+               "the victim's waveform and retransmits a coherent copy of it",
+}
+
 ENGAGEMENT_WIN_S = 3.0          # counter must land within this to be a DEF win.
                                 # Measured restore times cluster between 0.5 s
                                 # and 4 s, so this is the threshold that actually
@@ -99,6 +125,11 @@ class DuelState:
     def __init__(self):
         self.lock = threading.Lock()
         self.rows = np.zeros((HIST_ROWS, E.NBINS), np.uint8)
+        # Our own transmit plan, row by row — classifier channel 1. Two small
+        # arrays rather than a second 400x256 raster: the carrier is a centre
+        # bin and a width, and the mask is cheaper to rebuild than to store.
+        self.f_bin = np.zeros(HIST_ROWS, np.int16)
+        self.f_w = np.full(HIST_ROWS, E.REF_WIDTH, np.uint8)
         self.row_count = 0
         self.sinr = 0.0
         self.mbps = 0.0
@@ -114,7 +145,14 @@ class DuelState:
         self.events = deque(maxlen=100)
         self.event_seq = 0
         self.score = {"def_wins": 0, "jam_wins": 0, "uptime_pct": 100.0,
-                      "last_counter_s": None, "engagement_open": False}
+                      "last_counter_s": None, "median_counter_s": None,
+                      "engagement_open": False}
+        # Every measured time-to-counter this session. A win/loss tally against
+        # a fixed 3 s threshold is brittle in both directions — it read 9-15
+        # against the defender before the classifier was fixed and 6-0 for it
+        # after, and neither number told anyone how fast the system actually is.
+        # The median does, and it does not depend on where a threshold is drawn.
+        self.counter_times = deque(maxlen=64)
         self.jam_range_km = 12.0
         # Where the interesting things are in the band, so the waterfall can
         # label its own features instead of being a texture nobody can read.
@@ -122,7 +160,8 @@ class DuelState:
                          "jam_kind": "CLEAR", "replica_bin": None, "sweep_bin": None}
         # Plain-language narration of the decision loop, for the viewer who has
         # never seen a spectrogram. The technical log lives in `events`.
-        self.tile_b64 = ""          # the live classifier input, for the UI
+        self.tile_b64 = ""          # classifier channel 0, for the UI thumbnail
+        self.tile_mask_b64 = ""     # channel 1, bit-packed (512 B, not 4 KB)
         self.tile_seq = 0
         self.narration = deque(maxlen=6)
         self.narration_seq = 0
@@ -131,7 +170,14 @@ class DuelState:
         # model got wrong.
         self.last_miss = None
         self.miss_seq = 0
-        self.miss_count = 0
+        self.miss_count = 0          # misreads that actually cost link time
+        self.misread_count = 0       # every misread, costly or not
+        self.miss_cost_s = 0.0       # cumulative seconds of link lost to them
+        # Rolling self-grading: (truth, pred, settled?) per classification.
+        self.cls_hist = deque(maxlen=ACC_WINDOW)
+        self.acc = {"n": 0, "overall": None, "settled": None,
+                    "transition": None, "recall": {}, "support": {}}
+        self.second_emitter = False
         self.autonomy = True
         self.override_until = 0.0
         self.frames = 0
@@ -166,17 +212,50 @@ BRIEF = {"id": 0, "seq": 0, "text": "", "running": False,
 
 
 def _tile_from_history(st: DuelState) -> np.ndarray:
-    """Newest TILE_ROWS rows, decimated to the classifier's input."""
+    """Newest TILE_ROWS rows as the (2, 64, 64) array the network is handed.
+
+    Channel 0 is the received power exactly as the waterfall shows it — the
+    uint8 the display already quantised, so the thumbnail really is the input
+    and not a lookalike. Channel 1 is our own transmit plan over the same rows.
+    """
     n = min(st.row_count, E.TILE_ROWS)
     idx = (st.row_count - np.arange(n, 0, -1)) % HIST_ROWS
     block = st.rows[idx].astype(np.float32) / 255.0
+    mask = E.friendly_mask(st.f_bin[idx], st.f_w[idx])
     if n < E.TILE_ROWS:
-        block = np.vstack([np.zeros((E.TILE_ROWS - n, E.NBINS), np.float32), block])
-    return E.decimate(block).astype(np.float32)
+        pad = np.zeros((E.TILE_ROWS - n, E.NBINS), np.float32)
+        block = np.vstack([pad, block])
+        mask = np.vstack([pad, mask])
+    return np.stack([E.decimate(block), E.decimate(mask)]).astype(np.float32)
 
 
 def _ghz(bin_i):
     return E.BAND_LO_GHZ + bin_i * E.BIN_MHZ / 1000.0
+
+
+def _scorecard(hist) -> dict:
+    """Grade the classifier against ground truth over the rolling window.
+
+    Split settled vs straddling deliberately. A single blended number is the
+    least informative thing we could put on screen: it hides that essentially
+    every error happens in the seconds right after the jammer changes
+    technique, which is the one fact about this model worth explaining.
+    """
+    if not hist:
+        return {"n": 0, "overall": None, "settled": None, "transition": None,
+                "recall": {}, "support": {}}
+    ok = [t == p for t, p, _ in hist]
+    st = [t == p for t, p, s in hist if s]
+    tr = [t == p for t, p, s in hist if not s]
+    recall, support = {}, {}
+    for c in E.CLASSES:
+        sel = [t == p for t, p, s in hist if t == c]
+        support[c] = len(sel)
+        recall[c] = round(100.0 * sum(sel) / len(sel), 1) if sel else None
+    pct = lambda v: round(100.0 * sum(v) / len(v), 1) if v else None
+    return {"n": len(hist), "overall": pct(ok), "settled": pct(st),
+            "transition": pct(tr), "n_settled": len(st), "n_transition": len(tr),
+            "recall": recall, "support": support}
 
 
 def _features(scene) -> dict:
@@ -214,8 +293,10 @@ def sim_thread():
     engage_start = None
     engage_tech = None
     denial_start = None
+    last_tech_change = -10 ** 9      # frame index of the last technique change
     pending_miss = None
     res_tile = [""]
+    res_mask = [""]
     res_probs = [[0.0] * E.NCLASS]
     res_latency = [0.0]
     pending_reward = []
@@ -230,7 +311,10 @@ def sim_thread():
             row_u8 = (E.normalize_rows(out["row_dbm"]) * 255).astype(np.uint8)
 
             with st.lock:
-                st.rows[st.row_count % HIST_ROWS] = row_u8
+                slot = st.row_count % HIST_ROWS
+                st.rows[slot] = row_u8
+                st.f_bin[slot] = out["friendly_bin"]
+                st.f_w[slot] = out["friendly_width"]
                 st.row_count += 1
                 st.frames += 1
                 st.sinr = out["sinr_db"]
@@ -266,9 +350,22 @@ def sim_thread():
                     jammer.__init__()
                     defender.__init__()
                     engage_start = denial_start = engage_tech = None
+                    last_tech_change = frames
+                    pending_miss = None
                     with st.lock:
                         st.score["engagement_open"] = False
+                        st.second_emitter = False
+                        st.cls_hist.clear()
+                        st.acc = _scorecard(st.cls_hist)
+                        st.miss_count = st.misread_count = 0
+                        st.miss_cost_s = 0.0
+                        st.last_miss = None
+                        st.miss_seq += 1
+                if cmd == "second_emitter":
+                    with st.lock:
+                        st.second_emitter = bool(scene.extra_jammers)
                 if cmd in ("drfm", "barrage"):
+                    last_tech_change = frames
                     engage_start, engage_tech, denial_start = time.time(), scene.technique, None
                     with st.lock:
                         st.score["engagement_open"] = True
@@ -286,13 +383,19 @@ def sim_thread():
                 # than describe it — "here is what it saw" is the whole point
                 # of the replay card.
                 res_tile[0] = base64.b64encode(
-                    (np.clip(tile, 0, 1) * 255).astype(np.uint8).tobytes()).decode()
+                    (np.clip(tile[0], 0, 1) * 255).astype(np.uint8).tobytes()).decode()
+                res_mask[0] = base64.b64encode(
+                    np.packbits(tile[1] > 0.5, axis=1).tobytes()).decode()
                 res_probs[0] = list(res["probs"])
                 res_latency[0] = res["latency_ms"]
+                settled = (frames - last_tech_change) >= SETTLED_AFTER
                 with st.lock:
                     st.cls = res
                     st.tile_b64 = res_tile[0]
+                    st.tile_mask_b64 = res_mask[0]
                     st.tile_seq += 1
+                    st.cls_hist.append((scene.technique, res["label"], settled))
+                    st.acc = _scorecard(st.cls_hist)
 
             # ── defender acts (0.75 s) ─────────────────────────────────────────
             if frames % DEFENDER_EVERY == 0:
@@ -301,9 +404,17 @@ def sim_thread():
                 mode, switched = defender.act(pred, conf)
                 scene.set_mode(mode)
                 correct = E.COUNTER_FOR.get(truth, E.FIXED) == mode
+                # Two different failures, and the screen used to conflate them:
+                #  · misread  — the network named the wrong threat
+                #  · lag      — it named the right one but the track-before-
+                #               switch gate has not committed the counter yet
+                # Only the first is a classifier error, and only the first
+                # belongs in the misread count.
+                misread = pred != truth
                 with st.lock:
                     st.defender = {"mode": mode, "label": E.COUNTER_LABEL[mode],
-                                   "switches": defender.switches, "correct": correct}
+                                   "switches": defender.switches, "correct": correct,
+                                   "misread": misread, "predicted": pred}
                 if switched:
                     with st.lock:
                         st.push_event(
@@ -317,23 +428,35 @@ def sim_thread():
                         else:
                             st.say(f"Wrong call — it is really {SHORT[truth]}, "
                                    f"so that counter will not work.")
-                    if not correct:
-                        pending_miss = {
-                            "ts": time.time(), "pred": pred, "conf": float(conf),
-                            "truth": truth, "counter": mode,
-                            "counter_label": E.COUNTER_LABEL[mode],
-                            "right_counter": E.COUNTER_FOR.get(truth, E.FIXED),
-                            "right_label": E.COUNTER_LABEL[E.COUNTER_FOR.get(truth, E.FIXED)],
-                            "probs": list(res_probs[0]),
-                            "tile_b64": res_tile[0],
-                            "min_mbps": 1e9, "down_s": 0.0,
-                        }
                     _trigger_brief("counter", pred=pred, truth=truth, mode=mode,
                                    conf=conf, correct=correct)
+                # Capture on the CONDITION, not on the switch. Tying capture to
+                # `switched` meant a misread whose wrong counter happened to
+                # already be in force was never recorded — the header could read
+                # "MISREADS 1" while stage ③ was showing a wrong counter, which
+                # is precisely the contradiction a technical customer spots.
+                if misread and not correct and pending_miss is None:
+                    with st.lock:
+                        st.misread_count += 1
+                    pending_miss = {
+                        "ts": time.time(), "pred": pred, "conf": float(conf),
+                        "truth": truth, "counter": mode,
+                        "counter_label": E.COUNTER_LABEL[mode],
+                        "right_counter": E.COUNTER_FOR.get(truth, E.FIXED),
+                        "right_label": E.COUNTER_LABEL[E.COUNTER_FOR.get(truth, E.FIXED)],
+                        "probs": list(res_probs[0]),
+                        "tile_b64": res_tile[0],
+                        "tile_mask_b64": res_mask[0],
+                        "settled": (frames - last_tech_change) >= SETTLED_AFTER,
+                        "since_switch_s": round((frames - last_tech_change) / E.ROW_HZ, 1),
+                        "min_mbps": 1e9, "down_s": 0.0,
+                    }
 
             # ── jammer acts (7 s) ──────────────────────────────────────────────
             if frames % JAMMER_EVERY == 0:
-                overridden = time.time() < st.override_until
+                with st.lock:
+                    overridden = time.time() < st.override_until
+                    autonomy = st.autonomy
                 if pending_reward:
                     # Only credit the bandit for outcomes it actually caused —
                     # rewarding it for an operator-forced technique poisons the
@@ -341,15 +464,32 @@ def sim_thread():
                     if not overridden:
                         jammer.reward(float(np.mean(pending_reward)))
                     pending_reward = []
-                if not overridden and st.autonomy:
+                if not overridden and autonomy:
                     tech, bin_, targ, explored = jammer.act(scene.mode, scene.friendly_bin)
                     if tech != scene.technique:
+                        last_tech_change = frames
+                        # say() mutates the narration deque and its sequence
+                        # counter, so it has to be inside the lock like every
+                        # other writer — it was not, and two of these landing in
+                        # the same tick could hand the UI a duplicate seq and
+                        # silently drop a line.
                         with st.lock:
-                            st.push_event("jammer", f"Jammer → {tech} at bin {bin_} ({targ})")
-                        st.say(f"Jammer up — {PLAIN[tech]} at {_ghz(bin_):.2f} GHz.")
-                        engage_start, engage_tech, denial_start = time.time(), tech, None
-                        with st.lock:
-                            st.score["engagement_open"] = True
+                            if tech == "CLEAR":
+                                st.push_event("jammer", "Jammer ceased transmission — band clear")
+                                st.say("Jammer has stopped transmitting — the band is clear.")
+                            else:
+                                st.push_event("jammer", f"Jammer → {tech} at bin {bin_} ({targ})")
+                                st.say(f"Jammer up — {PLAIN[tech]} at {_ghz(bin_):.2f} GHz.")
+                        if tech == "CLEAR":
+                            # An emitter that has gone quiet is not an
+                            # engagement — do not open one and do not score it.
+                            engage_start = engage_tech = denial_start = None
+                            with st.lock:
+                                st.score["engagement_open"] = False
+                        else:
+                            engage_start, engage_tech, denial_start = time.time(), tech, None
+                            with st.lock:
+                                st.score["engagement_open"] = True
                     scene.set_technique(tech, bin_)
                     with st.lock:
                         st.jammer = {"technique": tech, "target": targ, "bin": bin_,
@@ -364,16 +504,19 @@ def sim_thread():
                 with st.lock:
                     mbps_now, sinr_now = st.mbps, st.sinr
                     still_wrong = not st.defender["correct"]
+                    still_misread = st.defender.get("misread", False)
                 pending_miss["min_mbps"] = min(pending_miss["min_mbps"], mbps_now)
                 if sinr_now < E.LINK_UP_DB:
                     pending_miss["down_s"] += period
-                if not still_wrong or time.time() - pending_miss["ts"] > 30.0:
+                if (not still_wrong or not still_misread
+                        or time.time() - pending_miss["ts"] > 30.0):
                     if pending_miss["down_s"] >= 0.5:      # it actually cost us something
                         pending_miss["cost_s"] = round(pending_miss["down_s"], 1)
                         pending_miss["min_mbps"] = round(max(0.0, pending_miss["min_mbps"]), 1)
                         with st.lock:
                             st.miss_seq += 1
                             st.miss_count += 1
+                            st.miss_cost_s += pending_miss["down_s"]
                             pending_miss["seq"] = st.miss_seq
                             st.last_miss = pending_miss
                             st.say(f"That misread cost {pending_miss['cost_s']:.1f}s of link.")
@@ -403,6 +546,9 @@ def sim_thread():
                         dt = time.time() - denial_start
                         with st.lock:
                             st.score["last_counter_s"] = round(dt, 1)
+                            st.counter_times.append(dt)
+                            st.score["median_counter_s"] = round(
+                                float(np.median(st.counter_times)), 1)
                             st.score["engagement_open"] = False
                             if dt <= ENGAGEMENT_WIN_S:
                                 st.score["def_wins"] += 1
@@ -453,16 +599,27 @@ def _prompt_for(trig, snap):
     exactly the kind of detail an EW audience notices.
     """
     counter = E.COUNTER_LABEL.get(snap["mode"], snap["mode"])
-    head = (f"The classifier identified the threat as {trig['pred']} at "
-            f"{trig['conf']:.0%} confidence."
-            + ("" if trig["correct"] else
-               f" That identification is WRONG — the actual threat is "
-               f"{trig['truth']}, so the countermeasure now in force is the "
-               f"wrong one and the link will suffer until it is corrected."))
+    pred, truth = trig["pred"], trig["truth"]
+    if trig["correct"]:
+        tail = ""
+    elif truth == "CLEAR":
+        # "the actual threat is CLEAR" reads as a threat named CLEAR and the
+        # model duly wrote a paragraph about what CLEAR does to us.
+        tail = (" That identification is WRONG — there is in fact no jammer on "
+                "the band, so we are holding a countermeasure we do not need.")
+    else:
+        tail = (f" That identification is WRONG — the actual threat is {truth}, "
+                f"so the countermeasure now in force is the wrong one and the "
+                f"link will suffer until it is corrected.")
+    gloss = "\n".join(f"  {c} = {GLOSS[c]}" for c in dict.fromkeys((pred, truth))
+                      if c in GLOSS)
     return (
         "You are an electronic warfare officer on watch in a ship's combat "
         "information center. Be terse and technical.\n\n"
-        f"{head}\n"
+        "These terms have fixed meanings. Use them as given and never invent an "
+        f"expansion for an abbreviation:\n{gloss}\n\n"
+        f"The classifier identified the threat as {pred} at "
+        f"{trig['conf']:.0%} confidence.{tail}\n"
         f"Countermeasure currently in force: {counter}.\n"
         f"Protected link SINR: {snap['sinr']:.1f} dB. Throughput: {snap['mbps']:.0f} Mbps. "
         f"Link uptime last 60s: {snap['uptime']:.0f}%.\n\n"
@@ -577,9 +734,12 @@ def _snapshot():
             "defender": {**st.defender,
                          # recompute against the truth as of NOW
                          "correct": E.COUNTER_FOR.get(st.truth, E.FIXED)
-                                    == st.defender["mode"]},
+                                    == st.defender["mode"],
+                         # Recomputed against the truth as of NOW, like
+                         # `correct`, so the two can never disagree on screen.
+                         "misread": st.cls["label"] != st.truth},
             "score": dict(st.score),
-            "events": list(st.events)[-12:],
+            "events": list(st.events)[-8:],
             "sinr_series": sinr_series,
             "autonomy": st.autonomy,
             "override": time.time() < st.override_until,
@@ -588,6 +748,11 @@ def _snapshot():
             "narration": list(st.narration),
             "miss_seq": st.miss_seq,
             "miss_count": st.miss_count,
+            "misread_count": st.misread_count,
+            "miss_cost_s": round(st.miss_cost_s, 1),
+            "accuracy": dict(st.acc),
+            "second_emitter": st.second_emitter,
+            "override_s": max(0.0, round(st.override_until - time.time(), 1)),
             "map": {"jam_range_km": round(st.jam_range_km, 1)},
             "band": {"lo_ghz": E.BAND_LO_GHZ, "hi_ghz": E.BAND_HI_GHZ,
                      "bins": E.NBINS, "link_up_db": E.LINK_UP_DB},
@@ -610,7 +775,8 @@ async def api_status():
     with STATE.lock:
         m = STATE.last_miss
     if m:
-        snap["last_miss"] = {k: v for k, v in m.items() if k != "tile_b64"}
+        snap["last_miss"] = {k: v for k, v in m.items()
+                             if k not in ("tile_b64", "tile_mask_b64")}
     return JSONResponse(snap)
 
 
@@ -632,7 +798,9 @@ def _apply_scenario(name: str) -> dict:
     st = STATE
     with st.lock:
         if name == "reset":
-            st.score.update(def_wins=0, jam_wins=0, last_counter_s=None)
+            st.score.update(def_wins=0, jam_wins=0, last_counter_s=None,
+                            median_counter_s=None)
+            st.counter_times.clear()
             st.events.clear()
             st.push_event("system", "Engagement reset by operator")
         elif name == "autonomy":
@@ -664,7 +832,11 @@ async def ws_spectrum(ws: WebSocket):
     """Binary waterfall. Message = [n_rows][n_rows * NBINS bytes]."""
     await ws.accept()
     with STATE.lock:
-        cursor = STATE.row_count
+        # Start from the OLDEST row still held, not from "now". Starting at now
+        # meant every page load — and every reconnect — opened on twenty seconds
+        # of black canvas while the buffer refilled, which is most of the time a
+        # visitor spends at the table. The history is already in memory.
+        cursor = max(0, STATE.row_count - HIST_ROWS)
     try:
         while True:
             await asyncio.sleep(0.1)
@@ -676,7 +848,11 @@ async def ws_spectrum(ws: WebSocket):
                 # actually still hold rather than shipping recycled garbage.
                 if total - cursor > HIST_ROWS:
                     cursor = total - HIST_ROWS
-                n = min(total - cursor, 8)
+                # 8 rows is the steady-state tick (20 Hz over a 0.1 s loop);
+                # the larger cap only bites while a fresh client catches up on
+                # the backlog, which it then does in two frames. The length byte
+                # is one octet, so this must stay under 256.
+                n = min(total - cursor, 200)
                 if n > 0:
                     idx = (np.arange(cursor, cursor + n)) % HIST_ROWS
                     payload = STATE.rows[idx].tobytes()
@@ -711,6 +887,7 @@ async def ws_state(ws: WebSocket):
             if tick % 5 == 0:
                 with STATE.lock:
                     snap["tile_b64"] = STATE.tile_b64
+                    snap["tile_mask_b64"] = STATE.tile_mask_b64
             with STATE.lock:
                 miss, mseq = STATE.last_miss, STATE.miss_seq
             if mseq != sent_miss:

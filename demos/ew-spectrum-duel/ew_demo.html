@@ -72,8 +72,22 @@ body{margin:0;font-family:var(--sans);background:#0f1117;color:var(--text-primar
   font-size:19px;transition:color .25s}
 .arrow.fire{color:var(--hp)}
 .senseWrap{display:flex;gap:9px;align-items:center;margin-top:4px}
-#senseTile{width:52px;height:52px;flex:0 0 52px;border:1px solid var(--border-light);
-  border-radius:4px;image-rendering:pixelated;background:#04070f}
+.tileBox{position:relative;flex:0 0 52px;width:52px;height:52px}
+#senseTile,#senseMask{position:absolute;inset:0;width:52px;height:52px;
+  border-radius:4px;image-rendering:pixelated}
+#senseTile{border:1px solid var(--border-light);background:#04070f}
+#senseMask{pointer-events:none;opacity:.85}
+.tileCap{position:absolute;left:0;right:0;bottom:-11px;text-align:center;font-size:7px;
+  font-family:var(--mono);color:var(--text-dim);letter-spacing:.04em}
+/* 5-class posterior. The verdict alone hides the thing worth seeing: whether
+   the network was sure or was choosing between two. */
+.probs{display:flex;flex-direction:column;gap:1px;margin-top:3px}
+.prow{display:grid;grid-template-columns:42px 1fr 26px;gap:5px;align-items:center;
+  font-family:var(--mono);font-size:8px;color:var(--text-muted);line-height:1.1}
+.pbar{height:5px;background:var(--bg-dark);border-radius:2px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--hp);transition:width .18s}
+.prow.top{color:var(--text-primary)} .prow.top .pbar i{background:var(--info)}
+.prow.truth .pbar i{background:var(--ok)}
 .ttc{position:absolute;right:12px;bottom:4px;font-family:var(--mono);font-size:9.5px;
   color:var(--text-muted)}
 
@@ -102,8 +116,22 @@ body{margin:0;font-family:var(--sans);background:#0f1117;color:var(--text-primar
   color:var(--text-muted);letter-spacing:.05em}
 
 /* ── right rail ─────────────────────────────────────────────────────────── */
-.rail{grid-column:2;grid-row:3;display:flex;flex-direction:column;gap:9px;min-height:0}
+.rail{grid-column:2;grid-row:3;display:flex;flex-direction:column;gap:8px;min-height:0}
 #tac{position:absolute;inset:0;width:100%;height:100%}
+.card{padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.accTop{display:flex;gap:7px}
+.accBig{flex:1;background:var(--bg-surface);border:1px solid var(--border);border-radius:5px;
+  padding:5px 7px}
+.accBig .l{font-size:7.5px;font-family:var(--mono);color:var(--text-muted);letter-spacing:.05em}
+.accBig .v{font-size:15px;font-weight:700;font-family:var(--mono);line-height:1.15}
+.accBig .n{font-size:7.5px;font-family:var(--mono);color:var(--text-dim)}
+.rrow{display:grid;grid-template-columns:46px 1fr 30px;gap:6px;align-items:center;
+  font-family:var(--mono);font-size:8.5px;color:var(--text-muted);line-height:1.2}
+.rbar{height:5px;background:var(--bg-dark);border-radius:2px;overflow:hidden}
+.rbar i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.rbar i.mid{background:var(--warn)} .rbar i.low{background:var(--alert)}
+.cardNote{font-size:8.5px;color:var(--text-dim);line-height:1.4}
+
 .miss{padding:9px 11px;overflow-y:auto;font-size:11px}
 .miss.empty{display:flex;align-items:center;justify-content:center;color:var(--text-dim);
   font-style:italic;text-align:center;padding:14px;line-height:1.5}
@@ -121,7 +149,23 @@ body{margin:0;font-family:var(--sans);background:#0f1117;color:var(--text-primar
 
 /* ── bottom ─────────────────────────────────────────────────────────────── */
 .briefpanel{grid-column:1;grid-row:4}
-.brief{padding:8px 12px;overflow-y:auto;font-size:12px;line-height:1.55}
+.briefsplit{display:flex;min-height:0;height:100%}
+.brief{padding:8px 12px;overflow-y:auto;font-size:12px;line-height:1.55;flex:1;min-width:0}
+/* The engagement log was being serialised into every state frame and then
+   thrown away by the client. Either render it or stop sending it — a technical
+   audience asks for exactly this, so render it. */
+.log{flex:0 0 268px;border-left:1px solid var(--border);padding:6px 9px;overflow-y:auto;
+  font-family:var(--mono);font-size:9px;line-height:1.5;color:var(--text-muted)}
+.log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log .t{color:var(--text-dim);margin-right:5px}
+.log .k-jammer{color:var(--alert)} .log .k-defender{color:var(--info)}
+.log .k-score{color:var(--ok)} .log .k-operator{color:var(--warn)}
+.log .k-system{color:var(--text-muted)}
+.opstate{display:flex;flex-wrap:wrap;gap:4px;padding:0 9px 6px}
+.pill{font-family:var(--mono);font-size:8px;padding:2px 6px;border-radius:99px;
+  border:1px solid var(--border-light);color:var(--text-dim)}
+.pill.on{border-color:var(--warn);color:var(--warn);background:rgba(245,158,11,.12)}
+.pill.hold{border-color:var(--alert);color:var(--alert);background:rgba(239,68,68,.12)}
 .brief b,.brief strong{color:var(--hp);font-weight:600}
 .brief .cursor{display:inline-block;width:7px;height:12px;background:var(--hp);
   vertical-align:-2px;animation:pulse 1s steps(2) infinite}
@@ -149,6 +193,20 @@ body{margin:0;font-family:var(--sans);background:#0f1117;color:var(--text-primar
 .aq.real{background:rgba(34,197,94,.18);color:var(--ok)}
 .aq.sim{background:rgba(245,158,11,.18);color:var(--warn)}
 body.ann [data-ann]{outline:1px dashed rgba(0,150,214,.42);outline-offset:1px;cursor:help}
+/* Presenter mode. The default sizes are tuned for someone sitting at the
+   machine; across a booth table nobody reads 10 px. Only the type that carries
+   the story grows, so the grid geometry is untouched. */
+body.big .nline{font-size:16px}
+body.big .st-v{font-size:20px}
+body.big .st-d{font-size:12px}
+body.big .st-f{font-size:11px}
+body.big .brief{font-size:14px;line-height:1.6}
+body.big .ph-t{font-size:12px}
+body.big .accBig .v{font-size:18px}
+body.big .miss{font-size:12.5px}
+body.big .mrow{font-size:11.5px}
+body.big .miss-cost{font-size:12px}
+body.big .st-vv{font-size:14px}
 ::-webkit-scrollbar{width:7px;height:7px}
 ::-webkit-scrollbar-thumb{background:#243b55;border-radius:4px}
 </style>
@@ -163,8 +221,10 @@ body.ann [data-ann]{outline:1px dashed rgba(0,150,214,.42);outline-offset:1px;cu
   </div>
   <div class="hdr-spacer"></div>
   <div class="chip" data-ann="engine"><span class="dot pulse"></span><span id="engineTxt">classifier…</span></div>
-  <div class="chip" data-ann="score">ENGAGEMENTS <b id="scoreTxt">0 — 0</b></div>
-  <div class="chip" data-ann="misses">MISREADS <b id="missTxt">0</b></div>
+  <div class="chip" data-ann="accuracy">LIVE ACCURACY <b id="accTxt">—</b></div>
+  <div class="chip" data-ann="score">UPTIME <b id="upTxt">—</b> · ENGAGEMENTS <b id="scoreTxt">0 — 0</b></div>
+  <div class="chip" data-ann="misses">COSTLY MISREADS <b id="missTxt">0</b></div>
+  <button class="hdr-btn" id="bigBtn">Presenter</button>
   <button class="hdr-btn" id="annBtn">Annotation Mode</button>
 </div>
 
@@ -185,10 +245,15 @@ body.ann [data-ann]{outline:1px dashed rgba(0,150,214,.42);outline-offset:1px;cu
       <div class="stage s2" id="stg2" data-ann="sense">
         <div class="st-n"><i>2</i>SENSE</div>
         <div class="senseWrap">
-          <canvas id="senseTile" width="64" height="64"></canvas>
-          <div style="min-width:0">
+          <div class="tileBox">
+            <canvas id="senseTile" width="64" height="64"></canvas>
+            <canvas id="senseMask" width="64" height="64"></canvas>
+            <div class="tileCap">now ↑ · 3.2 s ↓</div>
+          </div>
+          <div style="min-width:0;flex:1">
             <div class="st-v" id="a2" style="margin-top:0">—</div>
             <div class="st-f" id="f2"></div>
+            <div class="probs" id="probs"></div>
           </div>
         </div>
         <div class="st-d" id="d2">The 64×64 tile the network reads.</div>
@@ -230,9 +295,25 @@ body.ann [data-ann]{outline:1px dashed rgba(0,150,214,.42);outline-offset:1px;cu
 
   <!-- right rail -->
   <div class="rail">
-    <div class="panel" style="flex:0 0 176px">
+    <div class="panel" style="flex:0 0 148px">
       <div class="ph"><span class="ph-t">Tactical</span><span class="ph-s" id="mapSub">—</span></div>
       <div class="pb" data-ann="map"><canvas id="tac"></canvas></div>
+    </div>
+    <div class="panel" style="flex:0 0 auto">
+      <div class="ph"><span class="ph-t">Classifier Scorecard</span>
+        <span class="ph-s" id="accSub">last 2 min</span></div>
+      <div class="card" data-ann="accuracy">
+        <div class="accTop">
+          <div class="accBig"><div class="l">SETTLED</div>
+            <div class="v" id="accSettled">—</div><div class="n" id="accSettledN">&nbsp;</div></div>
+          <div class="accBig"><div class="l">MID-CHANGE</div>
+            <div class="v" id="accTrans">—</div><div class="n" id="accTransN">&nbsp;</div></div>
+        </div>
+        <div id="recalls"></div>
+        <div class="cardNote">Graded live against simulation ground truth. Errors
+          concentrate in the ~3 s after the jammer switches, while the 64-row
+          window still straddles two techniques.</div>
+      </div>
     </div>
     <div class="panel" style="flex:1;min-height:0">
       <div class="ph"><span class="ph-t">Last Misread</span><span class="ph-s" id="missSub">none yet</span></div>
@@ -246,8 +327,11 @@ body.ann [data-ann]{outline:1px dashed rgba(0,150,214,.42);outline-offset:1px;cu
   <!-- bottom -->
   <div class="panel briefpanel">
     <div class="ph"><span class="ph-t">EW Officer Brief</span><span class="ph-s" id="briefSub">llama3.1:70b · local</span></div>
-    <div class="pb brief" id="brief" data-ann="brief">
-      <span class="brief-empty">Standing by — the first engagement will generate a brief.</span>
+    <div class="pb briefsplit">
+      <div class="brief" id="brief" data-ann="brief">
+        <span class="brief-empty">Standing by — the first engagement will generate a brief.</span>
+      </div>
+      <div class="log" id="log" data-ann="log"></div>
     </div>
   </div>
 
@@ -263,11 +347,17 @@ body.ann [data-ann]{outline:1px dashed rgba(0,150,214,.42);outline-offset:1px;cu
     </div>
     <div class="panel" style="flex:1;min-height:0">
       <div class="ph"><span class="ph-t">Operator</span><span class="ph-s">forces the jammer</span></div>
-      <div class="ctl" data-ann="controls">
+      <div class="opstate" data-ann="controls">
+        <span class="pill" id="pillAuto">AUTONOMOUS</span>
+        <span class="pill" id="pillEmit">1 EMITTER</span>
+        <span class="pill" id="pillOvr">NO OVERRIDE</span>
+      </div>
+      <div class="ctl">
         <button class="btn" onclick="cmd('drfm')">Inject repeater</button>
         <button class="btn" onclick="cmd('barrage')">Force barrage</button>
         <button class="btn" onclick="cmd('second_emitter')">2nd emitter</button>
-        <button class="btn danger" onclick="cmd('reset')">Reset</button>
+        <button class="btn" onclick="cmd('autonomy')">Hold / release</button>
+        <button class="btn danger" onclick="cmd('reset')" style="grid-column:1/-1">Reset engagement</button>
       </div>
     </div>
   </div>
@@ -325,15 +415,39 @@ function drawWF(){ fitCanvas(wf); wfx.imageSmoothingEnabled=false;
 /* The SENSE thumbnail is the ACTUAL tile the network was handed, shipped from
    the server at ~2 Hz. Downscaling the display canvas here instead would be
    nearest-neighbour and would silently drop a 3-bin spot tone — the very
-   feature that matters — so it would not be the model's input at all. */
+   feature that matters — so it would not be the model's input at all.
+
+   Row 0 of the tile is the OLDEST row, but the waterfall above puts the newest
+   line at the top. Drawn straight through, the thumbnail was a vertical mirror
+   of the display it claims to be a crop of — a sweep leaned one way in the big
+   picture and the other way in the small one. Every tile drawing here is
+   flipped so the two read the same. The array handed to the network is
+   untouched; only the pixels are. */
 const senseC=document.getElementById('senseTile'), senseX=senseC.getContext('2d');
-function drawSenseTile(b64){
-  if(!b64) return;
-  const bin=atob(b64), img=senseX.createImageData(64,64);
-  for(let i=0;i<64*64;i++){const v=bin.charCodeAt(i);
-    img.data[i*4]=LUT[v*3];img.data[i*4+1]=LUT[v*3+1];img.data[i*4+2]=LUT[v*3+2];img.data[i*4+3]=255;}
-  senseX.putImageData(img,0,0);
+const maskC=document.getElementById('senseMask'), maskX=maskC.getContext('2d');
+function paintTile(ctx,b64){
+  const bin=atob(b64), img=ctx.createImageData(64,64);
+  for(let r=0;r<64;r++){const y=63-r;
+    for(let c=0;c<64;c++){
+      const v=bin.charCodeAt(r*64+c), o=(y*64+c)*4;
+      img.data[o]=LUT[v*3];img.data[o+1]=LUT[v*3+1];img.data[o+2]=LUT[v*3+2];img.data[o+3]=255;}}
+  ctx.putImageData(img,0,0);
 }
+/* Channel 1 — our own transmit plan — arrives bit-packed, 8 bins per byte. It
+   is drawn as a cyan trace over the power channel so the claim "the network is
+   told where our own carrier is" is visible rather than asserted. */
+function paintMask(ctx,b64){
+  ctx.clearRect(0,0,64,64);
+  if(!b64) return;
+  const bin=atob(b64), img=ctx.createImageData(64,64);
+  for(let r=0;r<64;r++){const y=63-r;
+    for(let c=0;c<64;c++){
+      if(!(bin.charCodeAt(r*8+(c>>3))>>(7-(c&7))&1)) continue;
+      const o=(y*64+c)*4;
+      img.data[o]=34;img.data[o+1]=211;img.data[o+2]=238;img.data[o+3]=110;}}
+  ctx.putImageData(img,0,0);
+}
+function drawSenseTile(b64,mask){ if(b64) paintTile(senseX,b64); paintMask(maskX,mask); }
 
 /* ── waterfall callouts — this is what makes the picture readable ───────── */
 let LAST=null;
@@ -346,11 +460,16 @@ const CALLOUT={
 function drawOverlay(){
   const d=LAST; fitCanvas(ov); ovx.clearRect(0,0,ov.width,ov.height);
   const W=ov.width,H=ov.height,sx=W/NBINS, F=Math.max(10,W/78);
-  // frequency ruler
-  ovx.save(); ovx.fillStyle='rgba(148,163,184,.5)';
+  // frequency ruler. It needs its own backing strip: a barrage fills the top of
+  // the waterfall with the brightest colour in the map, and grey-on-yellow at
+  // 9 px is simply not readable — the one label a newcomer looks for first.
+  ovx.save();
+  ovx.fillStyle='rgba(4,7,15,.72)'; ovx.fillRect(0,0,W,17);
+  ovx.fillStyle='rgba(203,213,225,.85)';
   ovx.font=`${Math.max(8,W/118)}px ui-monospace,monospace`; ovx.textAlign='center';
+  const bnd=(d&&d.band)||{lo_ghz:8,hi_ghz:12};
   for(let g=0;g<=4;g++){const x=Math.min(W-16,Math.max(16,g*NBINS/4*sx));
-    ovx.fillText((8+g).toFixed(1)+' GHz',x,12);}
+    ovx.fillText((bnd.lo_ghz+g*(bnd.hi_ghz-bnd.lo_ghz)/4).toFixed(1)+' GHz',x,12);}
   ovx.restore();
   if(!d||!d.features) return;
   const ft=d.features;
@@ -360,7 +479,7 @@ function drawOverlay(){
     ovx.save();
     ovx.strokeStyle=color; ovx.lineWidth=Math.max(1.2,W/850); ovx.globalAlpha=.9;
     if(dash) ovx.setLineDash(dash);
-    ovx.beginPath(); ovx.moveTo(x,18); ovx.lineTo(x,H-20); ovx.stroke();
+    ovx.beginPath(); ovx.moveTo(x,17); ovx.lineTo(x,H-20); ovx.stroke();
     ovx.setLineDash([]);
     ovx.font=`600 ${F}px 'Inter',system-ui,sans-serif`;
     const tw=ovx.measureText(text).width+13, right=x>W-tw-20;
@@ -466,46 +585,132 @@ const COUNTER_WHY={
   NOTCH:'Blank each pass before it deafens the receiver.',
   WIDEBAND:'Change the shape of our signal so the copy no longer matches.',
   BURN:'Raise power and punch through the noise.'};
-let briefId=-1, missSeq=-1, prevTech=null, prevMode=null, fireT={};
+let briefId=-1, missSeq=-1, prevTech=null, prevMode=null, prevCls=null,
+    prevLink=null, fireT={};
 
 function fire(id){ const el=document.getElementById(id); if(!el) return;
   el.classList.add('fire'); clearTimeout(fireT[id]);
   fireT[id]=setTimeout(()=>el.classList.remove('fire'),1100); }
 
+/* The posterior, not just the argmax. When the network is choosing between two
+   techniques that is the interesting moment, and a single label hides it. */
+function renderProbs(probs,top,truth){
+  const el=document.getElementById('probs');
+  if(!probs.length){ el.innerHTML=''; return; }
+  el.innerHTML=CLS.map((c,i)=>{
+    const v=Math.max(0,Math.min(1,probs[i]||0));
+    const cl=(c===top?' top':'')+(c===truth&&c!==top?' truth':'');
+    return `<div class="prow${cl}"><span>${c}</span>`+
+           `<span class="pbar"><i style="width:${(v*100).toFixed(1)}%"></i></span>`+
+           `<span>${(v*100).toFixed(0)}</span></div>`;
+  }).join('');
+}
+
+function renderScorecard(a){
+  const set=(id,v)=>{const e=document.getElementById(id);
+    e.textContent=v==null?'—':v.toFixed(0)+'%';
+    e.style.color=v==null?'var(--text-muted)':v>=90?'var(--ok)':v>=70?'var(--warn)':'var(--alert)';};
+  set('accSettled',a.settled); set('accTrans',a.transition);
+  document.getElementById('accSettledN').textContent=`n=${a.n_settled||0}`;
+  document.getElementById('accTransN').textContent=`n=${a.n_transition||0}`;
+  document.getElementById('accSub').textContent=
+    a.n?`last ${a.n} calls · ${a.overall!=null?a.overall.toFixed(0):'—'}% overall`:'warming up';
+  const rec=a.recall||{}, sup=a.support||{};
+  document.getElementById('recalls').innerHTML=CLS.map(c=>{
+    const v=rec[c];
+    const cls=v==null?'':v>=90?'':v>=70?'mid':'low';
+    return `<div class="rrow"><span>${c}</span>`+
+      `<span class="rbar"><i class="${cls}" style="width:${v==null?0:v}%"></i></span>`+
+      `<span>${v==null?'—':v.toFixed(0)}</span></div>`;
+  }).join('');
+}
+
+let logSig='';
+function renderLog(events){
+  const el=document.getElementById('log');
+  const sig=events.map(e=>e.seq).join(',');
+  if(sig===logSig) return;
+  logSig=sig;
+  el.innerHTML=events.slice().reverse().map(e=>{
+    const t=new Date(e.ts*1000).toLocaleTimeString('en-GB',{hour12:false});
+    const txt=(e.text||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    return `<div class="k-${e.kind}"><span class="t">${t}</span>${txt}</div>`;
+  }).join('');
+}
+
+function renderOpState(d){
+  const auto=document.getElementById('pillAuto');
+  auto.textContent=d.autonomy?'AUTONOMOUS':'JAMMER HELD';
+  auto.className='pill'+(d.autonomy?'':' hold');
+  const em=document.getElementById('pillEmit');
+  em.textContent=d.second_emitter?'2 EMITTERS':'1 EMITTER';
+  em.className='pill'+(d.second_emitter?' on':'');
+  const ov=document.getElementById('pillOvr');
+  ov.textContent=d.override_s>0?`OVERRIDE ${d.override_s.toFixed(0)}s`:'NO OVERRIDE';
+  ov.className='pill'+(d.override_s>0?' on':'');
+}
+
 function render(d){
   LAST=d;
   const c=d.classifier||{}, ft=d.features||{}, df=d.defender||{}, s=d.score||{};
 
-  document.getElementById('engineTxt').textContent=
-    (c.backend_label||'—')+' · '+(c.latency_ms!=null?c.latency_ms.toFixed(3)+' ms':'—');
-  document.getElementById('scoreTxt').textContent=`DEF ${s.def_wins||0} — ${s.jam_wins||0} JAM`;
-  document.getElementById('missTxt').textContent=d.miss_count??0;
+  const acc=d.accuracy||{};
+  document.getElementById('engineTxt').textContent = c.backend_label
+    ? c.backend_label+' · '+(c.latency_ms?c.latency_ms.toFixed(2)+' ms':'…')
+    : 'classifier starting…';
+  const accEl=document.getElementById('accTxt');
+  accEl.textContent = acc.overall!=null ? acc.overall.toFixed(0)+'%' : '—';
+  accEl.style.color = acc.overall==null?'':acc.overall>=90?'#bbf7d0':acc.overall>=75?'#fde68a':'#fecaca';
+  document.getElementById('upTxt').textContent=(s.uptime_pct!=null?s.uptime_pct.toFixed(0):'—')+'%';
+  document.getElementById('scoreTxt').textContent=`${s.def_wins||0}—${s.jam_wins||0}`;
+  document.getElementById('missTxt').textContent=
+    `${d.miss_count??0}${d.miss_cost_s?` · ${d.miss_cost_s.toFixed(0)}s lost`:''}`;
 
   /* ① ATTACK */
   const k=ft.jam_kind||'CLEAR';
   document.getElementById('a1').textContent=THREAT_NAME[k]||k;
   document.getElementById('a1').style.color = k==='CLEAR'?'var(--ok)':'var(--alert)';
   document.getElementById('d1').textContent=THREAT_DESC[k]||'';
-  document.getElementById('f1').textContent = k==='CLEAR' ? '' :
-    `${(8+(ft.jam_bin/256)*4).toFixed(2)} GHz · ${(d.map&&d.map.jam_range_km)||'—'} km`;
+  // A barrage jammer has no centre frequency and a swept one has no fixed one,
+  // so printing the aim point for either was simply a wrong number on screen.
+  const bnd=d.band||{lo_ghz:8,hi_ghz:12,bins:256};
+  const ghz=b=>(bnd.lo_ghz+(b/bnd.bins)*(bnd.hi_ghz-bnd.lo_ghz)).toFixed(2);
+  const rngTxt=(d.map&&d.map.jam_range_km!=null)?`${d.map.jam_range_km} km`:'—';
+  document.getElementById('f1').textContent =
+    k==='CLEAR' ? '' :
+    k==='BARRAGE' ? `${bnd.lo_ghz.toFixed(2)}–${bnd.hi_ghz.toFixed(2)} GHz, whole band · ${rngTxt}` :
+    k==='SWEPT' ? `sweeping ${bnd.lo_ghz.toFixed(1)}–${bnd.hi_ghz.toFixed(1)} GHz · ${rngTxt}` :
+    k==='DRFM' && ft.replica_bin!=null ? `replica at ${ghz(ft.replica_bin)} GHz · ${rngTxt}` :
+    `${ghz(ft.jam_bin)} GHz · ${rngTxt}`;
   if(k!==prevTech){ prevTech=k; if(k!=='CLEAR'){fire('stg1');fire('ar1');} }
 
   /* ② SENSE */
   document.getElementById('a2').textContent=(c.label||'—');
   document.getElementById('a2').style.color = c.label==='CLEAR'?'var(--ok)':'var(--hp)';
   document.getElementById('f2').textContent=
-    `${((c.confidence||0)*100).toFixed(0)}% · ${c.latency_ms!=null?c.latency_ms.toFixed(3):'—'} ms`;
+    `${((c.confidence||0)*100).toFixed(0)}% · ${c.latency_ms!=null?c.latency_ms.toFixed(2):'—'} ms`;
   document.getElementById('d2').textContent =
-    (c.backend==='tensorrt-fp16'?'TensorRT FP16 on the GPU':'CPU fallback')+
-    ' — reads the 64×64 tile at left.';
+    (!c.backend ? 'Loading the engine'
+     : c.backend==='tensorrt-fp16' ? 'TensorRT FP16 on the GPU'
+     : c.backend==='numpy-cpu' ? 'CPU fallback — numpy' : 'Degraded — heuristic')+
+    ' — 2 channels: the spectrum, and our own transmit plan.';
+  renderProbs(c.probs||[], c.label, d.truth);
+  if(c.label!==prevCls){ prevCls=c.label; fire('stg2'); }
 
   /* ③ DECIDE */
   document.getElementById('a3').textContent=df.label||'—';
-  document.getElementById('a3').style.color = df.correct?'var(--info)':'var(--alert)';
+  document.getElementById('a3').style.color =
+    df.correct?'var(--info)':df.misread?'var(--alert)':'var(--warn)';
   document.getElementById('d3').textContent=COUNTER_WHY[df.mode]||'';
+  // Two different reasons the counter can be wrong, and calling both a misread
+  // was a false statement on screen: the classifier can be RIGHT while the
+  // track-before-switch gate has not yet committed, which is deliberate
+  // hysteresis, not an error.
   document.getElementById('f3').innerHTML = df.correct
     ? '<span style="color:var(--ok)">correct counter</span>'
-    : '<span style="color:var(--alert)">wrong counter — misread the threat</span>';
+    : df.misread
+      ? '<span style="color:var(--alert)">wrong counter — misread the threat</span>'
+      : '<span style="color:var(--warn)">counter catching up — confirming the track</span>';
   if(df.mode!==prevMode){ prevMode=df.mode; fire('stg3'); fire('ar2'); }
 
   /* ④ RESULT */
@@ -515,8 +720,12 @@ function render(d){
   document.getElementById('f4').textContent=`${Math.round(d.mbps||0)} Mbps · ${(d.sinr_db||0).toFixed(1)} dB`;
   document.getElementById('d4').textContent=
     d.link==='UP'?'Datalink usable.':d.link==='DEGRADED'?'Datalink impaired.':'Datalink denied.';
+  if(d.link!==prevLink){ prevLink=d.link; fire('stg4'); fire('ar3'); }
   document.getElementById('ttc').textContent=
-    s.last_counter_s!=null?`last counter: ${s.last_counter_s.toFixed(1)} s`:'';
+    s.last_counter_s!=null
+      ? `time to counter — last ${s.last_counter_s.toFixed(1)} s`
+        + (s.median_counter_s!=null?` · median ${s.median_counter_s.toFixed(1)} s`:'')
+      : '';
 
   /* narration */
   const nr=document.getElementById('narr');
@@ -548,18 +757,30 @@ function render(d){
       (d.brief.model||'')+(d.brief.online===false?' · OFFLINE (canned)':' · local');
   }
 
-  if(d.tile_b64) drawSenseTile(d.tile_b64);
+  if(d.tile_b64) drawSenseTile(d.tile_b64, d.tile_mask_b64);
+  if(d.accuracy) renderScorecard(d.accuracy);
+  if(d.events) renderLog(d.events);
+  renderOpState(d);
 
   /* miss card */
   if(d.last_miss && d.last_miss.seq!==missSeq){ missSeq=d.last_miss.seq; renderMiss(d.last_miss); }
 
   document.getElementById('mapSub').textContent = k==='CLEAR'?'clear':'emitter active';
+  document.getElementById('wfSub').textContent =
+    `${bnd.lo_ghz.toFixed(2)}–${bnd.hi_ghz.toFixed(2)} GHz · ${bnd.bins} bins · newest line on top`;
   drawSinr(d.sinr_series||[], (d.band&&d.band.link_up_db)||10);
 }
 
 function renderMiss(m){
   const el=document.getElementById('miss');
   el.classList.remove('empty');
+  // Say WHY it was hard. "Mid-change" and "settled" are different admissions:
+  // one is the sensing window straddling two techniques, the other is the model
+  // being wrong with no excuse, and a technical room will ask which it was.
+  const why = m.settled
+    ? 'settled window — no excuse'
+    : `${m.since_switch_s}s after the jammer switched — window still straddling`;
+  const runner=(m.probs||[]).map((v,i)=>[v,CLS[i]]).sort((a,b)=>b[0]-a[0])[1];
   el.innerHTML=
     `<div class="miss-hd"><canvas id="missTile" width="64" height="64"></canvas>
        <div class="miss-rows">
@@ -567,16 +788,15 @@ function renderMiss(m){
          <div class="mrow"><span>really</span><span class="mk-good">${m.truth}</span></div>
          <div class="mrow"><span>did</span><span class="mk-bad">${m.counter_label} ✗</span></div>
          <div class="mrow"><span>needed</span><span class="mk-good">${m.right_label}</span></div>
+         ${runner?`<div class="mrow"><span>2nd guess</span><span>${runner[1]} ${(runner[0]*100).toFixed(0)}%</span></div>`:''}
        </div></div>
-     <div class="miss-cost">cost: link down ${m.cost_s}s · dropped to ${m.min_mbps} Mbps</div>`;
+     <div class="miss-cost">cost: link down ${m.cost_s}s · dropped to ${m.min_mbps} Mbps</div>
+     <div class="cardNote" style="margin-top:5px">${why}</div>`;
   document.getElementById('missSub').textContent=
     new Date(m.ts*1000).toLocaleTimeString('en-GB',{hour12:false});
   if(m.tile_b64){
-    const cv=document.getElementById('missTile'), ctx=cv.getContext('2d');
-    const bin=atob(m.tile_b64), img=ctx.createImageData(64,64);
-    for(let i=0;i<64*64;i++){const v=bin.charCodeAt(i);
-      img.data[i*4]=LUT[v*3];img.data[i*4+1]=LUT[v*3+1];img.data[i*4+2]=LUT[v*3+2];img.data[i*4+3]=255;}
-    ctx.putImageData(img,0,0);
+    const ctx=document.getElementById('missTile').getContext('2d');
+    paintTile(ctx,m.tile_b64);
   }
 }
 
@@ -609,22 +829,29 @@ window.addEventListener('resize',()=>{drawWF();drawOverlay();drawMap();});
 
 /* ── annotation mode ────────────────────────────────────────────────────── */
 const ANN={
-  engine:['Jam classifier','A 5-class convolutional network trained on this Nano at install — in pure numpy, then handed straight to TensorRT with no ONNX and no PyTorch. The latency shown is measured, not estimated.',1],
-  score:['Engagement score','An attack that never drops the link is not scored at all. Once it does, restore inside 3 s and the defender takes it; longer and the jammer does.',0],
-  misses:['Misreads','How many times the classifier has named the threat wrongly AND that mistake cost us link time. The most recent one is frozen on the right.',0],
+  engine:['Jam classifier','A 5-class convolutional network trained on this Nano at install — in pure numpy, then handed straight to TensorRT with no ONNX and no PyTorch. The latency is measured end-to-end on this box, host to host: it includes the PCIe copies either side of the kernel, not just the maths.',1],
+  accuracy:['Live accuracy','The simulation knows the truth, so the classifier is graded against it on screen instead of quoting a training number. Split two ways because the two cases are not alike: a settled window contains one technique, a mid-change window still contains the previous one and is genuinely ambiguous. Nearly every error is in the second column.',1],
+  score:['Uptime and engagements','Uptime is the share of the last 60 s the datalink was usable — the number that actually matters. The engagement tally is stricter: an attack that never drops the link is not scored at all, and once it does, the defender must restore inside 3 s to take it.',0],
+  misses:['Costly misreads','Times the classifier named the wrong threat AND the resulting wrong countermeasure cost us link time, with the running total of seconds lost. The most recent one is frozen on the right, with the tile it got wrong.',0],
+  log:['Engagement log','The technical trace behind the plain-language strip: every jammer move, every classification that changed the countermeasure, every scored engagement.',0],
   attack:['Stage 1 — the attack','What the hostile emitter is actually doing. This is ground truth from the simulation; the defender never gets to see it.',0],
-  sense:['Stage 2 — sensing','The 64×64 time-frequency tile is the literal input to the neural network, and the thumbnail is that same tile. Inference runs on the Blackwell GPU in about thirty microseconds.',1],
+  sense:['Stage 2 — sensing','The thumbnail IS the network input, shipped from the server rather than redrawn here. It has two channels: the 64×64 time-frequency tile, and — in cyan — our own transmit plan over the same window. The second channel is what makes a spot tone parked on our own carrier detectable at all; from power alone it is hidden under our own signal. Bars show the full posterior, not just the winner.',1],
   decide:['Stage 3 — the decision','The defender reads ONLY the classifier verdict — never the truth. Each threat has exactly one right answer, so a wrong identification produces a wrong counter and the link pays for it.',0],
   result:['Stage 4 — the result','Whether the protected datalink survived. Throughput is Shannon capacity computed from the link margin, not a scripted number.',0],
   narration:['What just happened','Plain-language commentary on the loop above, so the screen makes sense without anyone standing next to it explaining spectrograms.',0],
   waterfall:['The spectrum','Frequency across, time flowing downward, colour is signal strength. This is what the network reads. The labels name each thing on it as it appears — your link in cyan, the threat in red, a repeater copy in orange.',0],
   sinr:['Link quality','Signal against interference plus noise, last 60 seconds. Above the dashed line the datalink is usable.',0],
   map:['Tactical picture','Engagement geometry. Jammer range drives its received power — a distant emitter is both weaker and genuinely harder to identify.',0],
-  miss:['The instructive failure','When the network misreads a threat it picks the wrong countermeasure and the link drops. That is frozen here with the actual tile it got wrong, so you can see why it was hard.',1],
+  miss:['The instructive failure','When the network misreads a threat it picks the wrong countermeasure and the link drops. That is frozen here with the actual tile it got wrong, its second-choice answer, and whether the sensing window was settled or still straddling a technique change.',1],
   brief:['EW officer brief','Written by llama3.1:70b running locally through Ollama, streamed token by token. One call is shared by every open browser, so a second window does not reload 42 GB of weights.',1],
   gpu:['GB10 telemetry','Read from nvidia-smi and pynvml on this box. Clock, power draw and die temperature are the real silicon.',1],
-  controls:['Operator overrides','These force the jammer. Everything else is the two agents deciding for themselves — the demo runs unattended without anyone touching this.',0]
+  controls:['Operator overrides','These force the jammer for 20 s; the pills show what is currently forced. "Hold" freezes the jammer where it is so you can talk over one picture. Everything else is the two agents deciding for themselves — the demo runs unattended without anyone touching this.',0]
 };
+document.getElementById('bigBtn').onclick=function(){
+  const on=document.body.classList.toggle('big');
+  this.classList.toggle('on',on);
+};
+
 const tip=document.getElementById('annTip');
 let annOn=false;
 document.getElementById('annBtn').onclick=function(){

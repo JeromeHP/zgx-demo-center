@@ -122,12 +122,16 @@ INSTALL_PLANS = {
         # builds the FP16 engine straight through the TensorRT network-definition
         # API. Because it runs under the SAME env python as the runtime, the
         # build-TRT == runtime-TRT invariant holds by construction. Measured on
-        # GB10: ~60 s cold, under 2 s warm — it is idempotent, and an engine that
-        # still deserializes under the current TensorRT is kept as-is.
+        # GB10: ~4-6 min cold (a 2-channel net over a training set that now
+        # includes straddling tiles), under 2 s warm. Idempotent on TWO tests:
+        # the engine must still deserialize under the current TensorRT AND the
+        # weights must carry the current ew_train.DATA_VERSION, so a physics or
+        # tile-format change forces a retrain instead of silently keeping a
+        # model trained on the old world.
         "steps": [
             {"label": "Installing EW deps into zgx env (numpy, pycuda, tensorrt, pynvml, httpx — pycuda compiles from source on aarch64; slow is normal)", "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 --extra-index-url https://pypi.nvidia.com numpy==2.4.6 pycuda==2026.1 tensorrt-cu13==10.15.1.29 pynvml httpx"},
             {"label": "Verifying EW imports (numpy, pycuda, tensorrt, pynvml, httpx)", "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import numpy, pycuda.driver, tensorrt, pynvml, httpx; print(\"ew imports OK — numpy\", numpy.__version__, \"| tensorrt\", tensorrt.__version__)'"},
-            {"label": "Training jam classifier on-device + building FP16 TensorRT engine (~1–3 min)", "cmd": "cd {dir} && $HOME/miniforge3/envs/zgx/bin/python3 ew_train.py"},
+            {"label": "Training jam classifier on-device + building FP16 TensorRT engine (~4–6 min)", "cmd": "cd {dir} && $HOME/miniforge3/envs/zgx/bin/python3 ew_train.py"},
         ],
         "launch_cmd": "bash $HOME/demos/ew-spectrum-duel/start_demo_8089.sh",
         "port": 8089,

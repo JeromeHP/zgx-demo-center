@@ -30,7 +30,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ew_engine import CLASSES, NCLASS, TILE_BINS, TILE_ROWS
+from ew_engine import CLASSES, NCLASS, TILE_BINS, TILE_CH, TILE_ROWS
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_ENGINE = HERE / "models" / "jammer_cls.trt"
@@ -106,7 +106,7 @@ class Classifier:
             if engine is None:
                 raise RuntimeError("deserialize returned None (TRT version mismatch?)")
             exec_ctx = engine.create_execution_context()
-            nbytes_in = TILE_ROWS * TILE_BINS * 4
+            nbytes_in = TILE_CH * TILE_ROWS * TILE_BINS * 4
             d_in = cuda.mem_alloc(nbytes_in)
             out = np.empty((1, NCLASS), np.float32)
             d_out = cuda.mem_alloc(out.nbytes)
@@ -117,7 +117,7 @@ class Classifier:
                              d_out=d_out, out=out, stream=stream,
                              trt_version=trt.__version__)
             self.backend = TIER_TRT
-            warm = np.zeros((TILE_ROWS, TILE_BINS), np.float32)
+            warm = np.zeros((TILE_CH, TILE_ROWS, TILE_BINS), np.float32)
             for _ in range(20):
                 self._infer_trt(warm)
             self._lat.clear()
@@ -158,7 +158,8 @@ class Classifier:
     def _infer_trt(self, tile):
         t = self._trt
         cuda = t["cuda"]
-        buf = np.ascontiguousarray(tile.reshape(1, 1, TILE_ROWS, TILE_BINS), np.float32)
+        buf = np.ascontiguousarray(
+            tile.reshape(1, TILE_CH, TILE_ROWS, TILE_BINS), np.float32)
         t0 = time.perf_counter()
         cuda.memcpy_htod_async(t["d_in"], buf, t["stream"])
         t["exec_ctx"].execute_async_v3(t["stream"].handle)
@@ -172,7 +173,7 @@ class Classifier:
 
         w = self._w
         t0 = time.perf_counter()
-        x = tile.reshape(1, 1, TILE_ROWS, TILE_BINS).astype(np.float32)
+        x = tile.reshape(1, TILE_CH, TILE_ROWS, TILE_BINS).astype(np.float32)
         z1, _, _, _ = conv_fwd(x, w["W1"], w["b1"])
         p1, _ = pool_fwd(np.maximum(z1, 0), POOL1)
         z2, _, _, _ = conv_fwd(p1, w["W2"], w["b2"])
@@ -184,6 +185,7 @@ class Classifier:
     def _infer_heuristic(self, tile):
         """Last-resort rules on the tile. Deliberately crude, honestly labelled."""
         t0 = time.perf_counter()
+        tile = np.asarray(tile).reshape(TILE_CH, TILE_ROWS, TILE_BINS)[0]
         floor = np.median(tile)
         hot = tile > floor + 0.18
         occ = hot.mean()

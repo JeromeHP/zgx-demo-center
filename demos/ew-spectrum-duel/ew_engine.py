@@ -30,6 +30,24 @@ TILE_ROWS   = 64           # classifier tile height (time)
 TILE_BINS   = 64           # classifier tile width (freq) — NBINS decimated 4:1
 DECIM       = NBINS // TILE_BINS
 
+# The classifier input has TWO channels:
+#   0 — received power, normalised (what the antenna hears)
+#   1 — our own transmit plan: which bins WE are occupying, row by row
+#
+# Channel 1 is not a cheat, it is the thing that makes the problem well posed. A
+# spot tone that tracks the victim lands on the victim's own carrier, and after
+# the 4:1 max-pooled decimation the tone and the carrier occupy the same tile
+# bin. From power alone the two are separable only by amplitude, and at 30 km a
+# 46 dB spot arrives at about the same level as our own 38 dB carrier — so a
+# power-only network called 41% of tracking spot tones "CLEAR" and held FIXED,
+# leaving the tone sitting on us. It was not a training failure; the information
+# was not in the input.
+#
+# A real EW suite has never had this problem: it knows its own emissions. Giving
+# the network the same knowledge lets it learn the correct rule — excess energy
+# in bins we are already using is somebody else's.
+TILE_CH = 2
+
 CLASSES = ["CLEAR", "BARRAGE", "SPOT", "SWEPT", "DRFM"]
 NCLASS  = len(CLASSES)
 CLASS_IDX = {c: i for i, c in enumerate(CLASSES)}
@@ -128,6 +146,19 @@ def decimate(rows_norm: np.ndarray) -> np.ndarray:
     """
     r = np.atleast_2d(rows_norm)
     return r.reshape(r.shape[0], TILE_BINS, DECIM).max(axis=2)
+
+
+def friendly_mask(bins, widths) -> np.ndarray:
+    """Rows of 0/1 over NBINS marking the bins WE occupy — classifier channel 1.
+
+    Decimated by the same max-pool as the power channel, so a carrier narrower
+    than the decimation factor still survives as a 1.
+    """
+    rows = np.zeros((len(bins), NBINS), np.float32)
+    for i, (b, w) in enumerate(zip(bins, widths)):
+        half = int(w) // 2
+        rows[i, np.arange(int(b) - half, int(b) + half + 1) % NBINS] = 1.0
+    return rows
 
 
 class RFScene:
@@ -326,41 +357,140 @@ class RFScene:
             "sinr_db": float(sinr),
             "mbps": float(max(mbps, 0.0)),
             "friendly_bin": int(self.friendly_bin),
+            "friendly_width": int(self.friendly_width),
             "jam_bin": int(self.jam_bin),
         }
 
 
 # ── Training-data generation (same physics, used by ew_train.py) ────────────
-def make_tile(cls_name: str, rng: np.random.Generator) -> np.ndarray:
-    """One 64x64 normalized classifier tile for the given jam class."""
-    sc = RFScene(seed=int(rng.integers(0, 2**31 - 1)))
-    # Every posture the defender can actually hold must appear in training —
-    # BURN included. It raises the carrier by BURN_DB, which is a visibly
-    # brighter line the classifier would otherwise never have seen, and the
-    # defender enters it on every barrage. Use set_mode() rather than poking
-    # .mode so the width/rehome side effects match the live path exactly.
-    sc.set_mode(rng.choice([FIXED, HOP, NOTCH, WIDEBAND, BURN],
-                           p=[0.32, 0.26, 0.14, 0.14, 0.14]))
-    # Training must see the same targeting mix the live bandit produces: half
-    # the time the jammer tracks the victim, half the time it is aimed
-    # elsewhere. Without this the classifier never sees a SPOT tone parked on
-    # the carrier, and confidently calls it DRFM at serve time.
-    if rng.random() < 0.5:
-        target = sc.friendly_bin + int(rng.integers(-2, 3))     # TRACK
+# Fraction of training tiles that STRADDLE a technique change, labelled with the
+# technique occupying the newest rows.
+#
+# This is not a nicety, it is the single largest error source at serve time. The
+# tile is 64 rows = 3.2 s of history, but the jammer changes technique every 7 s
+# and the operator buttons change it instantly — so for the ~3 s after every
+# switch the live tile contains two techniques. Trained on homogeneous tiles
+# only, the network scored 99% on settled tiles and 43% on straddling ones, and
+# straddling tiles are 28% of everything it ever sees. Worse, it stayed
+# confident while being wrong (mean 0.63 on errors), so the defender's
+# confidence floor did not filter them out and it committed to a wrong counter
+# right when the attack was freshest.
+#
+# Labelling the mixed tile with the NEWEST technique teaches the recency bias
+# the defender actually needs: react to what the jammer is doing now, not to the
+# average of the last three seconds.
+P_TRANSITION = 0.30
+# The defender re-decides every 0.75 s (15 rows), so a mode change inside a
+# 64-row window is routine at serve time and must appear in training too.
+P_MODE_CHANGE = 0.25
+TRANS_MIN_ROWS, TRANS_MAX_ROWS = 20, 44      # rows the NEW technique occupies
+
+
+# Probability the jammer is aimed AT the victim rather than elsewhere. Higher
+# for the two narrowband techniques because that is what the live bandit does
+# with them, and because a tone parked on our own carrier is the case the
+# classifier most needs practice on.
+P_TRACK = {"SPOT": 0.62, "DRFM": 0.62}
+P_TRACK_DEFAULT = 0.5
+
+
+def _rand_target(sc, rng, track: bool) -> int:
+    """Where the jammer is aimed. TRACK puts it on the victim, +/- ESM error.
+
+    Without the TRACK case the classifier never sees a SPOT tone parked on the
+    carrier, and confidently calls it DRFM at serve time.
+    """
+    if track:
+        t = sc.friendly_bin + int(rng.integers(-2, 3))
     else:
-        target = int(rng.integers(16, NBINS - 16))              # CENTER / RANDOM
+        t = int(rng.integers(16, NBINS - 16))                   # CENTER / RANDOM
+    return int(np.clip(t, 4, NBINS - 5))
+
+
+def _rand_mode(rng, bias_fixed: bool = False) -> str:
+    """A defender posture. Every one the defender can actually hold must appear
+    in training — BURN included. It raises the carrier by BURN_DB, which is a
+    visibly brighter line the classifier would otherwise never have seen, and
+    the defender enters it on every barrage.
+
+    bias_fixed exists because of a feedback trap the live system falls into and
+    an independently drawn mode does not reproduce. Misread a tracking spot tone
+    as CLEAR and the defender holds FIXED; holding FIXED leaves the tone sitting
+    on our carrier, where it is hardest to see; so the next tile is misread the
+    same way. The running demo spends far more time in (narrowband, tracking,
+    FIXED) than an independent draw ever visits — measured 57% spot recall live
+    against 79% on the independent mix — so that state has to be sampled at
+    something nearer the rate it actually occurs.
+    """
+    p = ([0.50, 0.18, 0.10, 0.10, 0.12] if bias_fixed
+         else [0.32, 0.26, 0.14, 0.14, 0.14])
+    return str(rng.choice([FIXED, HOP, NOTCH, WIDEBAND, BURN], p=p))
+
+
+def make_tile(cls_name: str, rng: np.random.Generator,
+              transition: bool = False) -> np.ndarray:
+    """One 64x64 normalized classifier tile labelled `cls_name`.
+
+    With transition=True the window opens on a DIFFERENT technique and switches
+    to `cls_name` partway down, so the label describes the newest rows only.
+    """
+    sc = RFScene(seed=int(rng.integers(0, 2**31 - 1)))
+    track = rng.random() < P_TRACK.get(cls_name, P_TRACK_DEFAULT)
+    hard = track and cls_name in P_TRACK
+    # Use set_mode() rather than poking .mode so the width/rehome side effects
+    # match the live path exactly. Mode first: HOP and WIDEBAND rehome the
+    # carrier, and a TRACK aim point has to be computed after that move.
+    sc.set_mode(_rand_mode(rng, bias_fixed=hard))
     sc.jam_range_km = float(rng.uniform(JAM_MIN_KM, JAM_MAX_KM))
-    sc.set_technique(cls_name, target_bin=int(np.clip(target, 4, NBINS - 5)))
+
+    n_new = TILE_ROWS
+    if transition:
+        others = [c for c in CLASSES if c != cls_name]
+        prev = str(rng.choice(others))
+        sc.set_technique(prev, target_bin=_rand_target(
+            sc, rng, rng.random() < P_TRACK.get(prev, P_TRACK_DEFAULT)))
+        n_new = int(rng.integers(TRANS_MIN_ROWS, TRANS_MAX_ROWS + 1))
+
     for _ in range(12):                       # warm-up so DRFM history exists
         sc.step()
-    rows = np.stack([sc.step()["row_dbm"] for _ in range(TILE_ROWS)])
-    return decimate(normalize_rows(rows)).astype(np.float32)
+
+    steps = []
+    if transition:
+        steps += [sc.step() for _ in range(TILE_ROWS - n_new)]
+    sc.set_technique(cls_name, target_bin=_rand_target(sc, rng, track))
+
+    # A defender mode change lands mid-window at serve time; it must here too.
+    flip_at = (int(rng.integers(4, n_new - 4))
+               if rng.random() < P_MODE_CHANGE and n_new > 12 else -1)
+    for i in range(n_new):
+        if i == flip_at:
+            sc.set_mode(_rand_mode(rng, bias_fixed=hard))
+        steps.append(sc.step())
+
+    return stack_tile([o["row_dbm"] for o in steps],
+                      [o["friendly_bin"] for o in steps],
+                      [o["friendly_width"] for o in steps])
+
+
+def stack_tile(rows_dbm, f_bins, f_widths) -> np.ndarray:
+    """(TILE_CH, TILE_ROWS, TILE_BINS) — the exact array the network is handed.
+
+    Both the trainer and the live server go through here, so train and serve
+    cannot disagree about channel order, normalisation or decimation.
+    """
+    power = decimate(normalize_rows(np.stack(rows_dbm)))
+    mine = decimate(friendly_mask(f_bins, f_widths))
+    return np.stack([power, mine]).astype(np.float32)
 
 
 def make_dataset(n: int, rng: np.random.Generator):
+    """Returns (X, y, is_transition) — the flag lets the trainer score the two
+    regimes separately instead of hiding the hard one inside one average."""
     y = rng.integers(0, NCLASS, n)
-    X = np.stack([make_tile(CLASSES[int(c)], rng) for c in y])
-    return X[:, None, :, :].astype(np.float32), y.astype(np.int64)
+    trans = rng.random(n) < P_TRANSITION
+    X = np.stack([make_tile(CLASSES[int(c)], rng, transition=bool(t))
+                  for c, t in zip(y, trans)])
+    return X.astype(np.float32), y.astype(np.int64), trans
 
 
 # ── The two agents ─────────────────────────────────────────────────────────
@@ -373,9 +503,45 @@ class JammerAgent:
     which technique beats which countermeasure over the course of a demo.
     """
 
-    TECHS   = ["BARRAGE", "SPOT", "SWEPT", "DRFM"]
+    # CLEAR is an action, not just an initial condition. A jammer that never
+    # stops radiating is not a jammer anyone in an EW audience recognises —
+    # emission control is the first thing you do when your jamming is not
+    # working and you would rather not be geolocated. It also has two practical
+    # effects on the demo: the CLEAR class stops being decorative (it was 0.3%
+    # of live frames, so the "five threats, five counters" claim was really
+    # four), and the link visibly HEALS between engagements instead of being
+    # permanently under attack.
+    TECHS   = ["BARRAGE", "SPOT", "SWEPT", "DRFM", "CLEAR"]
     TARGETS = ["TRACK", "CENTER", "RANDOM"]
-    CONTEXTS = [FIXED, HOP, NOTCH, WIDEBAND]
+    # BURN belongs here. It was missing, so every burn-through posture was
+    # folded into the FIXED context and the bandit could not learn the one thing
+    # it most needs to know — that barrage fails against burn-through. BURN is
+    # the defender's most common posture by a wide margin, so this was the
+    # majority of its experience being filed under the wrong key.
+    CONTEXTS = [FIXED, HOP, NOTCH, WIDEBAND, BURN]
+
+    # Cost of RADIATING each technique, subtracted from the reward: transmit
+    # power burned, and how loudly it advertises the platform to our own ESM.
+    # Without this, barrage is strictly dominant — it is the widest and (as
+    # modelled) the highest total-power option — and the bandit collapses onto
+    # it, which is exactly what it did: 68% of live frames were barrage and a
+    # rep watching for two minutes never saw three of the five threats.
+    # CLEAR is costed too, as the jammer's opportunity cost: a jammer that is
+    # not jamming is failing its mission. Without that it was strictly free, so
+    # once the defender started countering everything the bandit learned to shut
+    # down permanently — correct behaviour, and a blank screen. Priced at 0.08 it
+    # still beats futile barrage (0.22) but loses to cheap jamming, so the
+    # emitter goes quiet when it is being beaten and comes straight back.
+    TECH_COST = {"BARRAGE": 0.22, "SWEPT": 0.10, "CLEAR": 0.08,
+                 "DRFM": 0.06, "SPOT": 0.04}
+    # Repetition penalty. Costs alone just move the monopoly around: whichever
+    # technique is cheapest wins every tie, and when the defender is countering
+    # everything every technique ties at "didn't work". Barrage owned 68% of the
+    # run before costs; spot owned 57% after them. A jammer that never varies is
+    # also trivially predicted, so doctrine rotates — this prices that in, and
+    # keeps all five signatures on screen for the rep talking over it.
+    REPEAT_PENALTY = 0.06
+    REPEAT_DECAY = 0.72
 
     def __init__(self, seed=None, eps=0.18):
         self.rng = np.random.default_rng(seed)
@@ -384,6 +550,8 @@ class JammerAgent:
         self.Q = np.zeros((len(self.CONTEXTS), self.n_act))
         self.N = np.zeros((len(self.CONTEXTS), self.n_act))
         self.last = None
+        self._was_silent = False
+        self._recent = {t: 0.0 for t in self.TECHS}     # decayed usage
 
     def _ctx(self, victim_mode):
         return self.CONTEXTS.index(victim_mode) if victim_mode in self.CONTEXTS else 0
@@ -394,9 +562,24 @@ class JammerAgent:
             a = int(self.rng.integers(self.n_act))
             explored = True
         else:
-            a = int(np.argmax(self.Q[c]))
+            rep = np.array([self._recent[self.TECHS[i // len(self.TARGETS)]]
+                            for i in range(self.n_act)])
+            a = int(np.argmax(self.Q[c] - self.REPEAT_PENALTY * rep))
             explored = False
         tech = self.TECHS[a // len(self.TARGETS)]
+        # One epoch of EMCON at a time. The reward already discourages endless
+        # silence, but a bandit is free to sit in a local optimum for minutes and
+        # a demo table cannot afford that — this caps quiet stretches at a single
+        # 7 s beat, which is also the pacing that lets an audience see the link
+        # heal before the next attack lands.
+        if tech == "CLEAR" and self._was_silent:
+            a = int(self.rng.integers(self.n_act - len(self.TARGETS)))
+            tech = self.TECHS[a // len(self.TARGETS)]
+            explored = True
+        self._was_silent = tech == "CLEAR"
+        for t in self._recent:
+            self._recent[t] *= self.REPEAT_DECAY
+        self._recent[tech] += 1.0
         targ = self.TARGETS[a % len(self.TARGETS)]
         if targ == "TRACK":
             bin_ = friendly_bin + int(self.rng.integers(-2, 3))
@@ -408,11 +591,12 @@ class JammerAgent:
         return tech, int(np.clip(bin_, 4, NBINS - 5)), targ, explored
 
     def reward(self, sinr_db):
-        """Lower victim SINR ⇒ higher reward, squashed to roughly 0..1."""
+        """Lower victim SINR ⇒ higher reward, minus what the technique costs."""
         if self.last is None:
             return
         c, a = self.last
-        r = float(np.clip((20.0 - sinr_db) / 40.0, 0.0, 1.0))
+        tech = self.TECHS[a // len(self.TARGETS)]
+        r = float(np.clip((20.0 - sinr_db) / 40.0, 0.0, 1.0)) - self.TECH_COST[tech]
         self.N[c, a] += 1
         self.Q[c, a] += (r - self.Q[c, a]) / self.N[c, a]
 
