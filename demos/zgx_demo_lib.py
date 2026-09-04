@@ -55,6 +55,22 @@ def _heartbeat_line(heartbeat: dict | None, elapsed_s: float) -> str:
     return f"⏳ still working — {et} elapsed (no output yet)"
 
 
+class CommandExit:
+    """Terminal item yielded by stream_command, carrying the child's exit code.
+
+    A plain int would be ambiguous with an output line, so this is its own type:
+    callers distinguish it with isinstance() and treat everything else as output.
+    """
+
+    __slots__ = ("code",)
+
+    def __init__(self, code: int):
+        self.code = int(code)
+
+    def __repr__(self) -> str:
+        return f"CommandExit({self.code})"
+
+
 async def stream_command(cmd: str, cwd, new_session: bool = False,
                          heartbeat: dict | None = None):
     """Run a shell command and stream output line by line.
@@ -92,6 +108,10 @@ async def stream_command(cmd: str, cwd, new_session: bool = False,
             break
         yield line.decode(errors="replace").rstrip()
     await proc.wait()
+    # Terminal item: the exit status. Without this the caller cannot tell a
+    # successful launch from a failed one, so a demo that never started still
+    # reported "complete" and the UI polled a dead port for its full budget.
+    yield CommandExit(proc.returncode or 0)
 
 
 async def check_ollama_model(model_tag: str) -> bool:

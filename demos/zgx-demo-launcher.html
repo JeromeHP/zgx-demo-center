@@ -868,13 +868,26 @@ function portsOverlap(a, b) {
   for (const p of a) if (b.includes(p)) return true;
   return false;
 }
-const HEALTH_CHECK_DEMOS = ['maritime', 'pharmacy', 'pii', 'ballistics', 'medical'];
+// Every demo is checked over HTTP, never by bare TCP connect. A TCP accept only
+// proves something bound the port: construction and translation bind a static
+// file server in about a second while their back end is still loading a model,
+// so the old TCP fallback flipped those cards to "live" before the demo worked.
+// NOTE: only the PATH is sent — /health_check takes host:port from the plan's
+// health_url in install_plans.py, which for construction/translation points at
+// the back-end ports (8191/8192), not the static servers on 8091/8092.
+const HEALTH_CHECK_DEMOS = ['maritime', 'pharmacy', 'pii', 'ballistics', 'medical',
+                            'construction', 'translation', 'pipeline', 'vision', 'spectrum'];
 const HEALTH_CHECK_PATHS = {
   'maritime': '/api/health',
   'pharmacy': '/api/health',
   'pii': '/api/health',
   'ballistics': '/api/health',
-  'medical': '/health'
+  'medical': '/health',
+  'construction': '/',
+  'translation': '/',
+  'pipeline': '/api/status',
+  'vision': '/api/status',
+  'spectrum': '/api/status'
 };
 const PORT_PATHS = {
   maritime:'/', pharmacy:'/', pii:'/app/', ballistics:'/',
@@ -987,7 +1000,18 @@ This may cause slowdowns. Continue?`)) return;
   es.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.type === 'output' && out) addOut(out, m.line + '\n');
-    if (m.type === 'complete' || m.type === 'error') {
+    if (m.type === 'error') {
+      // The launch command itself failed. Polling a port nothing will ever bind
+      // is exactly the ten-minute stall this replaces — report and stop.
+      es.close();
+      if (out) addOut(out, '\n❌ ' + (m.msg || 'Launch failed') + '\n' +
+                           (m.tail || []).join('\n') + '\n');
+      if (lbl) lbl.textContent = '❌ ' + (m.msg || 'Launch failed');
+      if (sb) { sb.className = 'btn btn-start'; sb.textContent = '▶ Start'; sb.onclick = () => startDemo(id); }
+      showDemoLog(id, '❌ log');
+      return;
+    }
+    if (m.type === 'complete') {
       es.close();
       pollPort(id);
     }
@@ -998,6 +1022,7 @@ This may cause slowdowns. Continue?`)) return;
 function pollPort(id) {
   const ports = PORT_CONFLICTS[id] || [];
   const primaryPort = ports[0];
+  const maxAttempts = launchBudgetAttempts(id);
   let attempts = 0;
   const iv = setInterval(async () => {
     attempts++;
@@ -1028,12 +1053,16 @@ function pollPort(id) {
         if (lbl) lbl.textContent = '✓ Running on port ' + primaryPort;
       }
     } catch {}
-    if (attempts > 60) {
+    if (attempts > maxAttempts) {
       clearInterval(iv);
+      const secs = LAUNCH_BUDGET_S[id] || DEFAULT_LAUNCH_BUDGET_S;
+      const lbl = document.getElementById('steplbl-' + id);
+      if (lbl) lbl.textContent = `❌ Not responding on port ${primaryPort} after ${secs}s`;
       const sb = document.getElementById('start-' + id);
       if (sb) { sb.className = 'btn btn-start'; sb.textContent = '▶ Start'; sb.onclick = () => startDemo(id); }
+      showDemoLog(id, '❌ log');
     }
-  }, 5000);
+  }, POLL_INTERVAL_MS);
 }
 
 async function stopDemo(id) {
@@ -1053,8 +1082,49 @@ async function stopDemo(id) {
 
 const LOAD_TIMES = {
   maritime:'3–5 min', pharmacy:'5–8 min', pii:'20–30 sec',
-  medical:'2–4 min', construction:'30–60 sec', translation:'60–90 sec'
+  medical:'2–4 min', construction:'30–60 sec', translation:'60–90 sec',
+  ballistics:'20–30 sec', pipeline:'60–90 sec', vision:'60–90 sec',
+  spectrum:'30–60 sec'
 };
+
+// How long to wait for a demo before declaring the launch failed, in seconds.
+// This used to be a flat 600s for every demo, which is why a demo that could
+// never start (a missing interpreter, a container that exits immediately) still
+// held the operator for ten minutes before saying so. Budgets are sized to each
+// demo's real cold boot with headroom: maritime's container entrypoint alone
+// waits up to 300s for vLLM, while a thin Ollama client binds in seconds.
+const LAUNCH_BUDGET_S = {
+  maritime: 420, pharmacy: 240, pii: 120, medical: 360,
+  construction: 150, translation: 180,
+  ballistics: 120, pipeline: 150, vision: 150, spectrum: 150
+};
+const DEFAULT_LAUNCH_BUDGET_S = 180;
+const POLL_INTERVAL_MS = 5000;
+function launchBudgetAttempts(id) {
+  const secs = LAUNCH_BUDGET_S[id] || DEFAULT_LAUNCH_BUDGET_S;
+  return Math.ceil(secs * 1000 / POLL_INTERVAL_MS);
+}
+
+// Fetch a demo's own startup log and render it into the ticker. This is the text
+// that explains a failed launch — before /demo_log existed it sat unread in
+// ~/demos/logs while the UI showed a spinner.
+async function showDemoLog(id, prefix) {
+  try {
+    const r = await fetch(`${API}/demo_log/${id}?lines=12`);
+    const d = await r.json();
+    const lines = (d.lines || []).filter(l => l.trim());
+    if (!lines.length) return;
+    appendLoadConsole(id, prefix + ' — ' + lines[lines.length - 1]);
+    console.error(`[${id}] ${d.source || 'demo log'}:\n` + lines.join('\n'));
+  } catch {}
+}
+
+// Render a launch failure: stop pretending, say what happened, restore the card.
+function failLaunch(id, msg) {
+  appendLoadConsole(id, '❌ ' + msg);
+  updateCardState(id, 'ready');
+  showDemoLog(id, '❌ log');
+}
 
 // Replace the hardcoded "⏱ ~X min to load" in a card's .card-meta with a measured time.
 function updateLoadTimeDisplay(id, seconds) {
@@ -1090,7 +1160,9 @@ const LOAD_MESSAGES = [
   [/vllm|llama/i,                '⚙️  Initializing inference engine…'],
   [/whisper/i,                   '🎙️  Loading speech recognition…'],
   [/ready|complete|success/i,    '✅ Almost ready…'],
-  [/error|failed/i,              '⚠️  Issue detected — retrying…'],
+  // Deliberately NO mapping for /error|failed/ — it used to render as
+  // "⚠️  Issue detected — retrying…", which turned a fatal launch error into a
+  // progress message. Error lines are now shown verbatim by appendLoadRaw().
 ];
 
 function getLoadMessage(line) {
@@ -1251,9 +1323,18 @@ async function loadAndOpen(id) {
   // Clear dedup tracker for this demo
   if (window._shownLoadMessages) delete window._shownLoadMessages[id];
 
-  // Stream output from start endpoint
+  // Set once the launch command reports failure, so the poll loop below stops
+  // instead of waiting out its budget on a port nothing will ever bind.
+  let launchAborted = false;
+
+  // Stream output from start endpoint. Held outside the try so the poll loop
+  // below can close it: native demos never emit "complete" (their launch script
+  // backgrounds a detached child that keeps the output pipe open, so the server
+  // never sees EOF), and without an explicit close each launch would leak an
+  // open EventSource for the life of the page. See KNOWN-ISSUES.md.
+  let es = null;
   try {
-    const es = new EventSource(API+'/start/' + id);
+    es = new EventSource(API+'/start/' + id);
     es.onmessage = e => {
       const m = JSON.parse(e.data);
       if (m.type === 'output' && m.line) {
@@ -1265,14 +1346,29 @@ async function loadAndOpen(id) {
           appendLoadConsole(id, friendly);
         }
       }
-      if (m.type === 'complete' || m.type === 'error') es.close();
+      if (m.type === 'error') {
+        // A real failure, not a slow start: the launch command exited non-zero.
+        // Show what it actually said rather than a friendly paraphrase.
+        es.close();
+        launchAborted = true;
+        clearInterval(timerIv);
+        const detail = (m.tail || []).filter(l => l && l.trim()).slice(-1)[0];
+        console.error(`[${id}] launch failed (exit ${m.exit_code}):\n` + (m.tail || []).join('\n'));
+        failLaunch(id, (m.msg || 'Launch failed') + (detail ? ' — ' + detail : ''));
+        return;
+      }
+      if (m.type === 'complete') es.close();
     };
     es.onerror = () => es.close();
   } catch {}
 
-  // Poll port until alive
+  // Poll until the demo answers. Every demo is checked over HTTP (see
+  // HEALTH_CHECK_DEMOS); the port_check branch remains only as a fallback for a
+  // demo with no health_url in install_plans.py.
+  const maxAttempts = launchBudgetAttempts(id);
   let attempts = 0;
   const pollIv = setInterval(async () => {
+    if (launchAborted) { clearInterval(pollIv); try { es?.close(); } catch {} return; }
     attempts++;
     try {
       const useHealth = HEALTH_CHECK_DEMOS.includes(id);
@@ -1294,6 +1390,22 @@ async function loadAndOpen(id) {
       if (isReady) {
         clearInterval(pollIv);
         clearInterval(timerIv);
+        try { es?.close(); } catch {}
+
+        // Everything above ran on the ZGX, against 127.0.0.1. It proves the demo
+        // is up on the box; it proves nothing about THIS browser being able to
+        // reach it. Through a VS Code / ssh -L tunnel only :8085 is forwarded, so
+        // the card would flip to "Launch" and open a dead iframe. Probe from here.
+        const reachable = await probeFromBrowser(id);
+        if (!reachable) {
+          failLaunch(id,
+            `${_getDemoDisplayName(id)} is running on the ZGX (port ${port}), but this ` +
+            `browser cannot reach it. You are almost certainly connected through a ` +
+            `forwarded/tunnelled port, which only carries :8085. Open the launcher on ` +
+            `the tailnet address printed by run_demos.sh instead.`);
+          return;
+        }
+
         runningDemos.add(id);
         // Two-click flow: just transition the card to 'live' (button becomes "▶ Launch").
         // The iframe shell is NOT opened here — a separate user click on Launch does that.
@@ -1306,13 +1418,42 @@ async function loadAndOpen(id) {
         updateStatusBar();
       }
     } catch {}
-    if (attempts > 120) {
+    if (attempts > maxAttempts) {
       clearInterval(pollIv);
       clearInterval(timerIv);
-      appendLoadConsole(id, '⚠️  Timed out waiting for port ' + port + '. Try again.');
-      updateCardState(id, 'ready');
+      try { es?.close(); } catch {}
+      const secs = LAUNCH_BUDGET_S[id] || DEFAULT_LAUNCH_BUDGET_S;
+      failLaunch(id, `No response on port ${port} after ${secs}s — the demo did not start.`);
     }
-  }, 5000);
+  }, POLL_INTERVAL_MS);
+}
+
+// Can THIS browser reach the demo? no-cors keeps the request opaque (we cannot
+// read the status, and do not need to) — what matters is whether the fetch
+// resolves at all. A connection refused / unroutable port rejects; a served
+// response, even an error page, resolves. Cross-origin here is expected: the
+// launcher is on :8085 and the demo on its own port.
+async function probeFromBrowser(id) {
+  const port = (PORT_CONFLICTS[id] || [])[0];
+  const path = PORT_PATHS[id] || '/';
+  if (!port) return true;
+  const url = `http://${nanoIP}:${port}${path}`;
+  try {
+    await fetch(url, { mode: 'no-cors', cache: 'no-store',
+                       signal: AbortSignal.timeout(5000) });
+    return true;
+  } catch (e) {
+    // Fail OPEN on a timeout. The server-side health check has already passed at
+    // this point, so a slow response means a busy demo, not an unreachable one —
+    // and wrongly blocking a working demo mid-presentation is far worse than
+    // missing a tunnel warning. An unreachable port rejects immediately with a
+    // TypeError (connection refused), which is the case worth reporting.
+    if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) {
+      console.warn(`[${id}] reachability probe timed out; assuming reachable.`);
+      return true;
+    }
+    return false;
+  }
 }
 
 function updateStatusBar() {

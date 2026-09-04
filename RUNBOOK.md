@@ -4,24 +4,29 @@ Operational notes for running the Demo Center on **`ZGX Nano`** (GB10, aarch64,
 Ubuntu). Launched **on demand** — it does **not** auto-start and does **not**
 need to survive reboots. Accessed **remotely** (no monitor attached).
 
-- Repo location: `~/Projects/zgx-demo-center/demos/`  (all scripts run from here)
-- **Required symlink:** `~/demos` → `~/Projects/zgx-demo-center/demos` (scripts hardcode `~/demos`; see below)
+- Repo location: `~/zgx-demo-center/demos/`  (all scripts run from here)
+- **Required symlink:** `~/demos` → `~/zgx-demo-center/demos` (scripts hardcode `~/demos`; see below)
+- **Known issues:** see [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) — check it first when
+  something behaves oddly; it is the register of things we already know are wrong.
 
 ---
 
 ## Setup delta — the `~/demos` symlink
 
-We keep the repo in `~/Projects/` for git, but `run_demos.sh` and
-`start_demo_center.sh` hardcode `$HOME/demos` (`install.py` doesn't). Create the
-symlink **before installing** or Phase 5 fails with
-`zgx-demo-launcher.html not found`:
+The repo lives at `~/zgx-demo-center/`, but `run_demos.sh` and
+`start_demo_center.sh` hardcode `$HOME/demos` (`install.py` doesn't). Both scripts
+source `ensure_demos_link.sh`, which creates the link on startup, so normally there is
+nothing to do. To create it by hand:
 
 ```bash
-ln -s ~/Projects/zgx-demo-center/demos ~/demos     # one-time
+ln -s ~/zgx-demo-center/demos ~/demos     # one-time
 ```
 
-Re-create it if `~/Projects` moves. Fixing the scripts to derive their dir from
-`$0` would remove the need, but diverges from the canonical HP scripts.
+Re-create it if the checkout moves. `ensure_demos_link.sh` will refuse to repoint a link
+that already resolves to a *different* checkout — that is deliberate, and it tells you
+how to resolve the conflict. Fixing the scripts to derive their dir from `$0` would
+remove the need, but diverges from the canonical HP scripts, and every contributed demo
+hardcodes `~/demos` too.
 
 
 ---
@@ -37,6 +42,19 @@ One-time heavy install (already done): miniforge/conda env `zgx`, Python deps,
 Ollama models (`llama3.1:70b`, `nomic-embed-text`), native asset staging
 (`~/yolov8s.onnx`, `~/zgx_videos`), TRT engine build (`~/yolov8s.trt`), and all
 demo Docker images. Re-run with `bash demos/install.sh` (~10 min when warm).
+
+> **Do not rename or move the `zgx` conda env.** Every native demo (Pipeline Pulse,
+> AI Vision, Spectrum Duel) launches through the absolute path
+> `~/miniforge3/envs/zgx/bin/python3`, as do the PII and pharmacy model downloaders.
+> Renaming it takes all of them down at once. This happened on 2026-08-18 and cost a
+> full day. First thing to check when native demos will not start:
+>
+> ```bash
+> ls -l ~/miniforge3/envs/zgx/bin/python3     # must exist and be executable
+> ```
+>
+> The start scripts now refuse to launch with a clear error when it is missing, and the
+> launcher shows that error within seconds instead of spinning.
 
 ---
 
@@ -72,6 +90,11 @@ and back-end ports ride whichever host you open the launcher on.
 - **On-box** (monitor attached): `http://localhost:8085/zgx-demo-launcher.html`
 - **Remote**: same path on the device's tailnet address — `run_demos.sh` prints
   the exact URL on startup. Use the raw tailnet IP if MagicDNS doesn't resolve.
+
+> **This device is headless.** `start_demo_center.sh` (the fullscreen kiosk wrapper)
+> launches Chromium, which dies with `Missing X server or $DISPLAY` and leaves only a
+> "window did not map within 15s" warning in `logs/demo_center_launch.log`. Use
+> `run_demos.sh` plus a browser on another machine. Tracked in `KNOWN-ISSUES.md`.
 
 > **Do NOT deliver demos through VS Code Remote-SSH auto-forwarding.** It only
 > tunnels ports it *detects*, so it routinely misses demo ports and the back-end

@@ -88,6 +88,7 @@ INSTALL_PLANS = {
         ],
         "launch_cmd": "cd {dir} && docker compose up -d",
         "port": 8000,
+        "extra_ports": [8083],   # secondary port the launcher already tracks
         "port_path": "/app/",
         "health_url": "http://localhost:8000/api/health",
         "teardown_strategy": {"type": "docker_compose"},
@@ -131,7 +132,8 @@ INSTALL_PLANS = {
         "launch_cmd": "bash $HOME/demos/ew-spectrum-duel/start_demo_8089.sh",
         "port": 8089,
         "port_path": "/",
-        "health_url": None,
+        "health_url": "http://localhost:8089/api/status",
+        "log_file": "ew_spectrum_demo.log",
         # process_pattern (not port_kill): same load-race as AI Vision and
         # Pipeline Pulse — ew_demo.py deserializes the TRT engine and warms
         # llama3.1:70b before it binds :8089, so an Exit-while-loading would
@@ -159,7 +161,12 @@ INSTALL_PLANS = {
         ],
         "launch_cmd": "bash $HOME/demos/AEC-construction-safety/start_demo_8091.sh",
         "port": 8091,
-        "health_url": "http://localhost:8091/",
+        # The back end on 8191, NOT the 8091 static file server: that one binds in
+        # about a second while the model is still loading, so checking it reported
+        # "ready" for a demo that could not yet answer a question.
+        "health_url": "http://localhost:8191/",
+        "log_file": None,
+        "extra_ports": [8191],   # back-end API; teardown must free it too
         "teardown_strategy": {"type": "port_kill"},
         "discovery": {"type": "port_probe"},
     },
@@ -187,7 +194,10 @@ INSTALL_PLANS = {
         "launch_cmd": "bash $HOME/demos/document-translation/start_demo_8092.sh",
         "port": 8092,
         "note": "Model (facebook/nllb-200-distilled-600M, ~1.2GB) is pre-fetched into the HuggingFace cache at install time; the UI 'Load Models' button loads it from disk (no download).",
-        "health_url": "http://localhost:8092/",
+        # Back end on 8192, not the 8092 static file server — see construction.
+        "health_url": "http://localhost:8192/",
+        "log_file": None,
+        "extra_ports": [8192],   # back-end API; teardown must free it too
         "teardown_strategy": {"type": "port_kill"},
         "discovery": {"type": "port_probe"},
     },
@@ -205,7 +215,12 @@ INSTALL_PLANS = {
         ],
         "launch_cmd": "bash $HOME/demos/pipeline-pulse/start_demo_8088.sh",
         "port": 8088,
-        "health_url": None,
+        # A real HTTP check, not a bare TCP connect: the app binds :8088 only
+        # after its Ollama warm-up, and /api/status is the cheapest 200 it serves.
+        "health_url": "http://localhost:8088/api/status",
+        # start_demo_8088.sh redirects the demo's own stdout/stderr here, so this
+        # is the only place a startup crash is recorded. /demo_log serves it.
+        "log_file": "pipeline_pulse_demo.log",
         # process_pattern (not port_kill): same architecture/load-race as AI Vision
         # — a single nohup python (pipeline_pulse_v6.py) that warms up llama3.1:70b
         # before binding :8088, so Exit-while-loading could orphan it. The name is
@@ -237,7 +252,8 @@ INSTALL_PLANS = {
         ],
         "launch_cmd": "bash $HOME/demos/ai-vision/start_demo_8094.sh",
         "port": 8094,
-        "health_url": None,
+        "health_url": "http://localhost:8094/api/status",
+        "log_file": "vision_demo.log",
         # process_pattern (not port_kill): the backend loads a TRT engine + 70B
         # model for ~tens of seconds before it binds :8094. A port-kill can't hit a
         # process that hasn't bound its port yet, so Exit-while-loading orphaned the

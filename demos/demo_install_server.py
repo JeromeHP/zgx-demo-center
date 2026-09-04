@@ -8,6 +8,7 @@ Provides SSE-streamed install endpoints for each demo.
 import asyncio
 import json
 import subprocess
+from collections import deque
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -16,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
 from zgx_demo_lib import (
+    CommandExit,
     sse_event,
     stream_command,
     check_ollama_model,
@@ -143,10 +145,22 @@ async def install_demo(demo_id: str):
                 hb_arg = dict(hb)
                 hb_arg["path"] = hb["path"].format(dir=str(demo_path))
 
+            # A step's exit code arrives as the generator's terminal item.
+            # Report a failure as output (so it is visible in the console) but
+            # keep going: several plans use `cmd-a || cmd-b` fallbacks and
+            # tolerate a failing step, so aborting here would break them.
+            step_rc = 0
             async for line in stream_command(cmd, DEMOS_DIR, heartbeat=hb_arg):
+                if isinstance(line, CommandExit):
+                    step_rc = line.code
+                    continue
                 yield sse_event({"type": "output", "line": line})
 
-            yield sse_event({"type": "step_done", "step": i, "label": label})
+            if step_rc != 0:
+                yield sse_event({"type": "output",
+                                 "line": f"ERROR: step exited with code {step_rc} — {label}"})
+
+            yield sse_event({"type": "step_done", "step": i, "label": label, "exit_code": step_rc})
 
         if "note" in plan:
             yield sse_event({"type": "note", "msg": plan["note"]})
@@ -667,8 +681,13 @@ async def _teardown_plan(plan: dict):
     # merely hold an OUTBOUND connection to that port — e.g. THIS install server,
     # which probes demo ports via check_port_alive/_running/_port_check — and
     # `xargs kill -9` would then SIGKILL the install server itself (friendly fire).
-    port = plan.get("port")
-    if port:
+    # Every port the demo occupies, not just the user-facing one. construction and
+    # translation serve a static front end on 8091/8092 but run their real back end
+    # on 8191/8192; killing only the front end left the back end alive holding its
+    # model, invisible to /running (which probes the declared port) until the next
+    # launch happened to reclaim it.
+    ports = [plan.get("port"), *(plan.get("extra_ports") or [])]
+    for port in [p for p in ports if p]:
         await asyncio.create_subprocess_shell(
             f"fuser -k {port}/tcp 2>/dev/null || lsof -ti:{port} -sTCP:LISTEN | xargs kill -9 2>/dev/null || true",
             stdout=asyncio.subprocess.DEVNULL,
@@ -713,8 +732,27 @@ async def start_demo_stream(demo_id: str):
                     await _teardown_plan(other_plan)
         yield sse_event({"type": "output", "line": f"Starting {plan['name']}..."})
         # new_session=True so a client disconnect can't SIGTERM the launched demo (#15).
+        # Keep the last few lines: on failure they are the only explanation the
+        # operator gets, and the client renders them verbatim rather than
+        # translating them into a reassuring "still loading" message.
+        tail: deque[str] = deque(maxlen=20)
+        exit_code = 0
         async for line in stream_command(cmd, demo_path, new_session=True):
+            if isinstance(line, CommandExit):
+                exit_code = line.code
+                continue
+            tail.append(line)
             yield sse_event({"type": "output", "line": line})
+
+        if exit_code != 0:
+            yield sse_event({
+                "type": "error",
+                "msg": f"{plan['name']} failed to start (launch command exited {exit_code}).",
+                "exit_code": exit_code,
+                "tail": list(tail),
+            })
+            return
+
         yield sse_event({"type": "complete", "port": plan.get("port"), "path": plan.get("port_path", "/")})
 
     return StreamingResponse(start_gen(), media_type="text/event-stream",
@@ -732,6 +770,70 @@ async def get_load_times():
     """Return all most-recent measured load times."""
     return LAST_LOAD_TIMES
 
+def _tail_file(path: Path, lines: int) -> list[str]:
+    """Last `lines` lines of a file, reading only the tail of it."""
+    TAIL_BYTES = 64 * 1024
+    with open(path, "rb") as f:
+        f.seek(0, 2)
+        size = f.tell()
+        f.seek(max(0, size - TAIL_BYTES))
+        chunk = f.read()
+    text = chunk.decode(errors="replace")
+    # A partial first line is likely if we seeked into the middle of one.
+    if size > TAIL_BYTES:
+        text = text.split("\n", 1)[-1]
+    return text.splitlines()[-lines:]
+
+
+@app.get("/demo_log/{demo_id}")
+async def demo_log(demo_id: str, lines: int = 40):
+    """Serve whatever record a demo left of its own startup.
+
+    This exists because the single most useful line the Demo Center ever
+    produced — `nohup: failed to run command '.../envs/zgx/bin/python3': No such
+    file or directory` — was written into a log file that nothing ever read, while
+    the UI showed a progress spinner for ten minutes. Native demos redirect their
+    stdout/stderr into LOG_DIR (declared as `log_file` in the plan); containerised
+    ones keep it inside the container, so fall back to `docker compose logs`.
+    """
+    plan = INSTALL_PLANS.get(demo_id)
+    if not plan:
+        return {"ok": False, "source": None, "lines": [f"Unknown demo: {demo_id}"]}
+
+    lines = max(1, min(lines, 200))
+    log_name = plan.get("log_file")
+
+    if log_name:
+        path = LOG_DIR / log_name
+        if not path.exists():
+            return {"ok": False, "source": str(path),
+                    "lines": [f"No log file yet at {path} — the demo may never have been started."]}
+        try:
+            return {"ok": True, "source": str(path), "lines": _tail_file(path, lines)}
+        except OSError as e:
+            return {"ok": False, "source": str(path), "lines": [f"Could not read {path}: {e}"]}
+
+    if plan.get("teardown_strategy", {}).get("type") == "docker_compose":
+        demo_path = DEMOS_DIR / plan["dir"]
+        cmd = f"docker compose logs --no-color --tail={lines}"
+        try:
+            proc = await asyncio.create_subprocess_shell(
+                cmd, cwd=demo_path,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+            )
+            out, _ = await asyncio.wait_for(proc.communicate(), timeout=15)
+        except asyncio.TimeoutError:
+            return {"ok": False, "source": cmd, "lines": ["docker compose logs timed out after 15s"]}
+        except OSError as e:
+            return {"ok": False, "source": cmd, "lines": [f"Could not run docker compose logs: {e}"]}
+        text = out.decode(errors="replace").splitlines()
+        return {"ok": bool(text), "source": f"{cmd} (in {demo_path})",
+                "lines": text[-lines:] or ["(no container output — the container may never have been created)"]}
+
+    return {"ok": False, "source": None,
+            "lines": [f"{plan['name']} keeps no separate log — its launch output is streamed to the console above."]}
+
+
 @app.get("/health")
 async def health():
     return {"ok": True, "demos_dir": str(DEMOS_DIR)}
@@ -739,4 +841,4 @@ async def health():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8086, log_level="warning")
+    uvicorn.run(app, host="0.0.0.0", port=8086, log_level="info")
