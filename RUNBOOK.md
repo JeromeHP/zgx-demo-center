@@ -136,10 +136,38 @@ and back-end ports ride whichever host you open the launcher on.
   (servers + containers). Avoid clicking it remotely unless intended — you'd
   have to SSH back in and re-run `run_demos.sh`.
 
+## Tailnet-only access
+
+Every server binds `0.0.0.0`, so by default the launcher, the install API, each
+demo, **and Ollama on :11434** are reachable from the LAN as well as the tailnet.
+To restrict all of it to Tailscale:
+
+```bash
+sudo bash ~/demos/tools/lockdown-tailnet.sh --dry-run   # review every change first
+sudo bash ~/demos/tools/lockdown-tailnet.sh             # apply
+```
+
+It keeps the services binding `0.0.0.0` on purpose and filters at the network
+layer instead — the install API's readiness checks probe `127.0.0.1`, so a demo
+bound only to the tailnet IP would read as "never started". It sets ufw to deny
+inbound except loopback, `tailscale0`, and WireGuard's UDP 41641, and adds a
+`DOCKER-USER` rule because **ufw does not filter Docker's published ports** —
+Fed-Navy publishes `8000:8000` and would otherwise stay LAN-visible. That rule is
+re-applied on boot by a small `zgx-docker-lan-block.service`, since dockerd
+flushes the chain on every restart.
+
+By default it leaves SSH open on the LAN as a lifeline; this box is headless, so
+if Tailscale is down and LAN SSH is closed the only way in is physical access.
+Pass `--no-lan-ssh` to close it anyway, `--pin-ollama` to bind Ollama to
+localhost (nothing needs it on the wire — the Ollama-backed containers use
+`network_mode: host` to reach it over loopback), and `--undo` to revert.
+
 ## Cautions
 
-- Servers bind `0.0.0.0`, so they're reachable on the LAN too, not just the
-  tailnet.
+- Until `tools/lockdown-tailnet.sh` is run, servers bind `0.0.0.0` and are
+  reachable on the LAN too, not just the tailnet. Ollama (`:11434`) is
+  unauthenticated, and the install API (`:8086`) lets anyone who can reach it
+  start, stop, or tear down demos.
 - Nothing here is enabled at boot — after a reboot, SSH in and run `run_demos.sh`
   again. Demo containers will also be down until launched from the UI (unless
   Docker's restart policy brought them back).
