@@ -272,4 +272,68 @@ INSTALL_PLANS = {
             "path": "~/demos/ai-vision",
         },
     },
+    "grant": {
+        "name": "Grant Machine — Agentic Grant Writing",
+        "dir": "grant-machine",
+        # Native demo: runs under the zgx env python (see start_demo_8095.sh).
+        # Unlike the other native demos this one needs almost nothing installed —
+        # the env already carries 13 of its 14 pyproject deps at the exact required
+        # versions (fastapi, uvicorn, httpx, openai, pypdf, rank-bm25, sse-starlette,
+        # bs4, jsonschema, psutil, pyyaml, python-multipart), so only markdownify and
+        # reportlab are genuinely missing and pydantic is one patch short. reportlab
+        # writes the run packet PDF (app/packet.py) — BSD-licensed, pure-Python wheel,
+        # so no build step on aarch64 and it clears the demo's own license audit.
+        #
+        # openai is deliberately NOT bumped to the pyproject floor of 3.x: every API
+        # this app uses (chat.completions.create, extra_body, stream_options,
+        # parallel_tool_calls, the APITimeoutError/APIConnectionError/APIStatusError
+        # hierarchy) exists in the 2.29.0 already installed, and this env is shared
+        # with the vision/TRT demos — a major-version bump there is risk with no
+        # upside. The floor in pyproject.toml was lowered to match.
+        #
+        # The third step is the load-bearing one: it proves this box's Ollama
+        # actually satisfies the agent's endpoint contract (E1-E12 — tool calls,
+        # streaming tool calls, thinking on AND off) before the demo is declared
+        # installed. That check is why config sets thinking_control=reasoning_effort:
+        # Ollama ignores chat_template_kwargs, so the llama.cpp default silently
+        # produces an agent that never shows its reasoning and whose drafter/reviewer
+        # profiles think when they must not.
+        "steps": [
+            {"label": "Installing Grant Machine deps into zgx env (markdownify, pydantic, reportlab)",
+             "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 'markdownify>=1.2.3' 'pydantic>=2.13.5' 'reportlab>=4.0'"},
+            {"label": "Verifying Grant Machine imports",
+             "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import fastapi, uvicorn, httpx, openai, pydantic, pypdf, rank_bm25, sse_starlette, markdownify, bs4, jsonschema, psutil, yaml, reportlab; print(\"grant imports OK — openai\", openai.__version__, \"| pydantic\", pydantic.VERSION, \"| reportlab\", reportlab.Version)'"},
+            {"label": "Verifying Ollama endpoint contract (tool calls, streaming, thinking — E1-E12)",
+             "cmd": "cd {dir} && GM_LLM__THINKING_CONTROL=reasoning_effort $HOME/miniforge3/envs/zgx/bin/python3 scripts/endpoint_check.py --base-url http://127.0.0.1:11434/v1 --model qwen3.6:35b --reps 1 --label nano-ollama-install"},
+        ],
+        "launch_cmd": "bash $HOME/demos/grant-machine/start_demo_8095.sh",
+        "port": 8095,
+        "port_path": "/",
+        # /api/health returns status:"ok" as soon as the process is up, with a
+        # separate llm:"ok"|"unreachable" field — "app up, model cold" must not read
+        # as a failed launch, and the launcher treating any 200 as live is correct here.
+        "health_url": "http://localhost:8095/api/health",
+        "log_file": "grant_machine_demo.log",
+        # port_kill, not process_pattern: unlike vision/pipeline/spectrum there is no
+        # load race to lose — uvicorn binds :8095 in about a second (it builds a BM25
+        # index over a 196KB vault at startup and never loads a model; the LLM is
+        # contacted lazily, per run). And `-m app.main` is far too generic a pgrep
+        # pattern to kill by name safely on a shared box.
+        "teardown_strategy": {"type": "port_kill"},
+        "discovery": {"type": "port_probe"},
+        "readiness_check": {
+            "files": [
+                "~/demos/grant-machine/app/main.py",
+                "~/demos/grant-machine/web/index.html",
+                "~/demos/grant-machine/start_demo_8095.sh",
+                "~/demos/grant-machine/data/vault",
+                "~/demos/grant-machine/data/solicitation",
+                # Discover default-denies against this allowlist: without it no search
+                # term can leave the device and the mode is inert.
+                "~/demos/grant-machine/data/vocabulary/taxonomy.json",
+            ],
+            "ollama_model": "qwen3.6:35b",
+            "path": "~/demos/grant-machine",
+        },
+    },
 }

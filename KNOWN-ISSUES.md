@@ -38,6 +38,44 @@ after some future change.
 
 ## Open
 
+### Running a native demo's start script before the Demo Center creates `~/demos` breaks the stack
+- **Severity:** latent
+- **Area:** install
+- **Found:** 2026-09-18
+- **Symptom:** `run_demos.sh` refuses to start with "`~/demos` is an existing directory, not a
+  link to this checkout", and neither 8085 nor 8086 comes up. Happens on a box where the Demo
+  Center stack has never been started but a demo was launched by hand.
+- **Cause:** every native start script opens with `mkdir -p "$HOME/demos/logs"`
+  (`ew-spectrum-duel/start_demo_8089.sh:7`, and the same two lines in pipeline, vision and
+  grant). The `~/demos` symlink is created by `ensure_demos_link.sh`, which only runs from
+  `run_demos.sh` / `start_demo_center.sh`. Run a start script first and `mkdir -p` silently
+  creates `~/demos` as a **real directory**; `ensure_demos_link.sh` then correctly refuses to
+  replace it, and the whole stack is blocked by a directory containing one log file.
+- **Workaround:** the error message prints the exact fix. Preserve any logs first:
+  `mv ~/demos/logs/*.log ~/zgx-demo-center/demos/logs/ && rm -rf ~/demos && ln -s ~/zgx-demo-center/demos ~/demos`
+- **Fix:** have the start scripts resolve `LOG_DIR` from their own location
+  (`$(cd "$(dirname "$0")/.." && pwd)/logs`) rather than through `$HOME/demos`, or have them
+  fail loudly when `~/demos` is not a symlink instead of creating it.
+
+### `endpoint_check.py` E3 passes for a server that returns no reasoning at all
+- **Severity:** latent
+- **Area:** grant
+- **Found:** 2026-09-18
+- **Symptom:** `scripts/endpoint_check.py` reports E3 "Thinking separation" PASS and an overall
+  PASS, but the demo's thinking panel stays empty for an entire run.
+- **Cause:** `grant-machine/scripts/endpoint_check.py` `check_e3` asserts only that `<think>`
+  tags do not leak into `content`. A server that emits no reasoning whatsoever satisfies that
+  trivially, so the check cannot distinguish "reasoning correctly separated" from "reasoning
+  silently absent". Hit for real when first pointing the demo at Ollama, which names the field
+  `reasoning` rather than `reasoning_content` — E3 passed while the app saw nothing. The signal
+  is in the report JSON: `checks.E3.samples[].meta.reasoning_source`, which is `field` when
+  reasoning was captured and `none` when it was lost.
+- **Workaround:** read `reasoning_source` in the JSON report, not just PASS/FAIL. The app side
+  of this specific bug is fixed (it now reads either field name); the weak assertion is not.
+- **Fix:** make `check_e3` require `result.reasoning` to be non-empty and
+  `reasoning_source != "none"`, not just the absence of tags.
+
+
 ### Running the pharmacy demo modifies a tracked database file
 - **Severity:** degrades-demo
 - **Area:** pharmacy
@@ -62,7 +100,7 @@ after some future change.
   Nm0Ns elapsed (no output yet)` heartbeats forever and never emits `complete`, even
   though the demo started fine seconds earlier.
 - **Cause:** `zgx_demo_lib.py` `stream_command()` reads the child's stdout until EOF.
-  The native launch scripts (`start_demo_8088.sh`, `_8089.sh`, `_8094.sh`) background a
+  The native launch scripts (`start_demo_8088.sh`, `_8089.sh`, `_8094.sh`, `_8095.sh`) background a
   `nohup`'d process, and although that process redirects its own stdout/stderr to a log
   file, the pipe's write end stays open long enough that the read never reaches EOF —
   so the loop falls through to the heartbeat branch indefinitely. Containerised demos

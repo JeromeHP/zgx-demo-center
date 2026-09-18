@@ -101,6 +101,7 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 | Pipeline Pulse | Native FastAPI + Ollama | 8088 | Live oil-rig dashboard with LLM-written incident briefs (llama3.1:70b). Real GPU telemetry from pynvml. |
 | Spectrum Duel | Native FastAPI + WebSocket + TensorRT + Ollama | 8089 | AI jammer vs. AI radar over a synthetic X-band spectrum. 5-class jam classifier (TensorRT FP16, trained on-device at install), reactive counter-EW agents, llama3.1:70b EW briefs. |
 | AI Vision | Native FastAPI + WebSocket + TensorRT | 8094 | Real-time multi-camera object detection. YOLOv8s FP16 on GB10. LLM alert engine (llama3.1:70b). |
+| Grant Machine | Native FastAPI + SSE + Ollama | 8095 | Agentic NSF grant writing. An agent reads the real NSF 24-584 solicitation, searches a synthetic institutional vault (BM25), runs deterministic budget checks, and drafts cited sections it then reviews and revises. qwen3.6:35b. |
 | Maritime Surveillance | Docker, vLLM | 8000 | Aerial-imagery vessel intel via Qwen3-VL 8B FP8. |
 | Clinical Drug Interaction | Docker, Ollama | 8000 | Mixtral-8x7B with RAG over a 302K-record DDI database (ChromaDB). |
 | PII Detection & Masking | Docker, Ollama | 8000 | Side-by-side base Qwen2.5-32B vs. fine-tuned Qwen2.5-32B PII detector (~19GB base + ~20GB fine-tuned). Also supports Word/PDF upload with a downloadable redacted document. |

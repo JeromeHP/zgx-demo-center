@@ -382,6 +382,7 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
     <div class="card" style="--card-color:#0096d6;--icon-color:var(--ind-robotics)" data-industry="healthcare" data-demo="7"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg></div><div class="card-tg"><div class="card-title">Robotic Medical Triage Agent</div><div class="card-industry">Healthcare · Robotics</div></div><span class="ibadge ib-missing" id="cbadge-medical">Needs Setup</span></div><div class="card-desc">Fully local voice triage agent running on HP ZGX Nano + Reachy Mini robot. Patient speaks to the robot — Whisper STT (GPU, &lt;0.2s), Llama 3.1 8B AWQ via vLLM, Piper TTS — total response under 2s. Live transcript dashboard with medical record export. HIPAA-ready, air-gapped capable.</div><div class="card-tags"><span class="tag" data-color="cyan">Whisper STT</span><span class="tag">Llama 3.1 8B AWQ</span><span class="tag" data-color="blue">vLLM</span><span class="tag" data-color="indigo">Piper TTS</span><span class="tag" data-color="slate">Docker</span><span class="tag" data-color="red">HIPAA-Ready</span><span class="tag" data-color="orange">Reachy Mini Required</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8090</strong>~6GB VRAM · vLLM<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~2 min to load</div><div id="robot-warn-medical" style="color:#d97706;font-size:10px;font-weight:600;">⚠ Requires Reachy Mini robot</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(7)">Details</button><button class="btn" id="card-btn-medical" style="background:var(--sur);color:var(--dim);box-shadow:inset 2px 2px 4px var(--shadow-dark),inset -2px -2px 4px var(--shadow-light);cursor:not-allowed;pointer-events:none;" disabled>Requires Reachy Mini</button></div></div><div class="status-ticker" id="status-ticker-medical"></div></div>
     <div class="card" style="--card-color:#5b6b1f;--icon-color:var(--ind-defense)" data-industry="government" data-demo="8"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M2 16l20-6-4 8-16-2zM12 10L9 3l3 1 3-1-3 7z"/></svg></div><div class="card-tg"><div class="card-title">NAWSCL Range Surveillance — Aircraft Classification</div><div class="card-industry">Defense · Range Safety</div></div><span class="ibadge ib-missing" id="cbadge-ballistics">Needs Setup</span></div><div class="card-desc">Upload aircraft imagery → range-safety report: manned/unmanned classification, platform match, mission profile, payload ID, synthetic geolocation. qwen2.5vl:7b via Ollama.</div><div class="card-tags"><span class="tag" data-color="cyan">qwen2.5vl:7b</span><span class="tag" data-color="green">Ollama</span><span class="tag">Vision LM</span><span class="tag" data-color="slate">Docker</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8093</strong>~6GB · Ollama<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~1–2 min to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(8)">Details</button><button class="btn btn-primary" id="card-btn-ballistics" onclick="loadAndOpen('ballistics')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-ballistics"></div></div>
     <div class="card" style="--card-color:#7c1d3f;--icon-color:var(--ind-defense)" data-industry="government" data-demo="9"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 9a3 3 0 100 6 3 3 0 000-6zm0-5.5a8.5 8.5 0 00-6.01 14.51l1.42-1.42A6.5 6.5 0 1112 17.5v2A8.5 8.5 0 0012 3.5zM4.2 3.7L2.8 5.1a11 11 0 000 15.6l1.4-1.4a9 9 0 010-12.7zM19.8 3.7l-1.4 1.4a9 9 0 010 12.7l1.4 1.4a11 11 0 000-15.6z"/></svg></div><div class="card-tg"><div class="card-title">Spectrum Duel — AI Electronic Warfare</div><div class="card-industry">Defense · Electronic Warfare</div></div><span class="ibadge ib-missing" id="cbadge-spectrum">Needs Setup</span></div><div class="card-desc">An AI jammer and an AI radar fight over the spectrum, live. A TensorRT FP16 CNN — trained on this Nano at install — classifies the jamming technique off the waterfall in microseconds; the defender picks its counter from that verdict alone, so a misclassification visibly costs the link. llama3.1:70b writes the EW officer&#39;s brief.</div><div class="card-tags"><span class="tag" data-color="cyan">TensorRT FP16</span><span class="tag" data-color="green">Ollama</span><span class="tag">llama3.1:70b</span><span class="tag" data-color="slate">Native</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8089</strong>~42GB · Ollama + TRT<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~1 min to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(9)">Details</button><button class="btn btn-primary" id="card-btn-spectrum" onclick="loadAndOpen('spectrum')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-spectrum"></div></div>
+    <div class="card" style="--card-color:#2f6d5a;--icon-color:var(--ind-language)" data-industry="government" data-demo="10"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="9 15 11 17 15 13"/></svg></div><div class="card-tg"><div class="card-title">Grant Machine — Agentic Grant Writing</div><div class="card-industry">Public Sector · Higher Ed</div></div><span class="ibadge ib-missing" id="cbadge-grant">Needs Setup</span></div><div class="card-desc">An AI agent reads a real NSF solicitation, searches a synthetic institutional vault, runs deterministic budget checks, drafts proposal sections with inline citations, then reviews and revises its own work. The guardrails are enforced in the harness, not just the prompt: it cannot call a requirement &quot;met&quot; until the citations behind it actually verify.</div><div class="card-tags"><span class="tag" data-color="cyan">qwen3.6:35b</span><span class="tag" data-color="green">Ollama</span><span class="tag" data-color="violet">Agentic · 10 tools</span><span class="tag" data-color="amber">BM25 Retrieval</span><span class="tag" data-color="slate">Native</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8095</strong>~24GB · Ollama<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~10 sec to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(10)">Details</button><button class="btn btn-primary" id="card-btn-grant" onclick="loadAndOpen('grant')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-grant"></div></div>
 
   </div></div>
 </div>
@@ -593,6 +594,31 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
       </div>
     </div>
 
+    <div class="install-row" id="row-grant">
+      <div class="ir-header">
+        <div class="ir-icon" style="--icon-color:var(--ind-language)"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="9 15 11 17 15 13"/></svg></div>
+        <div class="ir-info"><div class="ir-name">Grant Machine — Agentic Grant Writing</div><div class="ir-meta">Public Sector · Port 8095 · ~24GB</div></div>
+        <span class="tag" style="--card-color:#2f6d5a">Native</span>
+        <span class="ibadge ib-missing" id="status-grant">Needs Setup</span>
+        <div class="ir-actions">
+          <button class="btn btn-install" id="btn-grant" onclick="startInstall('grant')">⬇ Install</button>
+        </div>
+      </div>
+      <div class="ir-reqs">
+        <div class="rline met" data-stable="true"><span class="ri">✓</span> Python 3.12 in conda <code>zgx</code> env · No Docker, no TensorRT</div>
+        <div class="rline unmet"><span class="ri">✗</span> Ollama running on localhost:11434</div>
+        <div class="rline unmet"><span class="ri">✗</span> qwen3.6:35b (~22GB) — run <code>ollama pull qwen3.6:35b</code></div>
+        <div class="rline unmet"><span class="ri">✗</span> Endpoint contract E1–E12 — tool calls, streaming tool calls, thinking on/off (checked at install)</div>
+        <div class="rline note"><span class="ri">·</span> Synthetic vault + real NSF 24-584 solicitation ship with the demo — nothing is downloaded</div>
+      </div>
+      <div class="install-console" id="console-grant">
+        <div class="ic-toolbar"><span class="ic-title" id="ict-grant">Installing…</span><button class="ic-close" onclick="closeConsole('grant')">✕</button></div>
+        <div class="step-bar" id="steps-grant"></div>
+        <div class="step-label" id="steplbl-grant">Preparing…</div>
+        <div class="ic-output" id="out-grant"></div>
+      </div>
+    </div>
+
     <!-- ROBOTIC MEDICAL -->
     <div class="install-row" id="row-medical">
       <div class="ir-header">
@@ -710,8 +736,8 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
 <script>
 const API = `http://${window.location.hostname}:8086`;
 const nanoIP = window.location.hostname;
-const DEMO_IDS = ['maritime','pharmacy','pii','ballistics','medical','construction','translation','pipeline','vision','spectrum'];
-const STEP_COUNTS = {maritime:3,pharmacy:3,pii:4,ballistics:2,medical:3,construction:2,translation:3,pipeline:0,vision:0,spectrum:3};
+const DEMO_IDS = ['maritime','pharmacy','pii','ballistics','medical','construction','translation','pipeline','vision','spectrum','grant'];
+const STEP_COUNTS = {maritime:3,pharmacy:3,pii:4,ballistics:2,medical:3,construction:2,translation:3,pipeline:0,vision:0,spectrum:3,grant:3};
 
 // ── Phase 3 demo shell ────────────────────────────────────────────────────
 // Wraps each launched demo in an iframe overlay with a hot-zone Return panel
@@ -862,7 +888,7 @@ async function installAll() {
 const PORT_CONFLICTS = {
   maritime: [8000], pharmacy: [8000], pii: [8000, 8083], ballistics: [8093],
   medical: [8090], construction: [8091], translation: [8092],
-  pipeline: [8088], vision: [8094], spectrum: [8089]
+  pipeline: [8088], vision: [8094], spectrum: [8089], grant: [8095]
 };
 function portsOverlap(a, b) {
   for (const p of a) if (b.includes(p)) return true;
@@ -876,7 +902,8 @@ function portsOverlap(a, b) {
 // health_url in install_plans.py, which for construction/translation points at
 // the back-end ports (8191/8192), not the static servers on 8091/8092.
 const HEALTH_CHECK_DEMOS = ['maritime', 'pharmacy', 'pii', 'ballistics', 'medical',
-                            'construction', 'translation', 'pipeline', 'vision', 'spectrum'];
+                            'construction', 'translation', 'pipeline', 'vision', 'spectrum',
+                            'grant'];
 const HEALTH_CHECK_PATHS = {
   'maritime': '/api/health',
   'pharmacy': '/api/health',
@@ -887,15 +914,19 @@ const HEALTH_CHECK_PATHS = {
   'translation': '/',
   'pipeline': '/api/status',
   'vision': '/api/status',
-  'spectrum': '/api/status'
+  'spectrum': '/api/status',
+  // 200 as soon as the process is up; the payload's separate llm field says
+  // whether the model endpoint is reachable. "App up, model cold" is not a
+  // failed launch.
+  'grant': '/api/health'
 };
 const PORT_PATHS = {
   maritime:'/', pharmacy:'/', pii:'/app/', ballistics:'/',
   medical:'/', construction:'/', translation:'/',
-  pipeline:'/', vision:'/', spectrum:'/'
+  pipeline:'/', vision:'/', spectrum:'/', grant:'/'
 };
 const MEM_GB = {
-  maritime:9, pharmacy:28, pii:20, ballistics:6, medical:6, construction:2, translation:2, pipeline:42, vision:44, spectrum:43
+  maritime:9, pharmacy:28, pii:20, ballistics:6, medical:6, construction:2, translation:2, pipeline:42, vision:44, spectrum:43, grant:24
 };
 const DOCKER_DEMOS = ['maritime','pharmacy','pii','ballistics','medical'];
 const LIGHT_DEMOS  = ['construction','translation'];
@@ -1084,7 +1115,7 @@ const LOAD_TIMES = {
   maritime:'3–5 min', pharmacy:'5–8 min', pii:'20–30 sec',
   medical:'2–4 min', construction:'30–60 sec', translation:'60–90 sec',
   ballistics:'20–30 sec', pipeline:'60–90 sec', vision:'60–90 sec',
-  spectrum:'30–60 sec'
+  spectrum:'30–60 sec', grant:'~10 sec'
 };
 
 // How long to wait for a demo before declaring the launch failed, in seconds.
@@ -1096,7 +1127,10 @@ const LOAD_TIMES = {
 const LAUNCH_BUDGET_S = {
   maritime: 420, pharmacy: 240, pii: 120, medical: 360,
   construction: 150, translation: 180,
-  ballistics: 120, pipeline: 150, vision: 150, spectrum: 150
+  ballistics: 120, pipeline: 150, vision: 150, spectrum: 150,
+  // Binds in ~a second: no model load at startup, just a BM25 index over a
+  // small vault. The long waits in this demo are inside a run, not before one.
+  grant: 90
 };
 const DEFAULT_LAUNCH_BUDGET_S = 180;
 const POLL_INTERVAL_MS = 5000;
@@ -1291,7 +1325,7 @@ async function loadAndOpen(id) {
 
   // Release Ollama GPU memory before starting vLLM/Ollama demos
   const VLLM_DEMOS = ['maritime', 'medical', 'pharmacy'];
-  const OLLAMA_DEMOS = ['pipeline', 'pii', 'vision', 'spectrum'];
+  const OLLAMA_DEMOS = ['pipeline', 'pii', 'vision', 'spectrum', 'grant'];
   if ((VLLM_DEMOS.includes(id) || OLLAMA_DEMOS.includes(id)) && !runningDemos.has(id)) {
     try {
       await fetch(API+'/ollama_release', {method:'POST'});
@@ -1745,7 +1779,7 @@ function updateInstallAllButton(){
     btn.disabled = true;
     btn.onclick = null;
     btn.style.cursor = 'not-allowed';
-    btn.title = 'All 10 demos report installed and model_ok';
+    btn.title = 'All 11 demos report installed and model_ok';
   } else {
     btn.className = 'btn btn-install';
     btn.textContent = 'Install All Demos';
@@ -1907,11 +1941,17 @@ const DEMOS=[
    talk:'"Two AI agents fighting over the spectrum. The jammer picks a technique, a TensorRT network on the Blackwell GPU names it from the waterfall in about thirty microseconds, and the defender counters — inside a second. That classifier was trained right here on this Nano during install, in under a minute, with no PyTorch and no internet. Three AI workloads at once — the CNN, the two learning agents, and a seventy-billion-parameter model writing the brief — and not one packet leaves the box."',
    pts:[{s:'Trained on-device',t:' — the 5-class jam classifier is trained from synthetic RF at install (pure numpy) and built straight to a TensorRT FP16 engine. Nothing is shipped pre-built.'},{s:'The classifier is load-bearing',t:' — the defender sees only the CNN output, never ground truth, so misclassification has visible consequences.'},{s:'Sub-millisecond inference',t:' — ~0.03 ms per tile on GB10, measured live and shown in the header.'},{s:'Never dies on stage',t:' — falls back to a numpy CPU path, then a heuristic, if the GPU or engine is unavailable. Always labelled honestly.'}],
    },
+
+  {id:10,icon:'📝',color:'#2f6d5a',kicker:'Public Sector · Higher Ed',title:'Grant Machine — Agentic Grant Writing',port:8095,path:'/',
+   desc:'A fictional community college applies to the real NSF Advanced Technological Education solicitation (NSF 24-584). An agent extracts the requirements, searches a synthetic institutional document vault with BM25, runs deterministic budget checks against the actual budget CSV and rate agreement, drafts proposal sections with inline citations, reviews its own drafts against scored criteria, revises, and flags what a human grant writer has to resolve. Ten tools, one model, no cloud. Story mode narrates the run; Explore mode lets you upload your own solicitation.',
+   talk:'"Grants offices are one or two people, and this proposal is due in two weeks. Watch an AI agent do the first pass — entirely on this box. It finds the budget is over the Track 2 cap and the fringe rate does not match the rate agreement. It did not guess that; it computed it. And when it writes up prior results, it reports eighty-four completers against a target of a hundred and twenty, with the documented reasons. It will not spin your outcomes."',
+   pts:[{s:'The harness enforces the policy, not the prompt',t:' — the agent cannot finish until every in-scope section has been drafted, reviewed and citation-verified, and cannot mark a requirement met while its citations still carry unsupported claims. Those are code paths, not instructions.'},{s:'Deterministic checks, not model opinion',t:' — budget validation parses the real budget CSV and rate-agreement text and returns typed findings (over-cap, fringe mismatch, indirect-on-excluded). The model reports them; it does not compute them.'},{s:'Every number traceable',t:' — citation verification confirms each cited document exists and that figures near a citation actually appear in it. Citation chips open the source text in a drawer.'},{s:'Honest about its own limits',t:' — it reports shortfalls in prior outcomes rather than smoothing them, caps its own revision attempts, and marks a section needs_human when it cannot reach the bar.'}],
+   },
 ];
 
 // Maps a DEMOS entry's numeric id → the string demo key used by openDemo /
 // PORT_CONFLICTS / PORT_PATHS (which are string-keyed, e.g. 'vision').
-const DEMO_KEY_BY_ID=['pipeline','vision','maritime','pharmacy','pii','construction','translation','medical','ballistics','spectrum'];
+const DEMO_KEY_BY_ID=['pipeline','vision','maritime','pharmacy','pii','construction','translation','medical','ballistics','spectrum','grant'];
 
 function openModal(idx){
   const d=DEMOS[idx];
