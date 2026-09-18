@@ -206,3 +206,27 @@ def test_the_single_item_form_still_works(tmp_path):
 def test_neither_form_supplied_is_an_error_not_a_crash(tmp_path):
     ctx = _ctx(tmp_path)
     assert execute_tool(ctx, "update_compliance", {})["error"] == "invalid_arguments"
+
+
+def test_a_ruling_on_a_requirement_that_does_not_exist_is_refused(tmp_path):
+    """A live run filed rulings under "BUDGET_OVER_CAP" and "FRINGE_RATE_MISMATCH" —
+    issue codes, not requirement ids — and setdefault created them silently, giving a
+    54-requirement solicitation 56 rows with no requirement text behind two of them."""
+    ctx = _ctx(tmp_path)
+    out = execute_tool(ctx, "update_compliance", {
+        "item": {"requirement_id": "BUDGET_OVER_CAP", "status": "missing", "note": "over cap"}})
+
+    assert out["error"] == "unknown_requirement"
+    assert "flag_issue" in out["detail"], "should point at the right tool for this"
+    assert "BUDGET_OVER_CAP" not in ctx.state.compliance
+    assert set(ctx.state.compliance) <= {r["id"] for r in ctx.state.requirements}
+
+
+def test_a_batch_rejects_only_the_unknown_ids(tmp_path):
+    ctx = _ctx(tmp_path)
+    out = execute_tool(ctx, "update_compliance", {"items": [
+        {"requirement_id": "R-001", "status": "partial"},
+        {"requirement_id": "FRINGE_RATE_MISMATCH", "status": "missing"},
+    ]})
+    assert out["updated"] == ["R-001"]
+    assert [r["requirement_id"] for r in out["rejected"]] == ["FRINGE_RATE_MISMATCH"]

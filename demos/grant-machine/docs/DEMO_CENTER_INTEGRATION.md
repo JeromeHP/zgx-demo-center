@@ -76,6 +76,32 @@ This is on purpose: it means launching the demo never writes to a tracked file. 
 Center demos `sed -i` their own source at launch time, which is recorded as a defect in
 `KNOWN-ISSUES.md`, not a pattern to copy.
 
+## Modes, and what each needs
+
+| Mode | Needs | Notes |
+|---|---|---|
+| Story | Ollama only | The scripted scenario. Works fully offline. |
+| Explore | Ollama only | Uploaded solicitation; extraction is local. Works offline. |
+| Grade | Ollama only | Uploaded proposal. Works offline. |
+| Discover | Ollama **plus network** | Reaches `api.grants.gov`; falls back to cached results offline. General web search additionally needs the optional SearXNG container. |
+
+So three of the four modes still run on a fully air-gapped box. Only Discover reaches
+out, and what it may send is constrained by `app/egress.py` and shown in the UI.
+
+## Optional: SearXNG on 8096
+
+`scripts/start_searxng.sh` starts a loopback-only SearXNG container and writes its own
+config (including the `formats: [html, json]` that SearXNG does not enable by default).
+It is an install step in `install_plans.py`, deliberately best-effort: a failure prints
+a message and exits 0, because a missing search engine must not fail a demo install.
+`GM_EGRESS__SEARXNG_URL` in `start_demo_8095.sh` points the app at it.
+
+It is a long-lived side service like Ollama, so the demo's teardown does not stop it.
+
+Note the interaction with the egress guard: the guard refuses non-public hosts, which
+would include a loopback SearXNG. Configured endpoints are exempt from **that check
+only** — the query terms are still validated, and the request is still audited.
+
 ## Health endpoint contract
 
 `GET /api/health` → `200 OK` with

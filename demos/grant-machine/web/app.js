@@ -138,7 +138,26 @@ function applyNetworkStatus(net) {
     $("#endpoint-banner").hidden = false;
   }
 
-  $("#pill-app-conn-text").textContent = `App connections to the internet: ${net.app_public_connections ?? 0}`;
+  // The old "App connections to the internet: 0" pill was removed when Discover made
+  // that counter meaningless — this line outlived it and threw a TypeError on every
+  // network_status event, which fires on a timer for the whole run.
+  //
+  // The live outbound count now comes from the egress audit (updateEgressPill), which
+  // reports what this app actually sent rather than what psutil can see. The socket
+  // count still matters for one thing though: connections this app did NOT make
+  // through the guard. If it exceeds what we recorded, something bypassed the
+  // boundary, and that is worth saying out loud rather than hiding.
+  const observed = net.app_public_connections ?? 0;
+  const recorded = state.egress.filter((r) => r.allowed).length;
+  const pill = $("#pill-data");
+  if (observed > 0 && recorded === 0) {
+    pill.dataset.state = "warn";
+    $("#pill-data-text").textContent =
+      `Your documents: on this device — but ${observed} unaudited connection(s) seen`;
+  } else {
+    pill.dataset.state = "ok";
+    $("#pill-data-text").textContent = "Your documents: on this device only";
+  }
 }
 
 // ---------------------------------------------------------------------------

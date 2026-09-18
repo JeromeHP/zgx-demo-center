@@ -1,16 +1,43 @@
 # Grant Machine
 
-A local, agentic AI demo for public-sector marketing: an AI agent reads a real NSF grant
-solicitation, searches a synthetic institutional document vault, runs deterministic budget
-checks, drafts proposal sections with inline citations, reviews and revises its own drafts,
-and flags problems a human grant writer would need to catch -- entirely on-device, with no
-cloud calls, no telemetry, and no external network dependency once the model is downloaded.
+A local, agentic AI demo for research offices and grants teams. Four things, one agent,
+one model, entirely on-device:
 
-The scenario: *Harrow Creek Community College* (fictional) applying to the real NSF Advanced
-Technological Education solicitation (NSF 24-584), Track 2. All institutional documents,
-people, and figures in `data/vault/` are synthetic; the solicitation text itself is the real,
-public NSF 24-584 (U.S. Government work, public domain). See `DATA_SOURCES.md` for exactly
-where every file under `data/` came from.
+| Mode | What it does |
+|---|---|
+| **Discover** | Upload your institution's documents. It writes a cited capability profile, searches the live federal funding catalogue, and returns a short reasoned list of opportunities you could pursue — with the eligibility concerns a human has to check. |
+| **Explore** | Upload *any* solicitation (PDF/HTML/Markdown). It extracts that document's requirements at runtime, keeping only the ones it can quote verbatim from your file, and works to those. |
+| **Story** | The built-in scenario: a fictional community college applying to the real NSF ATE solicitation. Searches a synthetic vault, runs deterministic budget checks, drafts cited sections, reviews and revises its own work. |
+| **Grade** | Upload a proposal you have already written. It scores every section as a panel would, rules on every requirement, and cross-checks your figures against your own records. |
+
+## What leaves the device
+
+Your documents never do. The agent can research the public web, but a search term is
+only transmitted if it matches a published vocabulary of research-field and federal
+funding-taxonomy names (`data/vocabulary/`). Anything lifted from your uploads, any
+person's name, any award number is refused *before* transmission — and every request,
+every refused term and the reason for each is on screen in the **Egress** tab and in
+the exported packet.
+
+That boundary is enforced in `app/egress.py`, which is the only code in `app/` allowed
+to reach the network; `scripts/audit_portability.sh` fails the build if anything else
+tries.
+
+## The guardrails are in the harness, not the prompt
+
+- It cannot finish a writing run until every section is drafted, reviewed and
+  citation-verified.
+- It cannot recommend a grant the catalogue did not actually return.
+- It cannot finish a grading run leaving any requirement unruled — a skipped
+  requirement reads as compliant to whoever gets the scorecard.
+- It cannot mark a requirement met while the citations behind it carry unsupported
+  claims (writing), or without naming the section that satisfies it (grading).
+
+The scenario for Story mode is *Harrow Creek Community College* (fictional) applying to
+the real NSF Advanced Technological Education solicitation (NSF 24-584), Track 2. All
+institutional documents, people and figures in `data/vault/` are synthetic; the
+solicitation text is the real, public NSF 24-584 (U.S. Government work, public domain).
+See `DATA_SOURCES.md` for where every file under `data/` came from.
 
 ## 60-second quickstart
 
@@ -61,6 +88,18 @@ left panel and click **Start**.
 
 To run in a container instead of step 2: `docker compose -f docker/compose.yaml up -d --build`.
 
+**Optional — general web search for Discover.** `search_web` needs a self-hosted
+SearXNG; without one it reports itself unavailable and the federal catalogue search
+(which needs no provider) carries the run.
+
+```bash
+bash scripts/start_searxng.sh          # docker, loopback-only, writes its own config
+export GM_EGRESS__SEARXNG_URL=http://127.0.0.1:8096
+```
+
+There is deliberately no commercial search provider: an API key on a demo box, and
+queries routed through a third party, would both undercut the point.
+
 ## Configuration
 
 Settings load in this order, each layer overriding the last: `config/default.yaml` (committed,
@@ -69,6 +108,8 @@ generic defaults) -> `config/local.yaml` (gitignored, your machine's overrides -
 `GM_LLM__BASE_URL=http://127.0.0.1:11434/v1`).
 
 Common things to override in `config/local.yaml`:
+- `egress.searxng_url` -- self-hosted SearXNG for Discover's general web search; empty disables it
+- `egress.max_requests_per_run` -- outbound request budget per run
 - `llm.base_url` / `llm.model` -- point at your model server
 - `llm.thinking_control` -- `chat_template` (llama-server, vLLM) or `reasoning_effort`
   (Ollama, which ignores `chat_template_kwargs` entirely). Getting this wrong is silent, not

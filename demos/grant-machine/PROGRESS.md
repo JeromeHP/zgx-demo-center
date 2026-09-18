@@ -1165,3 +1165,66 @@ batch updates applying the guardrail per item, and that the proposal playbook's 
 unchanged. `tests/test_claims.py` covers numeric-claim extraction, the contradiction case, the
 absence of the shortcut, and degradation to `unverifiable` when judging fails or returns a
 verdict string that is not one of the three.
+
+---
+
+## Phase 21 -- finishing for a full test (2026-09-18)
+
+Closing the gaps that stood between "the features work" and "somebody else can sit down and
+drive it".
+
+### A UI bug that only a browser would have found
+
+`app/main.py` and the tools were tested by API throughout. The UI was not, and it had a real
+break: `pill-app-conn-text` was still referenced in `app.js` after Phase 18 removed that element,
+so `applyNetworkStatus()` threw a `TypeError` on **every** `network_status` event -- a timer that
+fires for the whole run. The network pills would have been dead on arrival.
+
+`tests/test_ui_wiring.py` now fails the build if any `$("#id")` in `app.js` has no matching
+element, if an inline handler names a function that does not exist, if a mode in the selector has
+no control group, if an output tab has no panel, or if any external URL appears in the UI. Static
+checks, but they cover exactly the class of error that is invisible until someone opens the page.
+
+The pill's replacement does something more useful than the line that broke: it compares the
+socket count `netstatus` observes against the requests the egress guard actually recorded, and
+says so if they disagree. Connections this app did not make through the guard are precisely what
+would matter.
+
+### SearXNG, so Discover's web search is not inert
+
+`scripts/start_searxng.sh` starts a loopback-only container and writes its own config, including
+the `formats: [html, json]` that SearXNG does not enable by default -- without which
+`/search?format=json` returns 403 and the tool looks broken rather than unconfigured. It is an
+install step, deliberately best-effort: it exits 0 even when it cannot start anything, because a
+missing search engine must not fail a demo install.
+
+**This exposed a conflict in my own boundary.** The egress guard refuses non-public hosts so a
+crafted URL cannot reach the model endpoint or the Demo Center's install API -- which also
+blocked a loopback SearXNG the operator deliberately stood up. Resolved by distinguishing
+operator-configured infrastructure from model-chosen targets: a configured endpoint is exempt
+from the host-class check **only**. Query terms are still validated and the request is still
+audited, so what may be sent is unchanged. Tests cover that trusting one local endpoint does not
+trust the rest of the host, and that a lookalike (`127.0.0.1:8096.evil.test`) does not inherit
+trust through prefix matching.
+
+### The packet carries the new modes
+
+It was still a writing-run artifact. It now includes Discover's ranked shortlist with the
+concerns a human must check, Grade's contradicted and unverifiable claims, and a "What left this
+device" section listing every term transmitted and every host contacted. A grading packet says
+"Submitted sections, as assessed" rather than claiming the agent drafted them.
+
+One deliberate omission: the egress section lists what was **sent**, never what was refused.
+Reprinting a refused term would put the institution's own language into a document meant to be
+shared -- the exact thing the boundary stopped. There is a test for that.
+
+### Docs
+
+`README.md` rewritten around the four modes and what leaves the device. `PRESENTER_SCRIPT.md`
+gained a talk track for each of Discover, Explore and Grade, with the line that lands for each
+and the timings -- plus what not to promise: section planning under Explore varies between runs,
+and claim checking is not exhaustive. `ARCHITECTURE.md` documents the playbook mechanism and the
+new modules. `DEMO_CENTER_INTEGRATION.md` records which modes need network (one of four) and the
+SearXNG interaction with the guard.
+
+208 tests.

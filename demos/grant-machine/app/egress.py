@@ -298,6 +298,7 @@ class EgressGuard:
         timeout_s: float = 30.0,
         max_response_bytes: int = 5_000_000,
         max_term_words: int = 6,
+        trusted_endpoints: Iterable[str] = (),
         on_record: Callable[[EgressRecord], None] | None = None,
         client: httpx.Client | None = None,
     ) -> None:
@@ -310,6 +311,15 @@ class EgressGuard:
         self._on_record = on_record
         self._client = client
         self.records: list[EgressRecord] = []
+        # Infrastructure the OPERATOR configured, which the model cannot choose --
+        # today just a self-hosted SearXNG. The host-class check exists to stop a
+        # crafted URL reaching the model endpoint or the Demo Center's own services,
+        # and it would equally block a local search service the operator deliberately
+        # stood up. Exact-prefix, config-only, and everything else about the request
+        # is unchanged: the query terms still go through validation, and the request
+        # still appears in the audit log. What the search engine then sends upstream
+        # is the validated terms and nothing else.
+        self._trusted = tuple(t.rstrip("/") for t in trusted_endpoints if t)
         # Tokens seen in responses WE received. An identifier the catalogue just
         # handed us -- an opportunity id, a URL query key -- is not the institution's
         # data, and refusing to echo it back makes the catalogue unusable: the first
@@ -336,6 +346,14 @@ class EgressGuard:
     @property
     def terms_sent(self) -> list[str]:
         return [t.term for r in self.records if r.allowed for t in r.terms if t.allowed]
+
+    def _is_trusted(self, url: str) -> bool:
+        """Exact-prefix match on a configured endpoint, at a path boundary.
+
+        The boundary check matters: without it a trusted "http://127.0.0.1:8096"
+        would also vouch for "http://127.0.0.1:8096.evil.test".
+        """
+        return any(url == t or url.startswith(t + "/") or url.startswith(t + "?") for t in self._trusted)
 
     def saw_inbound(self, needle: str) -> bool:
         """Did a response we received contain this string?"""
@@ -448,10 +466,11 @@ class EgressGuard:
             )
             raise EgressBlocked(reason, detail) from None
 
-        if host_class not in _ALLOWED_HOST_CLASSES:
-            refuse("host_not_public", f"{host or '<none>'} classified {host_class}")
-        if urlparse(url).scheme != "https":
-            refuse("scheme_not_https", urlparse(url).scheme or "<none>")
+        if not self._is_trusted(url):
+            if host_class not in _ALLOWED_HOST_CLASSES:
+                refuse("host_not_public", f"{host or '<none>'} classified {host_class}")
+            if urlparse(url).scheme != "https":
+                refuse("scheme_not_https", urlparse(url).scheme or "<none>")
         if self.request_count >= self._max_requests:
             refuse("request_budget_exhausted", f"{self._max_requests} requests")
 

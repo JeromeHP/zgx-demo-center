@@ -65,6 +65,35 @@ _STATUS_COLORS = {
 }
 _SEVERITY_ORDER = {"high": 0, "critical": 0, "medium": 1, "moderate": 1, "low": 2}
 
+# The packet is a different artifact per mode, and saying "working packet" over an
+# assessment of somebody else's proposal would misdescribe it.
+_PROVENANCE = {
+    "default": (
+        "<b>This document was produced by an AI agent running entirely on the device named "
+        "above.</b> Every section below is a draft. Reviewer scores, unsupported-claim counts "
+        "and flagged issues are reproduced with the drafts so nothing reads as more finished "
+        "than it is. Verify every figure and citation against the source documents before any "
+        "part of this is submitted."
+    ),
+    "discover": (
+        "<b>This search was run by an AI agent entirely on the device named above.</b> The "
+        "institution's documents were not transmitted; the section below lists every term that "
+        "was. These are candidates for a human to assess, not a shortlist to act on — confirm "
+        "eligibility and deadlines against each funder's own announcement before committing."
+    ),
+    "grade": (
+        "<b>This assessment was produced by an AI agent running entirely on the device named "
+        "above.</b> It is an opinion formed from the submitted text and the institution's own "
+        "records, not a funding decision and not a substitute for the programme officer. Where "
+        "it reports a claim as contradicted, check the underlying record yourself before acting."
+    ),
+}
+
+_SUBTITLES = {
+    "discover": "Funding opportunities found — for human review, not a decision",
+    "grade": "Assessment of a submitted proposal — for the author, not a verdict",
+}
+
 
 # -- text handling -------------------------------------------------------------
 
@@ -268,6 +297,98 @@ def _issues_section(state: RunState, st: dict[str, ParagraphStyle]) -> list:
     return flow
 
 
+def _opportunities_section(state: RunState, st: dict[str, ParagraphStyle]) -> list:
+    """Discover's shortlist, ordered by confidence."""
+    if not state.proposals:
+        return []
+    rank = {"high": 0, "medium": 1, "low": 2}
+    flow: list = [Paragraph("Recommended opportunities", st["h1"])]
+    for opp in sorted(state.proposals, key=lambda o: rank.get(o.confidence, 3)):
+        colour = {"high": _STATUS_COLORS["met"], "medium": _STATUS_COLORS["partial"]}.get(opp.confidence, _MUTED)
+        parts = [
+            Paragraph(
+                f'<b><font color="#{colour.hexval()[2:]}">[{_escape(opp.confidence.upper())}]</font> '
+                f'{_escape(opp.number or opp.opportunity_id)}</b> — {_escape(opp.title)}',
+                st["h3"],
+            ),
+            Paragraph(_escape(" · ".join(
+                x for x in (opp.agency, f"closes {opp.close_date}" if opp.close_date else "") if x)), st["meta"]),
+        ]
+        if opp.fit_rationale:
+            parts.append(Paragraph(_inline(opp.fit_rationale), st["body"]))
+        if opp.concerns:
+            parts.append(Paragraph("<b>A human must check</b>", st["h3"]))
+            parts += [Paragraph(_inline(c), st["bullet"], bulletText="•") for c in opp.concerns]
+        if opp.url:
+            parts.append(Paragraph(_escape(opp.url), st["meta"]))
+        parts.append(Spacer(1, 6))
+        flow.append(KeepTogether(parts))
+    return flow
+
+
+def _claims_section(state: RunState, st: dict[str, ParagraphStyle]) -> list:
+    """Grade's claim cross-check. Contradictions first -- they are the finding."""
+    contradicted: list[tuple[str, dict]] = []
+    unverifiable: list[tuple[str, dict]] = []
+    for section_id, records in (state.citation_checks or {}).items():
+        for claim in (records[-1].unsupported_claims or []):
+            if not isinstance(claim, dict) or "verdict" not in claim:
+                continue
+            (contradicted if claim.get("verdict") == "contradicted" else unverifiable).append((section_id, claim))
+
+    if not contradicted and not unverifiable:
+        return []
+
+    flow: list = [Paragraph("Claims checked against your own records", st["h1"])]
+    if contradicted:
+        flow.append(Paragraph(
+            f'<b><font color="#{_DRAFT_RED.hexval()[2:]}">{len(contradicted)} claim(s) contradicted '
+            "by the institution's own documentation.</font></b> These will not survive a panel.",
+            st["body"]))
+        for section_id, claim in contradicted:
+            flow.append(KeepTogether([
+                Paragraph(f"<b>{_escape(section_id)}</b>", st["h3"]),
+                Paragraph(_escape(_truncate(claim.get("claim", ""), 400)), st["body"]),
+                Paragraph(_escape(_truncate(claim.get("detail", ""), 300)), st["meta"]),
+                Spacer(1, 5),
+            ]))
+    if unverifiable:
+        flow.append(Paragraph(
+            f"{len(unverifiable)} further claim(s) could not be checked against available "
+            "documentation — not wrong, but unevidenced. A reviewer may ask.", st["note"]))
+    return flow
+
+
+def _egress_section(state: RunState, st: dict[str, ParagraphStyle]) -> list:
+    """Everything that left the device, for the reader who will be asked about it.
+
+    Deliberately lists only what was SENT. Reprinting a refused term would put the
+    institution's own language into a document meant to be shared -- which is the
+    exact thing the boundary stopped.
+    """
+    if not state.egress_log:
+        return []
+    sent = [r for r in state.egress_log if r.get("allowed")]
+    refused = [r for r in state.egress_log if not r.get("allowed")]
+    terms = sorted({t["term"] for r in sent for t in (r.get("terms") or []) if t.get("allowed")})
+
+    flow: list = [
+        Paragraph("What left this device", st["h1"]),
+        Paragraph(
+            f"{len(sent)} request(s) were made and {len(refused)} refused. Your documents were not "
+            "sent anywhere. The complete list of terms transmitted:", st["body"]),
+        Paragraph(_escape(", ".join(terms)) or "none", st["body"]),
+    ]
+    if refused:
+        reasons = sorted({str(r.get("reason", "")) for r in refused})
+        flow.append(Paragraph(
+            _escape(f"Refusals: {', '.join(reasons)} — the boundary working, not an error."), st["meta"]))
+    hosts = sorted({(r.get("url") or "").split("/")[2] for r in sent if (r.get("url") or "").count("/") > 2})
+    if hosts:
+        flow.append(Paragraph(_escape("Contacted: " + ", ".join(hosts)), st["meta"]))
+    return flow
+
+
 def _drafts_section(state: RunState, st: dict[str, ParagraphStyle]) -> list:
     if not state.drafts:
         return [Paragraph("No sections were drafted in this run.", st["note"])]
@@ -320,6 +441,12 @@ def render_packet_pdf(
 ) -> bytes:
     """Render `state` to PDF bytes."""
     st = _styles()
+    # Discovery is not working to a solicitation -- it is looking for one. This has to
+    # happen before the document is built, because the value also becomes the running
+    # page header, where it asserted a connection to NSF 24-584 on every page of a run
+    # that had nothing to do with it.
+    if state.mode == "discover":
+        solicitation = ""
     ts = generated_at or datetime.now(timezone.utc)
     stamp = ts.strftime("%Y-%m-%d %H:%M UTC")
 
@@ -339,7 +466,7 @@ def render_packet_pdf(
 
     flow: list = [
         Paragraph("Grant Machine Packet", st["title"]),
-        Paragraph("Working packet for human review — not a submission", st["subtitle"]),
+        Paragraph(_SUBTITLES.get(state.mode, "Working packet for human review — not a submission"), st["subtitle"]),
     ]
 
     meta: list[tuple[str, str]] = []
@@ -359,26 +486,34 @@ def render_packet_pdf(
     flow.append(_meta_table(meta, st))
     flow.append(Spacer(1, 12))
 
-    flow.append(Paragraph(
-        "<b>This document was produced by an AI agent running entirely on the device named "
-        "above.</b> Every section below is a draft. Reviewer scores, unsupported-claim counts "
-        "and flagged issues are reproduced with the drafts so nothing reads as more finished "
-        "than it is. Verify every figure and citation against the source documents before any "
-        "part of this is submitted.", st["note"]))
+    flow.append(Paragraph(_PROVENANCE.get(state.mode, _PROVENANCE["default"]), st["note"]))
 
     flow.append(Paragraph("Summary", st["h1"]))
     flow.extend(_markdown_flowables(state.summary or "_(no summary was recorded for this run)_", st))
 
-    flow.append(Paragraph("Issues requiring attention", st["h1"]))
-    flow.extend(_issues_section(state, st))
+    # A discovery run has no requirements and did not draft anything, so "No issues
+    # were flagged" and "No compliance entries were recorded" are not findings there --
+    # they are noise in front of the content. Print a section when it has something to
+    # say, or when its emptiness is itself a finding for that kind of run.
+    assessing = state.mode != "discover"
+    if state.issues or assessing:
+        flow.append(Paragraph("Issues requiring attention", st["h1"]))
+        flow.extend(_issues_section(state, st))
 
-    flow.append(Paragraph("Compliance matrix", st["h1"]))
-    flow.extend(_compliance_table(state, st))
+    if state.compliance or (assessing and state.requirements):
+        flow.append(Paragraph("Compliance matrix", st["h1"]))
+        flow.extend(_compliance_table(state, st))
+
+    flow.extend(_opportunities_section(state, st))
+    flow.extend(_claims_section(state, st))
+    flow.extend(_egress_section(state, st))
 
     if state.drafts:
         flow.append(PageBreak())
-    flow.append(Paragraph("Drafted sections", st["h1"]))
-    flow.extend(_drafts_section(state, st))
+        # A grading run did not draft these -- it was handed them.
+        heading = "Submitted sections, as assessed" if state.mode == "grade" else "Drafted sections"
+        flow.append(Paragraph(heading, st["h1"]))
+        flow.extend(_drafts_section(state, st))
 
     doc.build(flow)
     return buf.getvalue()

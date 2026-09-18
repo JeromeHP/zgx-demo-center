@@ -98,3 +98,79 @@ def test_from_dict_tolerates_an_older_state_file():
     state = RunState.from_dict({"run_id": "old", "mode": "story", "unexpected_key": 1})
     assert state.run_id == "old" and state.steps == 0
     assert render_packet_pdf(state).startswith(b"%PDF-")
+
+
+# -- mode-specific content -----------------------------------------------------
+
+
+def test_a_grading_packet_does_not_claim_to_have_drafted_the_submission():
+    from app.agent.state import CitationCheckRecord
+
+    state = _populated_state()
+    state.mode = "grade"
+    state.citation_checks["results_prior_support"] = [CitationCheckRecord(
+        version=1, passed=False,
+        unsupported_claims=[{"claim": "The project graduated 120 completers.", "verdict": "contradicted",
+                             "detail": "the records show 84", "evidence": ["prior-outcomes-data"]}],
+    )]
+    pdf = render_packet_pdf(state)
+    assert pdf.startswith(b"%PDF-")
+    text = _pdf_text(pdf)
+    assert "Submitted sections, as assessed" in text
+    assert "Drafted sections" not in text
+    assert "contradicted" in text.lower()
+
+
+def test_a_discovery_packet_carries_the_shortlist_and_what_left_the_device():
+    from app.agent.state import ProposedOpportunity
+
+    state = RunState(run_id="d1", mode="discover", status="completed")
+    state.summary = "Two opportunities worth pursuing."
+    state.proposals = [ProposedOpportunity(
+        opportunity_id="324369", number="PD-20-144Y", title="Foundational Research in Robotics",
+        agency="NSF", close_date="", fit_rationale="Matches the robotics programme [[inst-profile]].",
+        confidence="high", concerns=["Confirm two-year IHE eligibility"])]
+    state.egress_log = [
+        {"allowed": True, "url": "https://api.grants.gov/v1/api/search2", "reason": "ok",
+         "terms": [{"term": "robotics", "allowed": True, "reason": "vocabulary_match"}]},
+        {"allowed": False, "url": "https://api.grants.gov/v1/api/search2", "reason": "terms_rejected",
+         "terms": [{"term": "Zephyr Cascade", "allowed": False, "reason": "verbatim_from_upload"}]},
+    ]
+    text = _pdf_text(render_packet_pdf(state))
+    assert "Recommended opportunities" in text
+    assert "PD-20-144Y" in text
+    assert "A human must check" in text
+    assert "What left this device" in text
+    assert "robotics" in text
+    # The refused term must NOT be reprinted in a document that may be shared.
+    assert "Zephyr Cascade" not in text
+
+
+def _pdf_text(pdf: bytes) -> str:
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    return " ".join(p.extract_text() or "" for p in PdfReader(BytesIO(pdf)).pages)
+
+
+def test_a_discovery_packet_does_not_assert_a_solicitation_it_never_worked_to():
+    """Discovery is looking FOR a solicitation. Printing the shipped default asserted a
+    connection to NSF 24-584 the run had nothing to do with."""
+    state = RunState(run_id="d2", mode="discover", status="completed")
+    state.summary = "Three candidates."
+    text = _pdf_text(render_packet_pdf(state, solicitation="NSF 24-584 — ATE", institution="Harrow Creek"))
+    assert "Harrow Creek" in text
+    assert "NSF 24-584" not in text
+    # ...and no empty sections that mean nothing for this mode.
+    assert "No compliance entries" not in text
+    assert "No issues were flagged" not in text
+
+
+def test_an_assessing_packet_still_reports_an_empty_finding_as_a_finding():
+    """"No issues were flagged" IS informative for a run whose job was to look."""
+    state = RunState(run_id="s2", mode="story", status="completed")
+    state.requirements = [{"id": "R-001", "text": "t"}]
+    text = _pdf_text(render_packet_pdf(state))
+    assert "No issues were flagged" in text
+    assert "Compliance matrix" in text

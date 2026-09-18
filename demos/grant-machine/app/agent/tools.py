@@ -790,6 +790,23 @@ def _update_one_compliance(ctx: ToolContext, item: dict[str, Any]) -> dict[str, 
     requirement_id = item["requirement_id"]
     status = item["status"]
 
+    # The matrix is a claim about THIS solicitation's requirements, so a row that
+    # matches no requirement corrupts it. A live run filed rulings under
+    # "BUDGET_OVER_CAP" and "FRINGE_RATE_MISMATCH" -- issue codes, not requirement
+    # ids -- and setdefault created them silently, giving a 54-requirement
+    # solicitation 56 rows, two of them with no requirement text behind them.
+    known = {r["id"] for r in ctx.state.requirements}
+    if known and requirement_id not in known:
+        return {
+            "requirement_id": requirement_id,
+            "error": "unknown_requirement",
+            "detail": (
+                f"{requirement_id!r} is not a requirement in this solicitation. Use an id from "
+                f"get_requirements (e.g. {sorted(known)[:3]}). To record a problem that is not "
+                "tied to a requirement, use flag_issue."
+            ),
+        }
+
     if status == "met":
         if ctx.playbook == "grade":
             # A submitted proposal carries no [[doc_id]] markers -- it was written by

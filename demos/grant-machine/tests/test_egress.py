@@ -360,3 +360,43 @@ def test_a_constructed_url_carrying_upload_text_is_still_refused(vocab):
     guard.request("GET", "https://www.nsf.gov/advancedtecheducation", terms=[])
     with pytest.raises(EgressBlocked):
         guard.request("GET", f"https://www.nsf.gov/search?q={SECRET_PHRASE.replace(' ', '+')}", terms=[])
+
+
+# -- operator-configured infrastructure ----------------------------------------
+
+
+def test_a_configured_local_search_endpoint_is_reachable(vocab, corpus):
+    """The SSRF guard would otherwise block a self-hosted SearXNG the operator
+    deliberately stood up — the point of that guard is model-chosen URLs."""
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"results": []})))
+    guard = EgressGuard(vocab, corpus, client=client, trusted_endpoints=["http://127.0.0.1:8096"])
+    resp = guard.request("GET", "http://127.0.0.1:8096/search", terms=["robotics"],
+                         params={"q": "robotics", "format": "json"})
+    assert resp.status_code == 200
+
+
+def test_trusting_one_local_endpoint_does_not_trust_the_rest_of_the_host(vocab, corpus):
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={})))
+    guard = EgressGuard(vocab, corpus, client=client, trusted_endpoints=["http://127.0.0.1:8096"])
+    for url in ("http://127.0.0.1:11434/v1/models", "http://127.0.0.1:8086/status/grant"):
+        with pytest.raises(EgressBlocked) as exc:
+            guard.request("GET", url, terms=["robotics"])
+        assert exc.value.reason == "host_not_public"
+
+
+def test_a_lookalike_host_does_not_inherit_trust(vocab, corpus):
+    """Prefix matching must respect a path boundary, or 8096.evil.test is trusted."""
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={})))
+    guard = EgressGuard(vocab, corpus, client=client, trusted_endpoints=["http://127.0.0.1:8096"])
+    with pytest.raises(EgressBlocked):
+        guard.request("GET", "http://127.0.0.1:8096.evil.test/search", terms=["robotics"])
+
+
+def test_a_trusted_endpoint_still_validates_terms_and_is_audited(vocab, corpus):
+    """Trust relaxes the transport check only. What may be SENT is unchanged."""
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={})))
+    guard = EgressGuard(vocab, corpus, client=client, trusted_endpoints=["http://127.0.0.1:8096"])
+    with pytest.raises(EgressBlocked) as exc:
+        guard.request("GET", "http://127.0.0.1:8096/search", terms=[SECRET_PHRASE])
+    assert exc.value.reason == "terms_rejected"
+    assert guard.records[-1].url.startswith("http://127.0.0.1:8096")

@@ -44,6 +44,11 @@ is a config change (`llm.base_url`), not a code change.
 | `app/agent/prompts.py` | System prompts as constants, including the scope-aware "quick" vs. "full" guidance (Phase 10). |
 | `app/main.py` | FastAPI routes under `/api/*`, SSE streaming, the run manager (one active run at a time), static UI mount. |
 | `app/replay.py` | Copies a finished run's `events.jsonl` into `data/replays/`, and replays one with (capped) scaled timing. |
+| `app/egress.py` | **The only code in `app/` that reaches the network.** Default-deny term validation against `data/vocabulary/`, a payload token scan, a session-corpus backstop, transport guards (public hosts only, HTTPS, size cap, per-run budget), and an audit record for every decision. Operator-configured endpoints (a self-hosted SearXNG) are exempt from the host-class check only. |
+| `app/discovery/` | `grants_gov.py` (search2 / fetchOpportunity) and `web.py` (SearXNG search, page fetch → Markdown). Fetched pages are written into the session corpus with a `doc_id` so they are cited and verified like any other document. |
+| `app/ingest/requirements.py` | Runtime requirement extraction from an uploaded solicitation, shared with `scripts/extract_requirements.py`. Every candidate is kept only if its `source_quote` is verbatim in the source. Cached by content hash. |
+| `app/checks/claims.py` | Grading's analogue of citation verification: numeric claims in a submitted proposal are cross-checked against the vault and reported supported / contradicted / unverifiable. |
+| `app/packet.py` | The run packet as a paginated PDF — compliance matrix, issues, opportunities, claim findings, and what left the device. |
 | `web/` | Plain HTML/CSS/JS (ES modules, no build step, no CDN, no web fonts) consuming the SSE stream. |
 
 ## Event flow
@@ -62,6 +67,17 @@ is a config change (`llm.base_url`), not a code change.
    with a `run_finished` event carrying the final status and a summary.
 5. Everything is also written to `runtime/runs/<run_id>/state.json` and `events.jsonl` as it
    happens, which is what `save-replay` and the `GET .../state` endpoint read from.
+
+## Playbooks
+
+One orchestrator loop, four run modes. `ToolContext.playbook` selects the system prompt, the
+task brief, **which tools the model is offered at all**, and the finish gate:
+
+| Playbook | Modes | Notable exclusions |
+|---|---|---|
+| `proposal` | Story, Explore | — |
+| `discovery` | Discover | no `draft_section` / `check_budget` — there is no solicitation to write to |
+| `grade` | Grade | no `draft_section` (an assessor must not be able to rewrite what it scores) and no `verify_citations` (a submitted proposal has no `[[doc_id]]` markers) |
 
 ## Harness guardrails (enforced in code, not just prompted)
 
@@ -82,7 +98,14 @@ These are what make the "the harness enforces the policy, not just the prompt" p
    error result telling the model to change approach, instead of executing again.
 5. **Tool results are truncated** to `agent.max_tool_result_chars` (default 6000) when sent
    back to the model; the full result stays in `RunState` and the UI regardless.
-6. **History compaction**: once the estimated token count crosses 65% of `llm.context_tokens`,
+6. **Discovery cannot invent a grant.** `propose_opportunity` refuses any opportunity id the
+   catalogue did not return this run, and any rationale without a `[[doc_id]]` citation.
+7. **Grading cannot skip a requirement.** `finish` is refused while any requirement has no
+   compliance ruling — a requirement nobody looked at reads as compliant to whoever receives the
+   scorecard.
+8. **The institution's documents cannot leave.** Enforced in `app/egress.py` in three layers, and
+   audited whether allowed or refused.
+9. **History compaction**: once the estimated token count crosses 65% of `llm.context_tokens`,
    tool results older than the last 6 are replaced with a deterministic one-line summary (not
    LLM-generated) rather than dropped or left to blow the context window.
 

@@ -303,6 +303,14 @@ INSTALL_PLANS = {
              "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 'markdownify>=1.2.3' 'pydantic>=2.13.5' 'reportlab>=4.0'"},
             {"label": "Verifying Grant Machine imports",
              "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import fastapi, uvicorn, httpx, openai, pydantic, pypdf, rank_bm25, sse_starlette, markdownify, bs4, jsonschema, psutil, yaml, reportlab; print(\"grant imports OK — openai\", openai.__version__, \"| pydantic\", pydantic.VERSION, \"| reportlab\", reportlab.Version)'"},
+            # Optional, and deliberately best-effort: SearXNG powers Discover's general
+            # web search. Without it search_web reports itself unavailable and the
+            # federal catalogue search — which needs no provider — carries the run, so
+            # a failure here must not fail the install. Bound to loopback; no API key,
+            # no account, nothing routed through a commercial search provider. It is a
+            # long-lived side service like Ollama, so teardown does not stop it.
+            {"label": "Starting SearXNG for web research (optional — Discover works without it)",
+             "cmd": "bash {dir}/scripts/start_searxng.sh"},
             {"label": "Verifying Ollama endpoint contract (tool calls, streaming, thinking — E1-E12)",
              "cmd": "cd {dir} && GM_LLM__THINKING_CONTROL=reasoning_effort $HOME/miniforge3/envs/zgx/bin/python3 scripts/endpoint_check.py --base-url http://127.0.0.1:11434/v1 --model qwen3.6:35b --reps 1 --label nano-ollama-install"},
         ],

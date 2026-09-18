@@ -41,6 +41,12 @@ export GM_LLM__BASE_URL="http://127.0.0.1:11434/v1"
 export GM_LLM__MODEL="qwen3.6:35b"
 export GM_LLM__THINKING_CONTROL="reasoning_effort"
 export GM_SERVER__PORT=8095
+# Self-hosted SearXNG for the Discover mode's general web search. Optional: if the
+# container is not running, search_web reports itself unavailable and the federal
+# catalogue search (which needs no provider) carries the run. Bound to loopback, and
+# reached via the egress guard's configured-endpoint allowance — the query terms are
+# validated before they get here exactly as they are for any other destination.
+export GM_EGRESS__SEARXNG_URL="http://127.0.0.1:8096"
 export GM_DEMO__DEVICE_LABEL="HP ZGX Nano"
 
 cd "$DEMO_DIR"

@@ -20,56 +20,79 @@ misled about what they are watching.
 
 The timings below apply to either -- a Nano live run, or the replay's pacing.
 
-## Talk track
+## Talk track — Story mode (the built-in scenario, ~3 min live on a Nano)
 
 1. **0:00 Hook (30s).** "Grants offices are one or two people. This proposal is due in two
    weeks. Watch an AI agent do the first pass, entirely on this device."
-2. **0:30 Start the quick-scope run** (on a Nano; elsewhere press play on the replay). Point to the trace:
-   requirements loaded, budget check running.
+2. **0:30 Start the quick-scope run** (on a Nano; elsewhere press play on the replay). Point to
+   the trace: requirements loaded, budget check running.
 3. **1:00 First catch.** The budget-over-cap and fringe-mismatch issues appear. "Deterministic
    checks. The agent didn't guess; it computed."
-4. **1:30 The unplug** (live runs only -- skip for replay, since a replay makes no network
-   calls regardless). Disconnect Wi-Fi. Point to the red "Internet: OFFLINE" pill and the agent
-   still working. "Your proposal vault, budgets, and reviewer comments never leave this box."
-5. **2:15 The agent at work.** Searches, reads, drafts. Show one citation chip opening the
-   source drawer with the actual cited document text.
+4. **1:30 The unplug** (live runs only). Disconnect the network. Point at the agent still
+   working. "Their proposal vault, budgets and reviewer comments never leave this box."
+5. **2:15 The agent at work.** Searches, reads, drafts. Open a citation chip to show the actual
+   cited document text.
 6. **3:00 Self-review.** The v1 score fails, the must-fix list appears, v2 revises. "An agent
    that checks its own work, with guardrails the harness enforces, not just the prompt."
-7. **3:45 Honesty moment.** Results from Prior Support reports 84 completers against a target
-   of 120, with the documented reasons (pandemic-era enrollment declines, an instructor
-   vacancy). "It won't spin your outcomes."
-8. **4:15 The meter.** Token count: "An agent used tens of thousands of tokens for one
-   section. That's where per-token cloud bills grow, and why flat-cost local compute matters."
-   (Cost equivalent only shows if `demo.cloud_pricing` is configured -- otherwise say so rather
-   than making up a number.)
-9. **4:40 Close.** Summary card, packet download. "Everything here is a draft for your grants
-   director. Imagine this for every proposal, every month."
+7. **3:45 Honesty moment.** Results from Prior Support reports 84 completers against a target of
+   120, with the documented reasons. "It won't spin your outcomes."
+8. **4:15 The meter.** Token count. "That's where per-token cloud bills grow, and why flat-cost
+   local compute matters."
+9. **4:45 Download packet (PDF).** A real document, not a screenshot.
 
-## Pre-show checklist
+## The other three modes
 
-- [ ] Model server healthy: `curl -s http://127.0.0.1:<port>/health` returns `{"status":"ok"}`
-- [ ] App healthy: `curl -s http://localhost:8095/api/health` shows `"llm": "ok"`
-- [ ] `scripts/endpoint_check.py` passed today (or recently) against this model server
-- [ ] Wi-Fi disconnect/reconnect tested once before the audience arrives
-- [ ] The replay is loaded and selectable in the Replay dropdown
-- [ ] `config/local.yaml`'s `demo.device_label` is set to something audience-appropriate
+Story is the scripted one. These are what a research office actually asks for, and each is a
+better answer to "but what about *our* grants?" than any slide.
 
-## Recovery lines (live runs only)
+### Discover — "find grants we could win"
 
-- If it's taking a while at any point: "While it thinks, let's look at the compliance matrix
-  it's already built" -- switch to the Compliance tab and narrate what's there so far.
-- If a section needs a second revision: "This is the harness doing its job -- it won't accept
-  a draft that doesn't cite its sources correctly."
-- **When to switch to replay:** if you're more than ~2 minutes into a live run with no visible
-  progress in the trace panel, say "let me show you a completed run instead" out loud, click
-  Reset, and switch to Replay mode. Don't let a stalled live demo run in silence.
+Upload their documents (or the two sample ones). The agent writes a **cited** capability
+profile, then searches the live federal catalogue.
 
-## Kiosk / Explore mode (unstaffed booth)
+**The line that lands:** open the **Egress** tab. "Here is every request this box made, and
+every term it was refused permission to send. Their project name, their PI's name, their award
+number — refused, with the reason, before it left. What did leave is `robotics`,
+`workforce development`. Words you could read off a funding announcement."
 
-Explore mode accepts an uploaded solicitation (PDF/HTML/Markdown) from booth visitors. Session
-uploads live under `runtime/sessions/` and are wiped by Reset. For an unstaffed kiosk:
-- Set the scope to Quick by default (shorter, though still not sub-6-minutes on this hardware
-  -- consider defaulting a kiosk to Replay mode entirely, with Explore available as an
-  opt-in "try your own document" button rather than the default state)
-- A visitor's uploaded document never touches the committed vault or leaves the device
-- Reset between visitors to clear session state
+Then: "and it cannot recommend a grant it didn't actually retrieve. That's a code path, not an
+instruction."
+
+*Requires network.* Without one it falls back to cached results. General web search needs the
+optional SearXNG container; the catalogue search does not.
+
+### Explore — "what about a solicitation you've never seen?"
+
+Upload any call for proposals. It reads it, extracts the requirements, and **discards every
+requirement it cannot quote verbatim** from the document — on a real NIH announcement it kept 78
+and dropped 16. It then derives that solicitation's own sections rather than assuming NSF's.
+
+**The line:** "Nobody configured this for NIH. It read the document."
+
+Takes 2-3 minutes on first upload, instant on re-run. Point at the per-section progress bar
+rather than letting it look hung.
+
+### Grade — "mark a proposal we already wrote"
+
+Upload a draft. It scores every section, rules on every requirement, runs the budget checks, and
+cross-checks the figures against the institution's own records.
+
+**The line that lands hardest:** the claim check. "This proposal claims a placement rate their
+own evaluation data contradicts. A panel would have found that. It found it first — and it
+cannot finish leaving a single requirement unruled, because a requirement nobody looked at reads
+as compliant."
+
+## Timing and what to avoid
+
+- Story quick-scope on a Nano: ~3 min. Discover: ~2 min. Grade: ~3 min. Explore: ~4-5 min
+  including extraction.
+- Only one run at a time. Hit **Reset** between demos — it also deletes uploaded documents,
+  which is worth saying out loud if a visitor uploaded their own.
+- Section planning under Explore varies run to run. Don't promise a specific section list.
+- Claim checking catches overstatement but not every instance. Don't claim it is exhaustive.
+
+## Kiosk / unstaffed booth
+
+Explore and Discover both accept visitor uploads. Session files live in `runtime/sessions/` and
+are deleted on Reset. For an unattended booth, consider defaulting to Replay, with the live
+modes driven by someone who can explain what is being uploaded and where it goes.

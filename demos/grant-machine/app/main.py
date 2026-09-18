@@ -342,6 +342,8 @@ def _build_egress_guard(settings: Settings, session_dir: Path, bus: EventBus, st
         timeout_s=settings.egress.timeout_s,
         max_response_bytes=settings.egress.max_response_bytes,
         max_term_words=settings.egress.max_term_words,
+        # Operator-configured, never model-chosen. See EgressGuard._is_trusted.
+        trusted_endpoints=[settings.egress.searxng_url] if settings.egress.searxng_url else [],
         on_record=on_record,
     )
 
@@ -675,18 +677,20 @@ def cancel_run(run_id: str) -> dict[str, bool]:
 
 @app.get("/api/runs/{run_id}/state")
 def get_run_state(run_id: str) -> dict[str, Any]:
-    run = run_manager.get(run_id)
-    if run is None:
-        raise HTTPException(404, "run not found")
-    return run.state.to_dict()
+    """Same disk fallback as the packet endpoints.
+
+    Without it a finished run's packet.pdf kept working while its /state 404'd, because
+    `run_manager` is in-memory and Reset clears it. Two endpoints reading the same run
+    should not disagree about whether it exists.
+    """
+    return _load_run_state(run_id).to_dict()
 
 
-def _state_for_packet(run_id: str) -> RunState:
+def _load_run_state(run_id: str) -> RunState:
     """The run if it is still in memory, else rehydrate it from disk.
 
-    Packets are most often wanted after the fact, and runs only live in memory for
-    the life of the process -- so without the disk fallback a restart turned every
-    past run's packet into a 404 while its state.json sat right there.
+    Runs only live in memory for the life of the process, and Reset clears them, so
+    without this a finished run became a 404 while its state.json sat right there.
     """
     run = run_manager.get(run_id)
     if run is not None:
@@ -703,7 +707,7 @@ def _state_for_packet(run_id: str) -> RunState:
 @app.get("/api/runs/{run_id}/packet.md")
 def get_packet(run_id: str) -> PlainTextResponse:
     """Markdown source. Kept for machine consumption and diffing; humans want the PDF."""
-    return PlainTextResponse(_render_packet(_state_for_packet(run_id)), media_type="text/markdown")
+    return PlainTextResponse(_render_packet(_load_run_state(run_id)), media_type="text/markdown")
 
 
 @app.get("/api/runs/{run_id}/packet.pdf")
@@ -715,7 +719,7 @@ def get_packet_pdf(run_id: str, settings: Settings = Depends(get_settings_dep)) 
     Content-Disposition is `attachment` so it downloads as a named file rather than
     opening as yet another tab of text.
     """
-    state = _state_for_packet(run_id)
+    state = _load_run_state(run_id)
     info = _solicitation_info()
     solicitation = " \u2014 ".join(p for p in (info.get("solicitation_id"), info.get("program")) if p)
     pdf = render_packet_pdf(
