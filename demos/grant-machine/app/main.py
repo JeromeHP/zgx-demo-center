@@ -1,0 +1,829 @@
+"""FastAPI app: routes under /api, static web UI at / (Phase 7, Spec G).
+
+Run with: uv run python -m app.main
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+import subprocess
+import threading
+import time
+import uuid
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Literal
+
+import httpx
+import uvicorn
+import yaml
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFile
+from fastapi.responses import PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from sse_starlette.sse import EventSourceResponse
+
+from app.agent.orchestrator import run_orchestrator
+from app.agent.state import RunState
+from app.agent.tools import ToolContext
+from app.events import Event, EventBus
+from app.ingest.chunker import chunk_document
+from app.ingest.loaders import LoaderError, load
+from app.ingest.requirements import ExtractionProgress, extract_requirements, propose_sections
+from app.discovery import GrantsGovClient, WebResearch
+from app.egress import EgressGuard, SessionCorpus, Vocabulary
+from app.llm_client import LLMClient
+from app.packet import render_packet_pdf
+from app.replay import iter_replay_events, list_replays, save_replay
+from app.retrieval.bm25_index import BM25Index
+from app.settings import REPO_ROOT, Settings, get_settings
+from app import netstatus
+
+app = FastAPI(title="Grant Machine")
+
+_VAULT_EXTENSIONS = (".md", ".html", ".htm", ".pdf", ".csv")
+
+
+# -- dependencies -------------------------------------------------------------
+
+
+def get_settings_dep() -> Settings:
+    return get_settings()
+
+
+def get_llm_client(settings: Settings = Depends(get_settings_dep)) -> LLMClient:
+    return LLMClient(settings)
+
+
+# -- run manager (module-level: enforces "one active run at a time") ---------
+
+
+class RunConflict(Exception):
+    def __init__(self, run_id: str):
+        self.run_id = run_id
+
+
+@dataclass
+class ActiveRun:
+    run_id: str
+    state: RunState
+    event_bus: EventBus
+    thread: threading.Thread | None = None
+    cancel_holder: dict[str, bool] = field(default_factory=lambda: {"cancelled": False})
+
+
+class RunManager:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._active: ActiveRun | None = None
+        self._all: dict[str, ActiveRun] = {}
+
+    def start(self, run: ActiveRun) -> None:
+        with self._lock:
+            if self._active is not None:
+                raise RunConflict(self._active.run_id)
+            self._active = run
+            self._all[run.run_id] = run
+
+    def get(self, run_id: str) -> ActiveRun | None:
+        return self._all.get(run_id)
+
+    def get_active_id(self) -> str | None:
+        with self._lock:
+            return self._active.run_id if self._active else None
+
+    def mark_finished(self, run_id: str) -> None:
+        with self._lock:
+            if self._active is not None and self._active.run_id == run_id:
+                self._active = None
+
+    def cancel(self, run_id: str) -> bool:
+        run = self._all.get(run_id)
+        if run is None:
+            return False
+        run.cancel_holder["cancelled"] = True
+        return True
+
+    def reset(self) -> None:
+        with self._lock:
+            if self._active is not None:
+                self._active.cancel_holder["cancelled"] = True
+            self._active = None
+            self._all = {}
+
+
+run_manager = RunManager()
+
+
+# -- helpers ------------------------------------------------------------------
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _load_seed() -> dict[str, Any]:
+    path = REPO_ROOT / "data" / "seeds" / "harrow_creek.yaml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def _load_requirements_doc() -> dict[str, Any] | None:
+    path = REPO_ROOT / "data" / "solicitation" / "requirements.json"
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _requirements_list() -> list[dict[str, Any]]:
+    doc = _load_requirements_doc()
+    return doc.get("requirements", []) if doc else []
+
+
+def _tracks() -> dict[str, Any]:
+    doc = _load_requirements_doc()
+    if doc and doc.get("tracks"):
+        return doc["tracks"]
+    return {"track_2": {"max_total_usd": 1_000_000, "max_years": 3}}
+
+
+def _solicitation_info() -> dict[str, str]:
+    seed = _load_seed()
+    doc = _load_requirements_doc()
+    return {
+        "today": seed["demo_context"]["today"],
+        "deadline": seed["demo_context"]["deadline"],
+        "solicitation_id": (doc or {}).get("solicitation_id", "NSF 24-584"),
+        "program": (doc or {}).get("program", "Advanced Technological Education (ATE)"),
+        "track_name": "Track 2 Projects",
+    }
+
+
+def _institution_name() -> str:
+    return _load_seed()["institution"]["name"]
+
+
+def _vault_dir_for(mode: str, session_id: str | None) -> Path:
+    """The corpus the agent searches.
+
+    Discover swaps in the institution's uploaded documents. Explore does NOT: its
+    upload is the *solicitation*, and the institution's evidence remains the shipped
+    vault. Explore used to swap the vault instead, which is why uploading a
+    solicitation never changed the requirements the agent worked to.
+    """
+    # Both modes use the session's `documents/` as the corpus when it has any.
+    # Explore's upload is the solicitation, but a session may carry both -- and
+    # pairing somebody's own call for proposals with the shipped Harrow Creek vault
+    # produces exactly what you would expect: a first live NIH run scored 1.0-2.5
+    # because a community college's advanced-manufacturing evidence has nothing to
+    # say about hearing research. Honest, and useless. Upload both and it works.
+    if mode in ("discover", "explore") and session_id:
+        docs = REPO_ROOT / "runtime" / "sessions" / session_id / "documents"
+        if docs.is_dir() and any(p.is_file() for p in docs.iterdir()):
+            return docs
+    return REPO_ROOT / "data" / "vault"
+
+
+def _solicitation_upload(session_id: str | None) -> Path | None:
+    """The uploaded solicitation for this session, if there is one."""
+    if not session_id:
+        return None
+    directory = REPO_ROOT / "runtime" / "sessions" / session_id / "solicitation"
+    if not directory.is_dir():
+        return None
+    files = sorted(p for p in directory.iterdir() if p.is_file())
+    return files[0] if files else None
+
+
+def _intake_requirements(
+    session_id: str | None,
+    llm: LLMClient,
+    settings: Settings,
+    bus: EventBus,
+) -> tuple[dict[str, Any] | None, list[dict[str, str]]]:
+    """Extract requirements from this session's uploaded solicitation, if any.
+
+    Returns (requirements_doc, sections). Both are None/empty when nothing was
+    uploaded, in which case the run falls back to the shipped NSF 24-584 set.
+    """
+    path = _solicitation_upload(session_id)
+    if path is None:
+        return None, []
+
+    try:
+        doc = load(path)
+    except LoaderError as exc:
+        bus.emit("intake_failed", {"filename": path.name, "detail": str(exc)})
+        return None, []
+
+    bus.emit("intake_started", {"filename": path.name, "title": doc.title, "chars": len(doc.text)})
+
+    def on_progress(p: ExtractionProgress) -> None:
+        bus.emit("intake_progress", {"index": p.index, "total": p.total,
+                                     "heading": p.heading, "candidates": p.candidates})
+
+    # Mechanical extract-and-quote work: thinking off, measured ~18s/section with it
+    # off versus 2-6 minutes per section with it on, for marginal accuracy gain --
+    # and every candidate is validated against the source text afterwards anyway.
+    extractor = settings.llm.profiles.get("extractor")
+    if extractor is not None:
+        extractor.enable_thinking = False
+
+    try:
+        requirements = extract_requirements(
+            doc.text,
+            llm,
+            model=settings.llm.model,
+            solicitation_id=doc.title or path.stem,
+            source_url="",
+            tracks={},
+            on_progress=on_progress,
+            cache_dir=REPO_ROOT / "runtime" / "cache" / "requirements",
+        )
+        sections = propose_sections(llm, requirements)
+    except Exception as exc:  # noqa: BLE001
+        # A failure here must degrade to the shipped requirements, not end the run:
+        # the operator has already waited minutes, and an intake problem should cost
+        # them the upload, not the whole demo.
+        bus.emit("intake_failed", {"filename": path.name, "detail": f"extraction failed: {exc}"})
+        return None, []
+
+    bus.emit("intake_complete", {
+        "solicitation_id": requirements.get("solicitation_id"),
+        "requirements": len(requirements.get("requirements", [])),
+        "sections": sections,
+        "extraction": requirements.get("extraction", {}),
+    })
+    return requirements, sections
+
+
+def _build_egress_guard(settings: Settings, session_dir: Path, bus: EventBus, state: RunState) -> EgressGuard:
+    """Construct the boundary for a discovery run.
+
+    Every record is mirrored into both the event stream (so the UI's "what left this
+    box" panel is live) and RunState (so it survives into the packet and the saved
+    run). Nothing reaches the network without appearing in both.
+    """
+    vocabulary = Vocabulary.load(REPO_ROOT / settings.egress.vocabulary_dir)
+    corpus = SessionCorpus.from_dir(session_dir, ngram_len=settings.egress.ngram_len)
+
+    def on_record(record) -> None:
+        payload = record.as_dict()
+        state.egress_log.append(payload)
+        bus.emit("egress", payload)
+
+    return EgressGuard(
+        vocabulary,
+        corpus,
+        max_requests=settings.egress.max_requests_per_run,
+        timeout_s=settings.egress.timeout_s,
+        max_response_bytes=settings.egress.max_response_bytes,
+        max_term_words=settings.egress.max_term_words,
+        on_record=on_record,
+    )
+
+
+def _build_index(vault_dir: Path) -> BM25Index:
+    index = BM25Index()
+    if vault_dir.is_dir():
+        docs = [load(p) for p in vault_dir.glob("*") if p.suffix.lower() in _VAULT_EXTENSIONS]
+        index.build(docs)
+    return index
+
+
+def _git_short_sha() -> str:
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, timeout=2
+        )
+        if result.returncode == 0:
+            return result.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "unknown"
+
+
+def _render_packet(state: RunState) -> str:
+    lines = [
+        "# Grant Machine Packet",
+        "",
+        "**DRAFT -- AI-generated for human review**",
+        "",
+        "## Summary",
+        "",
+        state.summary or "(no summary yet)",
+        "",
+        "## Compliance Matrix",
+        "",
+        "| Requirement | Status | Evidence | Note |",
+        "|---|---|---|---|",
+    ]
+    for rid, entry in state.compliance.items():
+        lines.append(f"| {rid} | {entry.status} | {', '.join(entry.evidence)} | {entry.note} |")
+
+    lines += ["", "## Issues", ""]
+    for issue in state.issues:
+        lines.append(f"- **[{issue.severity}] {issue.title}** ({issue.source}): {issue.detail}")
+
+    lines += ["", "## Drafts", ""]
+    for section_id, versions in state.drafts.items():
+        latest = versions[-1]
+        lines += [f"### {section_id} (v{latest.version})", "", latest.text, ""]
+        review = (state.reviews.get(section_id) or [None])[-1]
+        if review:
+            lines += [f"_Reviewer score: {review.mean_score:.1f}/5, passed={review.passed}_", ""]
+
+    return "\n".join(lines)
+
+
+# -- health / config / network -------------------------------------------------
+
+
+_health_cache: dict[str, Any] = {"ts": 0.0, "llm_ok": False}
+
+
+def _check_llm_reachable(settings: Settings) -> bool:
+    try:
+        resp = httpx.get(f"{settings.llm.base_url}/models", timeout=2.0)
+        return resp.status_code < 500
+    except httpx.HTTPError:
+        return False
+
+
+@app.get("/api/health")
+async def health(settings: Settings = Depends(get_settings_dep)) -> dict[str, str]:
+    now = time.monotonic()
+    if now - _health_cache["ts"] > 5:
+        _health_cache["llm_ok"] = await asyncio.to_thread(_check_llm_reachable, settings)
+        _health_cache["ts"] = now
+    return {
+        "status": "ok",
+        "llm": "ok" if _health_cache["llm_ok"] else "unreachable",
+        "model": settings.llm.model,
+        "version": _git_short_sha(),
+    }
+
+
+@app.get("/api/config/public")
+def config_public(settings: Settings = Depends(get_settings_dep)) -> dict[str, Any]:
+    baselines = settings.demo.human_baseline_minutes
+    pricing = settings.demo.cloud_pricing
+    return {
+        "device_label": settings.demo.device_label,
+        "model": settings.llm.model,
+        "scopes": list(settings.agent.scopes.keys()),
+        "pricing_configured": pricing.input_per_million_usd is not None and pricing.output_per_million_usd is not None,
+        "baselines_configured": any(
+            v is not None for v in (baselines.compliance_matrix, baselines.budget_review, baselines.section_draft)
+        ),
+        "disclaimer": "Fictional institution. All people, organizations, figures, and documents are synthetic.",
+    }
+
+
+_network_cache: dict[str, Any] = {"status": None, "ts": 0.0}
+_network_poller_stop = threading.Event()
+_NETWORK_CACHE_STALE_S = 10.0  # fall back to a fresh synchronous probe if the poller hasn't run recently
+_NETWORK_EMIT_INTERVAL_S = 10.0  # emit into the active run's stream at least this often, per Spec I
+
+
+def _network_poller_loop() -> None:
+    settings = get_settings()
+    last_status: dict[str, Any] | None = None
+    last_emit = 0.0
+    while not _network_poller_stop.is_set():
+        status = netstatus.get_status(settings)
+        _network_cache["status"] = status
+        _network_cache["ts"] = time.monotonic()
+
+        now = time.monotonic()
+        if status != last_status or now - last_emit >= _NETWORK_EMIT_INTERVAL_S:
+            active_id = run_manager.get_active_id()
+            if active_id:
+                run = run_manager.get(active_id)
+                if run:
+                    run.event_bus.emit("network_status", status)
+            last_status = status
+            last_emit = now
+
+        _network_poller_stop.wait(settings.demo.connectivity_probe.interval_s)
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    thread = threading.Thread(target=_network_poller_loop, daemon=True)
+    thread.start()
+    yield
+    _network_poller_stop.set()
+
+
+app.router.lifespan_context = _lifespan
+
+
+@app.get("/api/network")
+async def network_status(settings: Settings = Depends(get_settings_dep)) -> dict[str, Any]:
+    cached = _network_cache["status"]
+    if cached is not None and time.monotonic() - _network_cache["ts"] < _NETWORK_CACHE_STALE_S:
+        return cached
+    return await asyncio.to_thread(netstatus.get_status, settings)
+
+
+# -- run lifecycle --------------------------------------------------------------
+
+
+class StartRunRequest(BaseModel):
+    mode: Literal["story", "explore", "discover"]
+    scope: Literal["quick", "full"]
+    show_thinking: bool = True
+    session_id: str | None = None
+
+
+@app.post("/api/runs")
+def start_run(
+    body: StartRunRequest, settings: Settings = Depends(get_settings_dep), llm: LLMClient = Depends(get_llm_client)
+) -> dict[str, str]:
+    scope_cfg = settings.agent.scopes.get(body.scope)
+    if scope_cfg is None:
+        raise HTTPException(400, f"unknown scope: {body.scope}")
+
+    run_id = uuid.uuid4().hex[:12]
+    vault_dir = _vault_dir_for(body.mode, body.session_id)
+    runtime_dir = REPO_ROOT / "runtime"
+    log_path = runtime_dir / "runs" / run_id / "events.jsonl"
+
+    state = RunState(run_id=run_id, mode=body.mode, scope=body.scope, requirements=_requirements_list())
+    bus = EventBus(run_id=run_id, log_path=log_path)
+
+    playbook = "discovery" if body.mode == "discover" else "proposal"
+    grants_client = web_client = None
+    if playbook == "discovery":
+        if not settings.egress.enabled:
+            raise HTTPException(400, "discovery needs egress.enabled; it is disabled in this config")
+        # The guard's corpus is built from the session's uploads, so the institution's
+        # own words are blocked from leaving before the first request is ever made.
+        guard = _build_egress_guard(settings, vault_dir, bus, state)
+        grants_client = GrantsGovClient(guard)
+        web_client = WebResearch(
+            guard,
+            session_dir=vault_dir if vault_dir != REPO_ROOT / "data" / "vault" else None,
+            searxng_url=settings.egress.searxng_url,
+            max_page_chars=settings.egress.max_page_chars,
+        )
+
+    ctx = ToolContext(
+        settings=settings,
+        llm=llm,
+        vault_dir=vault_dir,
+        index=_build_index(vault_dir),
+        state=state,
+        event_bus=bus,
+        runtime_dir=runtime_dir,
+        institution_name=_institution_name(),
+        tracks=_tracks(),
+        playbook=playbook,
+        grants=grants_client,
+        web=web_client,
+    )
+
+    active = ActiveRun(run_id=run_id, state=state, event_bus=bus)
+
+    def target() -> None:
+        bus.emit(
+            "run_started",
+            {
+                "mode": body.mode,
+                "scope": body.scope,
+                "model": settings.llm.model,
+                "base_url_host_class": netstatus.classify_host(httpx.URL(settings.llm.base_url).host or ""),
+                "device_label": settings.demo.device_label,
+                "started_at": _now_iso(),
+            },
+        )
+        try:
+            sections = list(scope_cfg.sections)
+            solicitation_info = _solicitation_info()
+
+            # Intake: if this session carried a solicitation, the run works to ITS
+            # requirements and ITS sections, not the shipped NSF 24-584 ones. Done in
+            # the thread rather than in the request because extraction takes minutes,
+            # and it streams progress into this run's own event feed.
+            if body.mode == "explore":
+                extracted, proposed = _intake_requirements(body.session_id, llm, settings, bus)
+                if extracted is not None:
+                    state.requirements = extracted.get("requirements", [])
+                    ctx.tracks = extracted.get("tracks") or ctx.tracks
+                    sections = [sec["id"] for sec in proposed]
+                    ctx.section_titles = {sec["id"]: sec["title"] for sec in proposed}
+                    ctx.section_word_targets = {sec["id"]: sec["word_target"] for sec in proposed}
+                    # Not an NSF panel, and not NSF's merit criteria. The reviewer
+                    # scores against what THIS solicitation asks for.
+                    ctx.reviewer_persona = "reviewer for this funding programme"
+                    ctx.merit_criteria = []
+                    solicitation_info = {
+                        **solicitation_info,
+                        "solicitation_id": extracted.get("solicitation_id", ""),
+                        "program": extracted.get("program", ""),
+                        "track_name": "",
+                        "deadline": extracted.get("demo_deadline", "") or "(not stated in the uploaded document)",
+                    }
+
+            run_orchestrator(
+                ctx,
+                llm,
+                body.scope,
+                sections,
+                settings.agent.max_steps,
+                solicitation_info,
+                is_cancelled=lambda: active.cancel_holder["cancelled"],
+            )
+        except Exception as exc:  # noqa: BLE001 -- must not crash the background thread silently
+            state.status = "error"
+            state.save(runtime_dir)
+            bus.emit("error", {"message": str(exc), "recoverable": False})
+        finally:
+            run_manager.mark_finished(run_id)
+
+    active.thread = threading.Thread(target=target, daemon=True)
+
+    try:
+        run_manager.start(active)
+    except RunConflict as exc:
+        raise HTTPException(409, detail={"active_run_id": exc.run_id})
+
+    active.thread.start()
+    return {"run_id": run_id}
+
+
+async def _sse_event_generator(bus: EventBus, last_event_id: int):
+    import queue
+
+    q: queue.Queue[Event] = queue.Queue()
+    bus.subscribe(q.put)
+    max_seq_sent = last_event_id
+    for e in bus.events_since(last_event_id):
+        max_seq_sent = e.seq
+        yield {"event": e.type, "id": str(e.seq), "data": json.dumps(e.data)}
+        if e.type == "run_finished":
+            return
+
+    while True:
+        try:
+            e = await asyncio.to_thread(q.get, True, 0.2)
+        except Exception:  # noqa: BLE001 -- queue.Empty via timeout
+            continue
+        if e.seq <= max_seq_sent:
+            continue
+        max_seq_sent = e.seq
+        yield {"event": e.type, "id": str(e.seq), "data": json.dumps(e.data)}
+        if e.type == "run_finished":
+            break
+
+
+@app.get("/api/runs/{run_id}/events")
+async def run_events(run_id: str, request: Request) -> EventSourceResponse:
+    run = run_manager.get(run_id)
+    if run is None:
+        raise HTTPException(404, "run not found")
+    last_event_id = int(request.headers.get("last-event-id") or request.query_params.get("last_event_id") or 0)
+    return EventSourceResponse(_sse_event_generator(run.event_bus, last_event_id))
+
+
+@app.post("/api/runs/{run_id}/cancel")
+def cancel_run(run_id: str) -> dict[str, bool]:
+    if not run_manager.cancel(run_id):
+        raise HTTPException(404, "run not found")
+    return {"ok": True}
+
+
+@app.get("/api/runs/{run_id}/state")
+def get_run_state(run_id: str) -> dict[str, Any]:
+    run = run_manager.get(run_id)
+    if run is None:
+        raise HTTPException(404, "run not found")
+    return run.state.to_dict()
+
+
+def _state_for_packet(run_id: str) -> RunState:
+    """The run if it is still in memory, else rehydrate it from disk.
+
+    Packets are most often wanted after the fact, and runs only live in memory for
+    the life of the process -- so without the disk fallback a restart turned every
+    past run's packet into a 404 while its state.json sat right there.
+    """
+    run = run_manager.get(run_id)
+    if run is not None:
+        return run.state
+    path = REPO_ROOT / "runtime" / "runs" / run_id / "state.json"
+    if not path.is_file():
+        raise HTTPException(404, "run not found")
+    try:
+        return RunState.from_dict(json.loads(path.read_text(encoding="utf-8")))
+    except (json.JSONDecodeError, TypeError, ValueError) as exc:
+        raise HTTPException(500, f"stored run state is unreadable: {exc}") from exc
+
+
+@app.get("/api/runs/{run_id}/packet.md")
+def get_packet(run_id: str) -> PlainTextResponse:
+    """Markdown source. Kept for machine consumption and diffing; humans want the PDF."""
+    return PlainTextResponse(_render_packet(_state_for_packet(run_id)), media_type="text/markdown")
+
+
+@app.get("/api/runs/{run_id}/packet.pdf")
+def get_packet_pdf(run_id: str, settings: Settings = Depends(get_settings_dep)) -> Response:
+    """The hand-off artifact: a paginated PDF a grants director can file or email.
+
+    This exists because serving the packet as text/markdown meant the browser rendered
+    a wall of unstyled plain text -- the content was right, the artifact was unusable.
+    Content-Disposition is `attachment` so it downloads as a named file rather than
+    opening as yet another tab of text.
+    """
+    state = _state_for_packet(run_id)
+    info = _solicitation_info()
+    solicitation = " \u2014 ".join(p for p in (info.get("solicitation_id"), info.get("program")) if p)
+    pdf = render_packet_pdf(
+        state,
+        institution=_institution_name(),
+        solicitation=solicitation,
+        device_label=settings.demo.device_label,
+        model=settings.llm.model,
+    )
+    filename = f"grant-machine-packet-{run_id}.pdf"
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+class SaveReplayRequest(BaseModel):
+    name: str
+
+
+@app.post("/api/runs/{run_id}/save-replay")
+def save_replay_endpoint(run_id: str, body: SaveReplayRequest) -> dict[str, str]:
+    run = run_manager.get(run_id)
+    if run is None:
+        raise HTTPException(404, "run not found")
+    src = REPO_ROOT / "runtime" / "runs" / run_id / "events.jsonl"
+    if not src.is_file():
+        raise HTTPException(400, "no recorded events for this run")
+    dest = REPO_ROOT / "data" / "replays" / f"{body.name}.jsonl"
+    save_replay(src, dest)
+    return {"path": str(dest.relative_to(REPO_ROOT))}
+
+
+# -- explore uploads / reset ----------------------------------------------------
+
+
+@app.post("/api/explore/upload")
+async def explore_upload(
+    file: UploadFile,
+    session_id: str | None = None,
+    kind: Literal["solicitation", "documents"] = "documents",
+    settings: Settings = Depends(get_settings_dep),
+) -> dict[str, Any]:
+    """Accept one document into a session corpus.
+
+    `session_id` is optional and additive: Discover needs several documents (a
+    strategic plan, CVs, prior awards) to reach the agent as ONE corpus, and before
+    this each upload minted a fresh session so only the last file was ever visible.
+    Pass the id returned by the first upload to add to it.
+
+    `kind` says what the file IS, which the two modes need to distinguish:
+      - "solicitation" (Explore/Intake) -- the call for proposals to extract
+        requirements from. The institution's evidence stays the shipped vault.
+      - "documents" (Discover) -- the institution's own material, which becomes the
+        searchable corpus.
+    They land in separate subdirectories so a session can hold both without one being
+    mistaken for the other.
+    """
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in settings.uploads.allowed_extensions:
+        raise HTTPException(400, f"unsupported file type: {ext!r}")
+
+    contents = await file.read()
+    if len(contents) > settings.uploads.max_bytes:
+        raise HTTPException(400, f"file too large: {len(contents)} bytes exceeds {settings.uploads.max_bytes}")
+
+    sessions_root = (REPO_ROOT / "runtime" / "sessions").resolve()
+    if session_id:
+        # Path-traversal guard: this id comes from the client, and it selects a
+        # directory we are about to write into.
+        session_dir = (sessions_root / session_id).resolve()
+        if not str(session_dir).startswith(str(sessions_root) + "/") or not session_dir.is_dir():
+            raise HTTPException(400, "unknown session_id")
+    else:
+        session_id = uuid.uuid4().hex[:12]
+        session_dir = sessions_root / session_id
+    target_dir = session_dir / kind
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    # Never trust the client's filename as a path.
+    safe_name = Path(file.filename or f"upload{ext}").name or f"upload{ext}"
+    dest = target_dir / safe_name
+    dest.write_bytes(contents)
+
+    files = sorted(p.name for p in target_dir.iterdir() if p.is_file())
+    return {"session_id": session_id, "kind": kind, "filename": dest.name,
+            "bytes": len(contents), "files": files}
+
+
+@app.post("/api/reset")
+def reset() -> dict[str, bool]:
+    run_manager.reset()
+    sessions_dir = REPO_ROOT / "runtime" / "sessions"
+    if sessions_dir.exists():
+        shutil.rmtree(sessions_dir)
+    return {"ok": True}
+
+
+# -- vault (read-only; backs the UI's citation/evidence source drawer) --------
+
+
+@app.get("/api/vault/{doc_id}")
+def get_vault_document(doc_id: str, chunk_id: str | None = None) -> dict[str, Any]:
+    """Not in Spec G's endpoint table, but Spec H requires citation chips to
+    open a source drawer with the cited excerpt, which needs some read path."""
+    vault_dir = REPO_ROOT / "data" / "vault"
+    path = None
+    for ext in _VAULT_EXTENSIONS:
+        candidate = vault_dir / f"{doc_id}{ext}"
+        if candidate.is_file():
+            path = candidate
+            break
+    if path is None:
+        raise HTTPException(404, "document not found")
+    try:
+        doc = load(path, doc_id=doc_id)
+    except LoaderError as exc:
+        raise HTTPException(500, str(exc)) from exc
+
+    text = doc.text
+    if chunk_id:
+        chunks = {c.chunk_id: c for c in chunk_document(doc)}
+        if chunk_id not in chunks:
+            raise HTTPException(404, "chunk not found")
+        text = chunks[chunk_id].text
+
+    return {"doc_id": doc_id, "title": doc.title, "chunk_id": chunk_id, "text": text}
+
+
+# -- replays --------------------------------------------------------------------
+
+
+@app.get("/api/replays")
+def get_replays() -> dict[str, Any]:
+    return {"replays": list_replays(REPO_ROOT / "data" / "replays")}
+
+
+class PlayReplayRequest(BaseModel):
+    speed: Literal[1, 2, 4] = 1
+
+
+@app.post("/api/replays/{name}/play")
+def play_replay(name: str, body: PlayReplayRequest) -> dict[str, str]:
+    replay_path = REPO_ROOT / "data" / "replays" / f"{name}.jsonl"
+    if not replay_path.is_file():
+        raise HTTPException(404, "replay not found")
+
+    run_id = f"replay-{uuid.uuid4().hex[:8]}"
+    bus = EventBus(run_id=run_id)
+    state = RunState(run_id=run_id, mode="replay", scope="replay")
+    active = ActiveRun(run_id=run_id, state=state, event_bus=bus)
+
+    def target() -> None:
+        for gap, event in iter_replay_events(replay_path, speed=body.speed):
+            if gap > 0:
+                time.sleep(gap)
+            data = dict(event["data"])
+            if event["type"] == "run_started":
+                data["mode"] = "replay"
+            bus.emit(event["type"], data)
+        state.status = "completed"
+        run_manager.mark_finished(run_id)
+
+    active.thread = threading.Thread(target=target, daemon=True)
+    try:
+        run_manager.start(active)
+    except RunConflict as exc:
+        raise HTTPException(409, detail={"active_run_id": exc.run_id})
+    active.thread.start()
+    return {"run_id": run_id}
+
+
+# -- static UI (mounted last so it never shadows an /api route) ----------------
+
+_web_dir = REPO_ROOT / "web"
+if _web_dir.is_dir():
+    app.mount("/", StaticFiles(directory=str(_web_dir), html=True), name="web")
+
+
+def main() -> None:
+    settings = get_settings()
+    uvicorn.run(app, host=settings.server.host, port=settings.server.port)
+
+
+if __name__ == "__main__":
+    main()
