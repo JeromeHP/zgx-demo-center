@@ -1076,3 +1076,92 @@ category/text validation, near-duplicate collapsing, the output shape the app al
 per-section progress, content-hash caching including a corrupt cache entry, section derivation
 and its fallback, and tolerance of every JSON response shape including the bare array that
 caused the outage above.
+
+---
+
+## Phase 20 -- v2 Phase 3: Grade (2026-09-18)
+
+Upload a proposal that has already been written and get it marked: every section scored as a
+panel would, every requirement ruled on, the budget checked, and -- the part that matters most --
+its figures cross-checked against the institution's own records.
+
+New run mode `grade`. The submission's own headings become sections, seeded into `state.drafts`
+as v1 drafts, so `review_section` and the compliance matrix apply with no special-casing. A flat
+document with no headings becomes one section rather than nothing, since a PDF export frequently
+loses heading structure.
+
+### Two guardrails, and one that had to change meaning
+
+**The grader cannot rewrite what it is assessing.** `draft_section` is not in the grade tool
+set. An agent asked to assess work should not be able to quietly improve it and then score its
+own version.
+
+**It cannot finish leaving a requirement unruled.** Every requirement needs a status, including
+`not_applicable`. A requirement nobody looked at reads as compliant to whoever receives the
+scorecard, which is worse than a bad score.
+
+**`update_compliance`'s "met" gate had to change.** In the proposal playbook, marking a
+requirement met requires the linked section to have passed `verify_citations`. A *submitted*
+proposal carries no `[[doc_id]]` markers -- it was written by a human for a funder -- so that
+gate cannot apply and would have blocked every requirement. In grade mode "met" instead requires
+naming the section of the submission that satisfies it, and that section must actually exist.
+
+### The gap the first live run exposed
+
+The test proposal was written with planted flaws: a budget over cap, a wrong fringe rate,
+marketing puffery, a vague evaluation plan, and one factual overstatement -- "graduating 120
+completers against a target of 120" where the institution's own data records 84.
+
+It caught everything except the overstatement. The reviewer scored that section **3/4** and
+praised it for "exceeding graduation targets". Removing `verify_citations` from grading was
+correct, but it left the submission's facts entirely unexamined -- and checking claims against
+the record is the single most valuable thing a grader can do.
+
+`app/checks/claims.py` is the grading analogue: pull numeric claims out of a section, retrieve
+the evidence that should support each from the vault, and judge supported / contradicted /
+unverifiable, with the evidence in hand rather than from recall. A contradiction raises a
+`CLAIM_CONTRADICTED` issue at high severity, and the finish gate now requires every section to
+have been claim-checked as well as scored.
+
+**Its own test killed the first version.** I had a deterministic shortcut: if every number in a
+claim appears in the retrieved evidence, mark it supported without a model call. For the claim
+"graduated 120 completers against a target of 120", the record "Completers: 84 against a target
+of 120" *does* contain 120 -- as the target. The shortcut declared it supported and never asked.
+Presence of a figure is not support for the claim it was lifted into, and this is the one check
+whose entire purpose is catching numbers that look right and are not. The shortcut is gone, and
+the comment saying why is in the file so nobody re-adds it as an optimisation.
+
+### Batching, because bookkeeping was eating the run
+
+The first grade run spent **39 of 60 steps** calling `update_compliance` once per requirement --
+54 of them for NSF 24-584 -- and never reached `finish` at all. `update_compliance` now takes an
+`items` array, applying the guardrail to each item individually. The next run finished in 20
+steps, and the final one in 11.
+
+### Live result
+
+| | |
+|---|---|
+| Sections seeded from the submission | 5 |
+| Run | completed, 11 steps, 165 s |
+| Budget | `BUDGET_OVER_CAP` ($38,450 over) and `FRINGE_RATE_MISMATCH` (28.0% vs 31.5%), both deterministic |
+| project_summary | **1.36/5** -- the puffery scored as a panel would score it |
+| evaluation_plan | 2.20/5 |
+| Compliance | 54/54 ruled: 9 met, 15 partial, 17 missing, 12 needs_human, 1 n/a |
+| Claim check | `CLAIM_CONTRADICTED` on the Project Summary's "400 students, 95% placement" against the vault's actual 84 completers / 78% placement |
+
+**Honest limit:** the mechanism fires and demonstrably catches overstatement, but recall is not
+complete. In this run the specific "120 completers" sentence came back `unverifiable` rather
+than `contradicted` -- BM25 retrieval did not surface the prior-outcomes chunk for that sentence.
+It caught a different inflated claim in the same proposal. Worth improving retrieval for claim
+checking; not worth claiming it catches everything.
+
+### Verification
+
+193 tests (up from 169). `tests/test_grade.py` covers the tool surface (draft_section out of
+reach), the evidence gate on "met" including evidence naming a section that does not exist, the
+finish gate across sections-unscored / claims-unchecked / requirements-unruled / no-submission,
+batch updates applying the guardrail per item, and that the proposal playbook's citation gate is
+unchanged. `tests/test_claims.py` covers numeric-claim extraction, the contradiction case, the
+absence of the shortcut, and degradation to `unverifiable` when judging fails or returns a
+verdict string that is not one of the three.

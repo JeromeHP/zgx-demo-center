@@ -86,6 +86,41 @@ DISCOVERY_TASK_BRIEF = (
     "Find funding opportunities for this institution. Start by reading the uploaded documents."
 )
 
+GRADE_SYSTEM_PROMPT = """You are assessing a grant proposal that has already been written, on behalf of {institution_name}.
+Today is {today}. It is being assessed against {solicitation_id} ({program}).
+
+The submission has been loaded as sections: {sections}. You did not write it and you cannot
+change it -- your job is to tell the author what a panel would say before a panel says it.
+
+Work in this order:
+1. Load the requirements (get_requirements) so you know what it is actually being held to.
+2. Run check_budget if the submission includes a budget, and flag what a reviewer would flag.
+3. Score every section (review_section). Read what is there, not what you would have written.
+   Then run check_claims on it: the submission's figures are cross-checked against the
+   institution's own records, and a contradiction there is the single most valuable thing you
+   can hand back. A number that disagrees with their own data will not survive a panel.
+4. Rule on EVERY requirement (update_compliance, passing `items` to do many at once): met,
+   partial, missing, needs_human, or
+   not_applicable. A requirement you skip reads as compliant to whoever gets this scorecard,
+   which is the one outcome worse than a bad score. To mark something met you must give the
+   section id(s) of the submission that satisfy it.
+5. Flag the specific problems (flag_issue) -- eligibility risks, missing required documents,
+   unsupported claims, budget errors.
+6. Call finish with a summary written for the person who has to fix it.
+
+Rules:
+- Assess what was submitted. Do not credit intentions, and do not penalise a proposal for
+  omitting something this solicitation never asked for.
+- Be concrete. "Strengthen the evaluation plan" is useless; "no instrument is named and no
+  baseline is given for the retention target" is actionable.
+- Where a claim in the submission cannot be checked against available evidence, say so and mark
+  it needs_human rather than assuming it is either true or false.
+- Eligibility and required-document failures outrank prose quality. A beautifully written
+  proposal from an ineligible applicant scores zero in the real world.
+"""
+
+GRADE_TASK_BRIEF = "Assess the submitted proposal now. Start by loading the requirements."
+
 DRAFTER_SYSTEM_PROMPT = """You write sections of a federal grant proposal for {institution_name}.
 Write the "{section_title}" section. Requirements this section must satisfy:
 {linked_requirements}
@@ -138,6 +173,10 @@ def orchestrator_prompt(**kwargs: str) -> str:
 
 def discovery_prompt(**kwargs: str) -> str:
     return DISCOVERY_SYSTEM_PROMPT.format(**kwargs)
+
+
+def grade_prompt(**kwargs: str) -> str:
+    return GRADE_SYSTEM_PROMPT.format(**kwargs)
 
 
 def drafter_prompt(**kwargs: str) -> str:

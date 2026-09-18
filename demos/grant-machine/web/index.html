@@ -73,6 +73,7 @@
         <option value="story">Story</option>
         <option value="explore">Explore</option>
         <option value="discover">Discover</option>
+        <option value="grade">Grade</option>
         <option value="replay">Replay</option>
       </select>
     </div>
@@ -134,6 +135,26 @@
         added to the shipped vault, and are never sent anywhere &mdash; only generic published
         field names are ever used as search terms. Watch the <strong>Egress</strong> tab to see
         exactly what leaves.
+      </p>
+    </div>
+
+    <div class="control-group" id="grade-group" hidden>
+      <label for="grade-upload">Grade: upload a drafted proposal</label>
+      <div id="grade-upload-zone" tabindex="0">
+        <input type="file" id="grade-upload" accept=".pdf,.html,.htm,.md,.txt" hidden>
+        <span>The proposal to assess</span>
+      </div>
+      <div id="grade-upload-status" role="status"></div>
+      <label for="grade-solicitation-upload">Optional: the solicitation to assess it against</label>
+      <div id="grade-sol-zone" tabindex="0">
+        <input type="file" id="grade-solicitation-upload" accept=".pdf,.html,.htm,.md,.txt" hidden>
+        <span>Otherwise the built-in NSF 24-584 requirements are used</span>
+      </div>
+      <div id="grade-sol-status" role="status"></div>
+      <p class="privacy-note">
+        The agent scores each section as a panel would, and rules on every requirement &mdash;
+        it cannot finish leaving any unruled, because a skipped requirement reads as compliant.
+        It has no ability to edit your proposal.
       </p>
     </div>
 

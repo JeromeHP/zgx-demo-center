@@ -29,11 +29,25 @@ from app.agent.state import (
 )
 from app.checks.budget import check_budget as run_budget_check
 from app.checks.citations import verify_citations as run_citation_check
+from app.checks.claims import check_claims as run_claim_check
 from app.ingest.chunker import chunk_document
 from app.ingest.loaders import load
 from app.llm_client import LLMClient, Usage
 
 SECTION_IDS = list(SECTION_TITLES.keys())
+
+# Shared by the single- and batch- forms of update_compliance.
+_COMPLIANCE_ITEM_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "requirement_id": {"type": "string"},
+        "status": {"type": "string", "enum": ["met", "partial", "missing", "needs_human", "not_applicable"]},
+        "evidence": {"type": "array", "items": {"type": "string"}},
+        "note": {"type": "string", "maxLength": 400},
+    },
+    "required": ["requirement_id", "status"],
+}
 
 # The institution profile lives in the normal drafts store under this id, so
 # verify_citations and the drafts UI apply to it with no special-casing.
@@ -201,27 +215,17 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "update_compliance",
-            "description": "Update the compliance matrix for one requirement.",
+            "description": (
+                "Update the compliance matrix. Pass `items` to rule on several requirements "
+                "in one call, which is far cheaper than one call each."
+            ),
             "parameters": {
                 "type": "object",
                 "additionalProperties": False,
                 "properties": {
-                    "item": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "properties": {
-                            "requirement_id": {"type": "string"},
-                            "status": {
-                                "type": "string",
-                                "enum": ["met", "partial", "missing", "needs_human", "not_applicable"],
-                            },
-                            "evidence": {"type": "array", "items": {"type": "string"}},
-                            "note": {"type": "string", "maxLength": 400},
-                        },
-                        "required": ["requirement_id", "status"],
-                    }
+                    "item": _COMPLIANCE_ITEM_SCHEMA,
+                    "items": {"type": "array", "items": _COMPLIANCE_ITEM_SCHEMA, "maxItems": 60},
                 },
-                "required": ["item"],
             },
         },
     },
@@ -248,6 +252,23 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
                     }
                 },
                 "required": ["issue"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "check_claims",
+            "description": (
+                "Cross-check the factual claims in a section of the submission against the "
+                "institution's documentation. Reports each numeric claim as supported, "
+                "contradicted, or unverifiable. Contradictions are what a panel catches."
+            ),
+            "parameters": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {"section_id": {"type": "string"}},
+                "required": ["section_id"],
             },
         },
     },
@@ -740,23 +761,76 @@ def tool_verify_citations(ctx: ToolContext, args: dict[str, Any]) -> dict[str, A
 
 
 def tool_update_compliance(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    item = args["item"]
+    """One requirement, or a batch.
+
+    Grading rules on every requirement in the solicitation -- 54 of them for NSF
+    24-584 -- and doing that one call per requirement spent 39 of a 60-step budget on
+    bookkeeping, leaving the run no room to finish. The batch form collapses that to a
+    couple of steps. Each item still goes through the same guardrail individually.
+    """
+    items = args.get("items")
+    if items is None:
+        single = args.get("item")
+        if single is None:
+            return {"error": "invalid_arguments", "detail": "pass either `item` or `items`"}
+        items = [single]
+
+    results = [_update_one_compliance(ctx, i) for i in items]
+    if len(results) == 1:
+        return results[0]
+    rejected = [r for r in results if r.get("error")]
+    return {
+        "updated": [r["requirement_id"] for r in results if not r.get("error")],
+        "rejected": rejected,
+        "detail": f"{len(results) - len(rejected)} updated, {len(rejected)} rejected" if rejected else None,
+    }
+
+
+def _update_one_compliance(ctx: ToolContext, item: dict[str, Any]) -> dict[str, Any]:
     requirement_id = item["requirement_id"]
     status = item["status"]
 
     if status == "met":
-        req = next((r for r in ctx.state.requirements if r["id"] == requirement_id), None)
-        section_id = req.get("section_link") if req else None
-        if section_id:
-            check = ctx.state.latest_citation_check(section_id)
-            if check is None or not check.passed or check.unsupported_claims:
+        if ctx.playbook == "grade":
+            # A submitted proposal carries no [[doc_id]] markers -- it was written by
+            # a human for a funder, not by this agent from a vault -- so the citation
+            # gate cannot apply and would simply block every requirement. The grading
+            # equivalent is that "met" must point at the part of the submission that
+            # meets it, so a reviewer can check the call rather than take it on trust.
+            evidence = item.get("evidence") or []
+            if not evidence:
                 return {
+                    "requirement_id": requirement_id,
                     "error": "guardrail_rejected",
                     "detail": (
-                        f"Cannot mark {requirement_id} met: {section_id} has not passed verify_citations "
-                        "with zero unsupported claims."
+                        f"Cannot mark {requirement_id} met with no evidence. Give the section id(s) "
+                        "of the submission that satisfy it, so the call can be checked."
                     ),
                 }
+            unknown = [e for e in evidence if e not in ctx.state.drafts]
+            if unknown and not any(e in ctx.state.drafts for e in evidence):
+                return {
+                    "requirement_id": requirement_id,
+                    "error": "guardrail_rejected",
+                    "detail": (
+                        f"Cannot mark {requirement_id} met: none of {unknown} is a section of the "
+                        f"submission. Sections present: {sorted(ctx.state.drafts)}"
+                    ),
+                }
+        else:
+            req = next((r for r in ctx.state.requirements if r["id"] == requirement_id), None)
+            section_id = req.get("section_link") if req else None
+            if section_id:
+                check = ctx.state.latest_citation_check(section_id)
+                if check is None or not check.passed or check.unsupported_claims:
+                    return {
+                        "requirement_id": requirement_id,
+                        "error": "guardrail_rejected",
+                        "detail": (
+                            f"Cannot mark {requirement_id} met: {section_id} has not passed verify_citations "
+                            "with zero unsupported claims."
+                        ),
+                    }
 
     entry = ctx.state.compliance.setdefault(requirement_id, ComplianceEntry(requirement_id=requirement_id))
     entry.status = status
@@ -784,6 +858,61 @@ def tool_flag_issue(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     ctx.state.add_issue(issue)
     ctx.event_bus.emit("issue_flagged", {"issue": asdict(issue)})
     return {"issue_id": issue.id}
+
+
+def tool_check_claims(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    """The grading analogue of verify_citations.
+
+    A submitted proposal carries no [[doc_id]] markers, so citation verification
+    cannot run -- which left the submission's facts entirely unexamined. A test
+    proposal claimed 120 completers where the institution's own data recorded 84, and
+    the grader praised the section for "exceeding graduation targets".
+    """
+    section_id = args["section_id"]
+    bad = _check_section(ctx, section_id)
+    if bad:
+        return bad
+    draft = ctx.state.latest_draft(section_id)
+    if draft is None:
+        return {"error": "no_section", "detail": f"no submission text loaded for {section_id}"}
+
+    checks = run_claim_check(draft.text, ctx.index, ctx.llm)
+    contradicted = [c for c in checks if c.verdict == "contradicted"]
+
+    record = CitationCheckRecord(
+        version=draft.version,
+        passed=not contradicted,
+        unsupported_claims=[c.as_dict() for c in checks if c.verdict != "supported"],
+    )
+    ctx.state.citation_checks.setdefault(section_id, []).append(record)
+
+    for c in contradicted:
+        issue = Issue(
+            id=f"claim-{len(ctx.state.issues) + 1}",
+            source="check",
+            severity="high",
+            title=f"Claim contradicted by the institution's own records ({section_id})",
+            detail=f"{c.claim} — {c.detail}",
+            evidence=c.evidence,
+            code="CLAIM_CONTRADICTED",
+            recommended_action="Correct the figure, or drop the claim.",
+        )
+        ctx.state.add_issue(issue)
+        ctx.event_bus.emit("issue_flagged", asdict(issue))
+
+    ctx.event_bus.emit("claims_checked", {
+        "section_id": section_id,
+        "checked": len(checks),
+        "contradicted": len(contradicted),
+        "unverifiable": sum(1 for c in checks if c.verdict == "unverifiable"),
+        "claims": [c.as_dict() for c in checks],
+    })
+    return {
+        "section_id": section_id,
+        "checked": len(checks),
+        "contradicted": [c.as_dict() for c in contradicted],
+        "unverifiable": [c.as_dict() for c in checks if c.verdict == "unverifiable"],
+    }
 
 
 # -- discovery tools (v2 Phase 1) ---------------------------------------------
@@ -973,9 +1102,42 @@ def _finish_discovery(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     return {"accepted": True, "missing": [], "proposals": len(ctx.state.proposals)}
 
 
+def _finish_grade(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    """Grading's finish gate: every section actually scored, every requirement ruled on."""
+    missing: list[str] = []
+
+    if not ctx.state.drafts:
+        missing.append("no submission sections were loaded")
+    for section_id in ctx.state.drafts:
+        if ctx.state.latest_review(section_id) is None:
+            missing.append(f"{section_id}: review_section has not been run")
+        if ctx.state.latest_citation_check(section_id) is None:
+            missing.append(f"{section_id}: check_claims has not been run")
+
+    if ctx.state.tool_calls_made.get("get_requirements", 0) == 0:
+        missing.append("get_requirements has not been called")
+
+    # A scorecard that silently skipped requirements would be worse than none: the
+    # reader cannot tell "compliant" from "not looked at".
+    unruled = [r["id"] for r in ctx.state.requirements if r["id"] not in ctx.state.compliance]
+    if unruled:
+        missing.append(
+            f"{len(unruled)} requirement(s) have no compliance ruling, e.g. {unruled[:5]}. "
+            "Every requirement needs a status, including 'not_applicable'."
+        )
+
+    if missing:
+        return {"accepted": False, "missing": missing}
+
+    ctx.state.summary = args["summary"]
+    return {"accepted": True, "missing": [], "sections_scored": len(ctx.state.reviews)}
+
+
 def tool_finish(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     if ctx.playbook == "discovery":
         return _finish_discovery(ctx, args)
+    if ctx.playbook == "grade":
+        return _finish_grade(ctx, args)
 
     missing: list[str] = []
     if ctx.state.tool_calls_made.get("get_requirements", 0) == 0:
@@ -1012,6 +1174,7 @@ TOOL_IMPLS: dict[str, Callable[[ToolContext, dict[str, Any]], dict[str, Any]]] =
     "verify_citations": tool_verify_citations,
     "update_compliance": tool_update_compliance,
     "flag_issue": tool_flag_issue,
+    "check_claims": tool_check_claims,
     "draft_profile": tool_draft_profile,
     "search_grants": tool_search_grants,
     "get_opportunity": tool_get_opportunity,
@@ -1032,7 +1195,15 @@ DISCOVERY_TOOLS = (
     "search_vault", "read_document", "draft_profile", "verify_citations", "search_grants",
     "get_opportunity", "fetch_url", "search_web", "propose_opportunity", "flag_issue", "finish",
 )
-_PLAYBOOK_TOOLS = {"proposal": PROPOSAL_TOOLS, "discovery": DISCOVERY_TOOLS}
+# Grading reads a submission; it never writes one. draft_section is deliberately out
+# of reach -- an agent asked to assess work should not be able to quietly rewrite it
+# and then score its own version. verify_citations is out too: a submitted proposal
+# has no [[doc_id]] markers to verify.
+GRADE_TOOLS = (
+    "get_requirements", "search_vault", "read_document", "check_budget",
+    "review_section", "check_claims", "update_compliance", "flag_issue", "finish",
+)
+_PLAYBOOK_TOOLS = {"proposal": PROPOSAL_TOOLS, "discovery": DISCOVERY_TOOLS, "grade": GRADE_TOOLS}
 
 
 def schemas_for(playbook: str) -> list[dict[str, Any]]:

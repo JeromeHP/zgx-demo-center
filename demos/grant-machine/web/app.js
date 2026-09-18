@@ -65,6 +65,7 @@ const state = {
   mode: "story",
   discoverSessionId: null,
   exploreSessionId: null,
+  gradeSessionId: null,
   opportunities: [],
   egress: [],
   scope: "quick",
@@ -441,6 +442,17 @@ function connectEvents(runId) {
 
   // -- intake ---------------------------------------------------------------
 
+  es.addEventListener("submission_loaded", (e) => {
+    const d = JSON.parse(e.data);
+    const list = (d.sections || []).map((s) => `${s.title} (${s.words}w)`).join(", ");
+    appendStepCard("grade", "kind-tool", `Loaded submission ${d.filename} — ${(d.sections || []).length} section(s): ${list}`);
+  });
+
+  es.addEventListener("submission_failed", (e) => {
+    const d = JSON.parse(e.data);
+    appendStepCard("grade", "kind-issue", `Could not read ${d.filename}: ${d.detail}`);
+  });
+
   es.addEventListener("intake_started", (e) => {
     const d = JSON.parse(e.data);
     $("#intake-progress").hidden = false;
@@ -589,6 +601,7 @@ async function startRun() {
       // told which session that is.
       session_id: mode === "discover" ? state.discoverSessionId
                 : mode === "explore" ? state.exploreSessionId
+                : mode === "grade" ? state.gradeSessionId
                 : undefined,
     }),
   });
@@ -652,6 +665,9 @@ async function resetAll(skipConfirm) {
   // /api/reset deletes runtime/sessions, so the id we were holding is now dangling.
   state.discoverSessionId = null;
   state.exploreSessionId = null;
+  state.gradeSessionId = null;
+  $("#grade-upload-status").textContent = "";
+  $("#grade-sol-status").textContent = "";
   $("#discover-upload-status").textContent = "";
   $("#upload-status").textContent = "";
   $("#intake-progress").hidden = true;
@@ -691,9 +707,12 @@ function init() {
     state.mode = e.target.value;
     $("#explore-group").hidden = state.mode !== "explore";
     $("#discover-group").hidden = state.mode !== "discover";
+    $("#grade-group").hidden = state.mode !== "grade";
     $("#replay-group").hidden = state.mode !== "replay";
     // Discover has no sections to scope: it searches a catalogue, it does not draft.
-    $("#scope-group").hidden = state.mode === "replay" || state.mode === "discover";
+    // Neither Discover nor Grade has sections to scope: one searches a catalogue,
+    // the other reads whatever sections the submission actually has.
+    $("#scope-group").hidden = ["replay", "discover", "grade"].includes(state.mode);
     // Start's own click handler already dispatches to playReplay() vs startRun()
     // based on state.mode, so it stays visible in every mode.
     if (state.mode === "replay") loadReplayList();
@@ -789,6 +808,11 @@ function init() {
   discoverInput.addEventListener("change", () => {
     if (discoverInput.files.length) uploadDiscoverFiles(discoverInput.files);
   });
+
+  // Grade takes the proposal being assessed, and optionally the solicitation to
+  // assess it against.
+  wireSingleUpload("#grade-upload-zone", "#grade-upload", "#grade-upload-status", "proposal", "gradeSessionId");
+  wireSingleUpload("#grade-sol-zone", "#grade-solicitation-upload", "#grade-sol-status", "solicitation", "gradeSessionId");
 
   // Explore may also carry the institution's own evidence, so an uploaded
   // solicitation is not stuck being answered out of the shipped Harrow Creek vault.
@@ -966,6 +990,42 @@ async function uploadFile(file) {
 
 function uploadDiscoverFiles(fileList) {
   return uploadSessionDocuments(fileList, "discover");
+}
+
+function wireSingleUpload(zoneSel, inputSel, statusSel, kind, sessionKey) {
+  const zone = $(zoneSel);
+  const input = $(inputSel);
+  const upload = async (file) => {
+    const status = $(statusSel);
+    status.textContent = `Uploading ${file.name}…`;
+    const form = new FormData();
+    form.append("file", file);
+    const sid = state[sessionKey];
+    const qs = `kind=${kind}` + (sid ? `&session_id=${encodeURIComponent(sid)}` : "");
+    try {
+      const resp = await fetch(`/api/explore/upload?${qs}`, { method: "POST", body: form });
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        status.textContent = `Upload failed: ${body.detail || resp.status}`;
+        return;
+      }
+      const body = await resp.json();
+      state[sessionKey] = body.session_id;
+      status.textContent = `${body.filename} ready.`;
+    } catch (e) {
+      status.textContent = "Upload failed.";
+    }
+  };
+  zone.addEventListener("click", () => input.click());
+  zone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") input.click(); });
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("dragover");
+    if (e.dataTransfer.files.length) upload(e.dataTransfer.files[0]);
+  });
+  input.addEventListener("change", () => { if (input.files.length) upload(input.files[0]); });
 }
 
 async function uploadSessionDocuments(fileList, mode) {

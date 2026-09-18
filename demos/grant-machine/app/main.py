@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import shutil
 import subprocess
 import threading
@@ -28,7 +29,7 @@ from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
 from app.agent.orchestrator import run_orchestrator
-from app.agent.state import RunState
+from app.agent.state import DraftVersion, RunState
 from app.agent.tools import ToolContext
 from app.events import Event, EventBus
 from app.ingest.chunker import chunk_document
@@ -187,15 +188,74 @@ def _vault_dir_for(mode: str, session_id: str | None) -> Path:
     return REPO_ROOT / "data" / "vault"
 
 
-def _solicitation_upload(session_id: str | None) -> Path | None:
-    """The uploaded solicitation for this session, if there is one."""
+def _submission_upload(session_id: str | None) -> Path | None:
+    """The proposal being graded, if this session carries one."""
+    return _session_file(session_id, "proposal")
+
+
+def _session_file(session_id: str | None, kind: str) -> Path | None:
     if not session_id:
         return None
-    directory = REPO_ROOT / "runtime" / "sessions" / session_id / "solicitation"
+    directory = REPO_ROOT / "runtime" / "sessions" / session_id / kind
     if not directory.is_dir():
         return None
     files = sorted(p for p in directory.iterdir() if p.is_file())
     return files[0] if files else None
+
+
+def _solicitation_upload(session_id: str | None) -> Path | None:
+    """The uploaded solicitation for this session, if there is one."""
+    if not session_id:
+        return None
+    return _session_file(session_id, "solicitation")
+
+
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
+
+
+def _seed_submission(session_id: str | None, state: RunState, bus: EventBus) -> list[dict[str, str]]:
+    """Load an uploaded proposal and seed its sections as v1 drafts.
+
+    Grading reuses `review_section` unchanged, which reads whatever is in
+    `state.drafts` -- so a submitted document only has to be put there. Sections come
+    from the document's own headings; a flat document with none becomes one section
+    rather than nothing, since a PDF export frequently loses heading structure.
+    """
+    path = _submission_upload(session_id)
+    if path is None:
+        return []
+    try:
+        doc = load(path)
+    except LoaderError as exc:
+        bus.emit("submission_failed", {"filename": path.name, "detail": str(exc)})
+        return []
+
+    seeded: list[dict[str, str]] = []
+    used: set[str] = set()
+    for section in doc.sections:
+        text = (section.text or "").strip()
+        if len(text) < 120:
+            continue  # a heading with no substance under it is not a section to score
+        slug = _SLUG_RE.sub("_", section.heading.lower()).strip("_")[:48] or "section"
+        while slug in used:
+            slug = f"{slug}_2"
+        used.add(slug)
+        state.drafts[slug] = [DraftVersion(version=1, text=text, citations=[], word_count=len(text.split()))]
+        seeded.append({"id": slug, "title": section.heading, "word_target": ""})
+
+    if not seeded and doc.text.strip():
+        state.drafts["full_submission"] = [
+            DraftVersion(version=1, text=doc.text, citations=[], word_count=len(doc.text.split()))
+        ]
+        seeded = [{"id": "full_submission", "title": doc.title or path.stem, "word_target": ""}]
+
+    bus.emit("submission_loaded", {
+        "filename": path.name,
+        "title": doc.title,
+        "sections": [{"id": s["id"], "title": s["title"],
+                      "words": state.drafts[s["id"]][0].word_count} for s in seeded],
+    })
+    return seeded
 
 
 def _intake_requirements(
@@ -434,7 +494,7 @@ async def network_status(settings: Settings = Depends(get_settings_dep)) -> dict
 
 
 class StartRunRequest(BaseModel):
-    mode: Literal["story", "explore", "discover"]
+    mode: Literal["story", "explore", "discover", "grade"]
     scope: Literal["quick", "full"]
     show_thinking: bool = True
     session_id: str | None = None
@@ -456,7 +516,7 @@ def start_run(
     state = RunState(run_id=run_id, mode=body.mode, scope=body.scope, requirements=_requirements_list())
     bus = EventBus(run_id=run_id, log_path=log_path)
 
-    playbook = "discovery" if body.mode == "discover" else "proposal"
+    playbook = {"discover": "discovery", "grade": "grade"}.get(body.mode, "proposal")
     grants_client = web_client = None
     if playbook == "discovery":
         if not settings.egress.enabled:
@@ -509,6 +569,22 @@ def start_run(
             # requirements and ITS sections, not the shipped NSF 24-584 ones. Done in
             # the thread rather than in the request because extraction takes minutes,
             # and it streams progress into this run's own event feed.
+            if body.mode == "grade":
+                seeded = _seed_submission(body.session_id, state, bus)
+                # Grading against an uploaded solicitation too, when one was supplied.
+                extracted, _ = _intake_requirements(body.session_id, llm, settings, bus)
+                if extracted is not None:
+                    state.requirements = extracted.get("requirements", [])
+                    ctx.reviewer_persona = "reviewer for this funding programme"
+                    ctx.merit_criteria = []
+                    solicitation_info = {
+                        **solicitation_info,
+                        "solicitation_id": extracted.get("solicitation_id", ""),
+                        "program": extracted.get("program", ""),
+                    }
+                sections = [sec["id"] for sec in seeded]
+                ctx.section_titles = {sec["id"]: sec["title"] for sec in seeded}
+
             if body.mode == "explore":
                 extracted, proposed = _intake_requirements(body.session_id, llm, settings, bus)
                 if extracted is not None:
@@ -681,7 +757,7 @@ def save_replay_endpoint(run_id: str, body: SaveReplayRequest) -> dict[str, str]
 async def explore_upload(
     file: UploadFile,
     session_id: str | None = None,
-    kind: Literal["solicitation", "documents"] = "documents",
+    kind: Literal["solicitation", "documents", "proposal"] = "documents",
     settings: Settings = Depends(get_settings_dep),
 ) -> dict[str, Any]:
     """Accept one document into a session corpus.
@@ -696,6 +772,7 @@ async def explore_upload(
         requirements from. The institution's evidence stays the shipped vault.
       - "documents" (Discover) -- the institution's own material, which becomes the
         searchable corpus.
+      - "proposal" (Grade) -- an already-written proposal to assess.
     They land in separate subdirectories so a session can hold both without one being
     mistaken for the other.
     """

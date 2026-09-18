@@ -9,9 +9,11 @@ from typing import Any, Callable
 from app.agent.prompts import (
     DISCOVERY_TASK_BRIEF,
     FULL_SCOPE_GUIDANCE,
+    GRADE_TASK_BRIEF,
     INTAKE_SCOPE_GUIDANCE,
     QUICK_SCOPE_GUIDANCE,
     discovery_prompt,
+    grade_prompt,
     orchestrator_prompt,
     task_brief,
 )
@@ -44,11 +46,16 @@ def _summarize(name: str, result: dict[str, Any]) -> str:
     if name == "verify_citations":
         return f"verify_citations: passed={result.get('passed')}, unsupported={len(result.get('unsupported_claims', []))}"
     if name == "update_compliance":
+        if "updated" in result:
+            return f"update_compliance: {len(result['updated'])} updated, {len(result.get('rejected') or [])} rejected"
         return f"update_compliance: {result.get('requirement_id')} -> {result.get('status')}"
     if name == "flag_issue":
         return f"flag_issue: {result.get('issue_id', 'rejected')}"
     if name == "get_requirements":
         return f"get_requirements: {len(result.get('requirements', []))} requirement(s)"
+    if name == "check_claims":
+        return (f"check_claims: {result.get('checked', 0)} claim(s), "
+                f"{len(result.get('contradicted') or [])} contradicted")
     if name == "draft_profile":
         return f"draft_profile: v{result.get('version')}, {result.get('word_count')} words"
     if name == "search_grants":
@@ -122,6 +129,15 @@ def run_orchestrator(
             today=solicitation_info.get("today", ""),
         )
         brief = DISCOVERY_TASK_BRIEF
+    elif ctx.playbook == "grade":
+        system_prompt = grade_prompt(
+            institution_name=ctx.institution_name,
+            today=solicitation_info.get("today", ""),
+            solicitation_id=solicitation_info.get("solicitation_id", ""),
+            program=solicitation_info.get("program", ""),
+            sections=", ".join(sections) or "(none loaded)",
+        )
+        brief = GRADE_TASK_BRIEF
     else:
         system_prompt = orchestrator_prompt(
             institution_name=ctx.institution_name,
