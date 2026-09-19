@@ -5,6 +5,7 @@ Usage: uv run python scripts/validate_vault.py
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -20,6 +21,7 @@ from app.ingest.loaders import LoaderError, load  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VAULT_DIR = REPO_ROOT / "data" / "vault"
+SEED_OVERRIDE: Path | None = None
 MANIFEST_PATH = VAULT_DIR / "manifest.json"
 PLANTED_ISSUES_PATH = VAULT_DIR / "_planted_issues.json"
 SEED_PATH = REPO_ROOT / "data" / "seeds" / "harrow_creek.yaml"
@@ -84,7 +86,77 @@ def _doc_front_matter(doc_id: str) -> dict[str, Any]:
     return {}
 
 
+def check_seed_declared_facts(errors: ValidationErrors, seed: dict[str, Any]) -> None:
+    """Facts a seed says must appear in named documents.
+
+    Every planted issue is a fact that has to stay consistent across several
+    generated documents, and nothing but a check like this keeps that true. Scenarios
+    declare their own, so adding one needs no code here.
+    """
+    for doc_id, needles in (seed.get("key_facts") or {}).items():
+        text = _doc_text(doc_id)
+        if not text:
+            errors.add(f"key facts: {doc_id} not found or empty, cannot verify")
+            continue
+        for needle in needles:
+            if str(needle) not in text:
+                errors.add(f"key facts: {doc_id} does not contain expected fact {str(needle)!r}")
+
+    for doc_id, forbidden in (seed.get("must_not_contain") or {}).items():
+        text = _doc_text(doc_id)
+        for needle in forbidden:
+            if str(needle).lower() in text.lower():
+                errors.add(f"{doc_id}: must not mention {str(needle)!r} (planted issue would be defeated)")
+
+
+def check_scenario_isolation(errors: ValidationErrors, seed: dict[str, Any]) -> None:
+    """No scenario may contain another scenario's proper nouns.
+
+    Generated documents pick up whatever the generator hardcodes. The research
+    scenario's first budget carried Harrow Creek's evaluator and project name,
+    because both were literals in generate_vault.py -- a scenario quietly
+    contaminated by the one it was modelled on is worse than an obviously broken one,
+    because it reads fine.
+    """
+    seeds_dir = REPO_ROOT / "data" / "seeds"
+    mine = {str(seed.get("institution", {}).get("short_name", "")).lower(),
+            str(seed.get("institution", {}).get("name", "")).lower()}
+    foreign: set[str] = set()
+    for other_path in sorted(seeds_dir.glob("*.yaml")):
+        other = yaml.safe_load(other_path.read_text(encoding="utf-8")) or {}
+        inst = other.get("institution") or {}
+        names = {str(inst.get("short_name", "")).lower(), str(inst.get("name", "")).lower()}
+        if names & mine:
+            continue  # this is us
+        foreign |= {n for n in names if len(n) > 3}
+        for key in ("people", "new_project"):
+            block = other.get(key) or {}
+            if key == "new_project":
+                sn = str(block.get("short_name", "")).lower()
+                if len(sn) > 3:
+                    foreign.add(sn)
+            else:
+                for person in block.values():
+                    if isinstance(person, dict):
+                        for field in ("name", "org"):
+                            v = str(person.get(field, "")).lower()
+                            if len(v) > 3:
+                                foreign.add(v)
+
+    for path in _vault_content_files():
+        text = path.read_text(encoding="utf-8", errors="ignore").lower()
+        for term in sorted(foreign):
+            if term in text:
+                errors.add(f"{path.name}: contains {term!r}, which belongs to a different scenario")
+
+
 def check_key_facts(errors: ValidationErrors, seed: dict[str, Any]) -> None:
+    # The block below is specific to the workforce scenario's documents. A scenario
+    # without employer letters declares its facts in the seed instead.
+    if not seed.get("employers"):
+        check_seed_declared_facts(errors, seed)
+        return
+
     prior = seed["prior_award"]
     new_project = seed["new_project"]
     rates = seed["rates"]
@@ -129,8 +201,9 @@ def check_key_facts(errors: ValidationErrors, seed: dict[str, Any]) -> None:
 
 
 def check_budget_arithmetic(errors: ValidationErrors, seed: dict[str, Any]) -> None:
-    if not (VAULT_DIR / "budget-satp-draft.csv").is_file():
-        errors.add("budget-satp-draft.csv not found")
+    budget_id = (seed.get("csv_documents") or {}).get("budget", "budget-satp-draft")
+    if not (VAULT_DIR / f"{budget_id}.csv").is_file():
+        errors.add(f"{budget_id}.csv not found")
         return
     result = check_budget(VAULT_DIR, cap_usd=1_000_000, track_years=seed["new_project"]["years"])
     if result.total_usd != seed["new_project"]["budget_total_usd"]:
@@ -174,6 +247,22 @@ def check_denylist(errors: ValidationErrors) -> None:
 
 
 def main() -> int:
+    global VAULT_DIR, MANIFEST_PATH, PLANTED_ISSUES_PATH, SEED_PATH
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--seed", help="scenario seed (default: harrow_creek.yaml)")
+    parser.add_argument("--vault", help="vault directory to validate (default: data/vault)")
+    args = parser.parse_args()
+
+    if args.seed or args.vault:
+        seed_path = Path(args.seed) if args.seed else SEED_PATH
+        SEED_PATH = seed_path if seed_path.is_absolute() else (REPO_ROOT / seed_path)
+        vault = Path(args.vault) if args.vault else (REPO_ROOT / "data" / "scenarios" / SEED_PATH.stem)
+        VAULT_DIR = vault if vault.is_absolute() else (REPO_ROOT / vault)
+        MANIFEST_PATH = VAULT_DIR / "manifest.json"
+        PLANTED_ISSUES_PATH = VAULT_DIR / "_planted_issues.json"
+        print(f"Validating {VAULT_DIR.relative_to(REPO_ROOT)} against {SEED_PATH.name}")
+
     seed = yaml.safe_load(SEED_PATH.read_text(encoding="utf-8"))
     errors = ValidationErrors()
 
@@ -183,6 +272,7 @@ def main() -> int:
     check_budget_arithmetic(errors, seed)
     check_planted_issues(errors)
     check_denylist(errors)
+    check_scenario_isolation(errors, seed)
 
     if errors:
         print(f"VALIDATION FAILED ({len(errors)} issue(s)):", file=sys.stderr)

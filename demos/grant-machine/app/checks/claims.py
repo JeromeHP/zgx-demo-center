@@ -23,7 +23,22 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from .citations import _NUMBER_RE, _normalize_number, _split_sentences
+from .citations import _normalize_number, _split_sentences
+
+# Citation verification deliberately ignores bare single digits, to avoid matching
+# stray numerals near a citation. Claim checking must not: "supported 6 graduate
+# students" against a record of 4, and "9 papers" against a claim of 14, are exactly
+# the overstatements this exists to catch, and the shared pattern made them invisible.
+_CLAIM_NUMBER_RE = re.compile(
+    r"\$\d[\d,]*(?:\.\d+)?"
+    r"|\d+(?:\.\d+)?\s?%"
+    r"|\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b"
+    r"|\b\d+(?:\.\d+)?\b"
+)
+
+# Markdown headings ride along into the first sentence of a section otherwise, which
+# makes the claim noisy and the retrieval worse.
+_HEADING_RE = re.compile(r"^#{1,6}\s+.*$", re.MULTILINE)
 
 # Sentences carrying a number are where overstatement lives. Prose without one is a
 # matter of judgement, which is what the section score is already for.
@@ -47,8 +62,8 @@ class ClaimCheck:
 def extract_numeric_claims(text: str, limit: int = _MAX_CLAIMS) -> list[tuple[str, list[str]]]:
     """Sentences containing numbers, with those numbers normalized."""
     claims: list[tuple[str, list[str]]] = []
-    for sentence in _split_sentences(text):
-        numbers = [_normalize_number(m.group(0)) for m in _NUMBER_RE.finditer(sentence)]
+    for sentence in _split_sentences(_HEADING_RE.sub("", text or "")):
+        numbers = [_normalize_number(m.group(0)) for m in _CLAIM_NUMBER_RE.finditer(sentence)]
         numbers = [n for n in numbers if n]
         if numbers:
             claims.append((sentence.strip(), sorted(set(numbers))))
@@ -94,7 +109,9 @@ def check_claims(
                                       "no supporting document was found in the vault"))
             continue
 
-        evidence_text = "\n\n".join(f"[{h.doc_id}] {h.snippet or ''}" for h in hits)
+        # The chunk, not the excerpt: the excerpt is a window centred on a query token
+        # and routinely stops just before the figure being checked.
+        evidence_text = "\n\n".join(f"[{h.doc_id}] {(h.text or h.snippet or '')[:2500]}" for h in hits)
         doc_ids = [h.doc_id for h in hits]
 
         # There is deliberately NO "the numbers all appear, so it is supported"

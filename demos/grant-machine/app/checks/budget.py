@@ -69,6 +69,12 @@ def _recompute_total_with_fringe_rate(rows: list[dict[str, str]], new_fringe_rat
     return total
 
 
+def _discover(vault_dir: Path, keyword: str, suffix: str) -> Path | None:
+    """Find a document by name when the configured id is not present."""
+    matches = sorted(p for p in vault_dir.glob(f"*{suffix}") if keyword in p.stem.lower())
+    return matches[0] if matches else None
+
+
 def check_budget(
     vault_dir: Path,
     budget_doc_id: str = "budget-satp-draft",
@@ -80,7 +86,14 @@ def check_budget(
     vault_dir = Path(vault_dir)
     budget_path = vault_dir / f"{budget_doc_id}.csv"
     if not budget_path.is_file():
-        raise LoaderError(f"budget document not found: {budget_path}")
+        # The defaults are the first scenario's document names. Rather than require
+        # every caller to know which scenario it is looking at, fall back to finding
+        # the budget by shape -- otherwise the agent's own budget check fails outright
+        # on any vault but the original one.
+        found = _discover(vault_dir, "budget", ".csv")
+        if found is None:
+            raise LoaderError(f"budget document not found: {budget_path}")
+        budget_path, budget_doc_id = found, found.stem
 
     doc = load(budget_path, doc_id=budget_doc_id)
     if doc.csv_rows is None:
@@ -106,6 +119,10 @@ def check_budget(
     fringe_rate_agreement: float | None = None
     total_if_agreement_fringe_usd: int | None = None
     rate_agreement_path = vault_dir / f"{rate_agreement_doc_id}.md"
+    if not rate_agreement_path.is_file():
+        found = _discover(vault_dir, "rate-agreement", ".md")
+        if found is not None:
+            rate_agreement_path, rate_agreement_doc_id = found, found.stem
     if rate_agreement_path.is_file():
         agreement_doc = load(rate_agreement_path, doc_id=rate_agreement_doc_id)
         fringe_rate_agreement = _parse_fringe_rate_from_text(agreement_doc.text)

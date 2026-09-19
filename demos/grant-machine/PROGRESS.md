@@ -1315,3 +1315,84 @@ opportunities retrieved, 4 proposed across NSF/EPA/USDA, profile citing 7 of the
 documents, 8 generic terms out, and institution, PI, award id and project name all contained.
 Grade on the flawed sample: all three planted contradictions caught plus both deterministic
 budget findings. 226 tests.
+
+---
+
+## Phase 23 -- a research scenario (2026-09-19)
+
+Harrow Creek is a two-year technician college that does no research, so the one shipped
+scenario could never demonstrate "find grants for our research group" — the thing Discover and
+Grade are for. `data/scenarios/meridian/` is the counterpart: the **Calderwick Institute for
+Coastal Systems**, a fictional coastal-science institute inside a fictional public university.
+
+### Generators parameterised rather than forked
+
+`generate_vault.py` and `validate_vault.py` gained `--seed` / `--vault`, defaulting to today's
+values so nothing about Harrow Creek moves (verified: `git status` shows no change under
+`data/vault/`, and its validation still passes).
+
+A seed can now declare its **own document set** (`documents:`), its **CSV document ids**
+(`csv_documents:`), the **facts that must survive regeneration** (`key_facts:`) and the
+**phrases that must not appear** (`must_not_contain:`). Adding a scenario is a data change.
+
+Three couplings surfaced while doing it, each of which would have broken any second scenario:
+
+- `write_outcomes_csv` was shaped entirely around a workforce programme — enrolled, completers,
+  placement respondents. A research institute reports papers, students and datasets, so a
+  scenario without `completers_actual` now gets a generic metric table.
+- `check_budget` hardcoded `budget-satp-draft.csv` and `rate-agreement-fy2026.md` as defaults.
+  That is not just a validation problem: **the agent's own budget tool would have failed
+  outright on any other vault.** Both now fall back to finding the document by shape.
+- The budget CSV carried Harrow Creek's evaluator name and project title as literals, so the
+  research scenario's first budget was quietly contaminated by the scenario it was modelled on.
+  Both now derive from the seed, and a new `check_scenario_isolation` fails the build if any
+  scenario contains another's institution, people or project names.
+
+### The planted issue that was not planted
+
+The seed declared a PI over-committed across current and pending support. The generated
+biosketch reported a healthy **12% total** with "significant availability" — a planted issue
+that existed only in the seed's own description of itself, which is worse than no planted issue
+at all, because the scenario reads fine.
+
+Fixed by making the brief explicit about what the table must show, and by adding the
+`key_facts` / `must_not_contain` mechanism so drift is caught rather than discovered. Verified
+by making it fail: appending "maintains significant availability" to the biosketch now fails
+validation. The regenerated table commits 30/20/25/20/15% — 110%, stated plainly, with no
+comment. A reviewer is meant to notice it, not be told.
+
+### Two bugs that were letting real overstatement through
+
+Grading the research proposal, the deterministic budget findings fired but the claim check
+returned **unverifiable** on "produced 14 peer-reviewed publications and supported 6 graduate
+students" against a record of 9 and 4. Two causes, both in code shared with citation checking:
+
+- **`_NUMBER_RE` ignores bare single digits.** Correct for citation verification, where a stray
+  numeral near a citation is noise — and exactly wrong for claim checking, where "6 students"
+  against a record of 4 *is* the overstatement. Claim checking now has its own pattern.
+- **The evidence handed to the judge was a 400-character excerpt** centred on the first query
+  token, which for a metrics table stopped immediately before the value. The judge answered
+  honestly about a table whose relevant cell had been trimmed away. `Hit` now carries the whole
+  chunk and the judge sees that.
+
+Both were invisible against the first scenario because its overstatement (120 completers vs 84)
+uses three-digit numbers.
+
+### Result
+
+Grading the research proposal now catches every planted issue, plus one nobody planted
+explicitly:
+
+| | |
+|---|---|
+| `BUDGET_OVER_CAP`, `FRINGE_RATE_MISMATCH` | deterministic |
+| 14 publications / 6 students | **contradicted** — the final report records 9 and 4 |
+| "All 8 planned field campaigns were executed successfully" | **contradicted** — only 5 of 8 completed |
+| 28.0% fringe | **contradicted** by the rate agreement's 31.5% |
+
+It also noticed the proposal does not fit the solicitation it was being judged against — with
+no solicitation loaded it grades against the built-in NSF ATE requirements, and reported
+"wrong project type" and "institution mismatch: four-year vs two-year applicant". Correct, and
+now said plainly in the sample's description.
+
+232 tests. Both scenarios validate; Harrow Creek is byte-identical.

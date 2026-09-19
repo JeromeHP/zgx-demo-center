@@ -8,8 +8,10 @@ from app.checks.claims import check_claims, extract_numeric_claims
 
 
 class _Hit:
-    def __init__(self, doc_id, snippet):
+    def __init__(self, doc_id, snippet, text=None):
         self.doc_id, self.snippet = doc_id, snippet
+        # The full chunk. check_claims judges against this, not the excerpt.
+        self.text = snippet if text is None else text
 
 
 class _Index:
@@ -83,3 +85,47 @@ def test_a_judging_failure_degrades_to_unverifiable():
 def test_an_unexpected_verdict_string_is_not_trusted():
     out = check_claims("We served 400 students.", _Index("Served 250 students."), _LLM(verdict="definitely true"))
     assert out[0].verdict == "unverifiable"
+
+
+# -- the two bugs that let a real overstatement through ------------------------
+
+
+def test_single_digit_figures_are_checked():
+    """Citation verification ignores bare single digits to avoid matching stray
+    numerals near a citation. Claim checking must not: "supported 6 graduate students"
+    against a record of 4 is exactly the overstatement this exists to catch, and the
+    shared pattern made it invisible."""
+    claims = extract_numeric_claims(
+        "The team produced 14 peer-reviewed publications and supported 6 graduate students."
+    )
+    assert claims[0][1] == ["14", "6"]
+
+
+def test_a_markdown_heading_does_not_ride_into_the_claim():
+    claims = extract_numeric_claims("## Results from Prior Support\n\nWe published 9 papers.")
+    assert claims and "Results from Prior Support" not in claims[0][0]
+    assert claims[0][1] == ["9"]
+
+
+def test_the_judge_sees_the_whole_chunk_not_a_truncated_excerpt():
+    """A 400-character excerpt centred on the first query token stopped immediately
+    before the value being checked, so the judge answered "unverifiable" while looking
+    at a table whose relevant cell had been trimmed away."""
+    seen = {}
+
+    class Recorder:
+        def chat(self, profile, messages, **kwargs):
+            seen["prompt"] = messages[-1]["content"]
+
+            class R:
+                content = json.dumps({"verdict": "contradicted", "detail": "record says 9"})
+
+            return R()
+
+    class Index:
+        def search(self, query, k=3):
+            return [_Hit("outcomes", snippet="| peer reviewed papers ", text="| peer reviewed papers | 9 |")]
+
+    out = check_claims("We produced 14 peer-reviewed publications.", Index(), Recorder())
+    assert "| peer reviewed papers | 9 |" in seen["prompt"], "the judge must see the value"
+    assert out[0].verdict == "contradicted"

@@ -152,6 +152,89 @@
           "kind": "proposal"
         }
       ]
+    },
+    {
+      "id": "discover-calderwick",
+      "label": "Calderwick Institute for Coastal Systems (research institute)",
+      "modes": [
+        "discover",
+        "explore"
+      ],
+      "synthetic": true,
+      "description": "A coastal-science research institute: profile, strategic priorities, two PI biosketches with current and pending support, facilities and instrumentation, a prior-award final report, data management and compliance. The research counterpart to Harrow Creek.",
+      "files": [
+        {
+          "path": "data/scenarios/meridian/cics-institute-profile-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-strategic-priorities-2026-2031.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-bio-sarkissian.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-bio-weyland.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-facilities-instrumentation.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-prior-award-final-report-2025.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-data-management-plan.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-compliance-summary-2026.md",
+          "kind": "documents"
+        }
+      ]
+    },
+    {
+      "id": "grade-flawed-cffue",
+      "label": "CFFUE proposal draft (research; contains deliberate errors)",
+      "modes": [
+        "grade"
+      ],
+      "synthetic": true,
+      "description": "A research proposal written to fail: an over-cap budget, a fringe rate disagreeing with the rate agreement, publication and student counts its own final report contradicts, a support letter naming the previous project, and a PI already committed past 100% effort. Ships with the records needed to catch them. Note: with no solicitation loaded it is graded against the built-in NSF ATE requirements, which a coastal-science proposal does not fit — and it says so. Load a solicitation alongside it to grade against that instead.",
+      "files": [
+        {
+          "path": "data/samples/files/cffue-proposal-draft.md",
+          "kind": "proposal"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-prior-award-final-report-2025.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-rate-agreement-fy2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-bio-sarkissian.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-letter-vanlee-2021.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-prior-outcomes-data.csv",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/meridian/cics-budget-cffue-draft.csv",
+          "kind": "documents"
+        }
+      ]
     }
   ]
 }

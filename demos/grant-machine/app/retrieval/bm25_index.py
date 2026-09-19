@@ -39,6 +39,11 @@ class Hit:
     heading: str
     score: float
     snippet: str
+    # The full chunk, not just the excerpt. check_claims hands evidence to a model to
+    # judge, and a 400-character window centred on the first query token cut off
+    # immediately before the value being checked -- so the judge answered
+    # "unverifiable" while looking at a table whose relevant cell had been trimmed.
+    text: str = ""
 
 
 def _snippet(text: str, query_tokens: list[str], width: int = 400) -> str:
@@ -112,6 +117,7 @@ class BM25Index:
                     heading=chunk.heading,
                     score=float(scores[i]),
                     snippet=_snippet(chunk.text, query_tokens),
+                    text=chunk.text,
                 )
             )
             if len(hits) >= k:

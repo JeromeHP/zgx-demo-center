@@ -28,9 +28,45 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # allow `from app...` when run as a script
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+# Module-level so every helper below can stay parameterless, but rebindable by
+# main() so a second scenario needs no code change. Defaults are the originals, so
+# nothing about Harrow Creek moves.
 SEED_PATH = REPO_ROOT / "data" / "seeds" / "harrow_creek.yaml"
 VAULT_DIR = REPO_ROOT / "data" / "vault"
 MANIFEST_PATH = VAULT_DIR / "manifest.json"
+
+
+def set_scenario(seed_path: Path, vault_dir: Path) -> None:
+    global SEED_PATH, VAULT_DIR, MANIFEST_PATH
+    # Resolved against REPO_ROOT: manifest entries record paths relative to it, and a
+    # relative --vault made that raise rather than write.
+    SEED_PATH = seed_path if seed_path.is_absolute() else (REPO_ROOT / seed_path)
+    VAULT_DIR = vault_dir if vault_dir.is_absolute() else (REPO_ROOT / vault_dir)
+    MANIFEST_PATH = VAULT_DIR / "manifest.json"
+
+
+def narrative_specs(seed: dict[str, Any]) -> list["NarrativeSpec"]:
+    """Document set for this scenario.
+
+    A seed may declare its own `documents:`, which means adding a scenario is a data
+    change rather than a code change. Seeds that do not (Harrow Creek) fall back to
+    the list this script has always carried.
+    """
+    declared = seed.get("documents")
+    if not declared:
+        return NARRATIVE_DOCS
+    specs: list[NarrativeSpec] = []
+    for entry in declared:
+        specs.append(
+            NarrativeSpec(
+                entry["doc_id"],
+                entry["title"],
+                tuple(entry.get("word_range", (500, 800))),
+                " ".join(str(entry.get("brief", "")).split()),
+                entry.get("date"),
+            )
+        )
+    return specs
 
 
 def load_seed() -> dict[str, Any]:
@@ -56,6 +92,19 @@ class BudgetRow:
     fringe_applied: float  # rate applied to compute this line, else 0
     indirect_applied: float  # rate applied to compute this line, else 0
     notes: str
+
+
+def csv_doc_ids(seed: dict[str, Any]) -> dict[str, str]:
+    """Doc ids for the two deterministic CSVs.
+
+    Hardcoded HCCC names meant a second scenario would have written its budget over
+    the first one's doc_id. A seed can name them; the defaults keep Harrow Creek's.
+    """
+    declared = seed.get("csv_documents") or {}
+    return {
+        "budget": declared.get("budget", "budget-satp-draft"),
+        "outcomes": declared.get("outcomes", "prior-outcomes-data"),
+    }
 
 
 def build_budget_rows(seed: dict[str, Any]) -> tuple[list[BudgetRow], dict[str, Any]]:
@@ -122,7 +171,8 @@ def build_budget_rows(seed: dict[str, Any]) -> tuple[list[BudgetRow], dict[str, 
         rows.append(BudgetRow(idx, "travel", "Conference and site-visit travel", y["travel"], 0, indirect_rate, ""))
         rows.append(BudgetRow(idx, "participant_support", "Employer workshop stipends", y["participant_support"], 0, 0, "excluded from indirect base"))
         rows.append(BudgetRow(idx, "materials_supplies", "Instructional materials and supplies", y["materials_supplies"], 0, indirect_rate, "balancing line"))
-        rows.append(BudgetRow(idx, "evaluation_contract", "Bluestem Evaluation Group contract", y["evaluation_contract"], 0, indirect_rate, ""))
+        evaluator = (seed.get("people", {}).get("evaluator") or {}).get("org", "External evaluator")
+        rows.append(BudgetRow(idx, "evaluation_contract", f"{evaluator} contract", y["evaluation_contract"], 0, indirect_rate, ""))
         rows.append(BudgetRow(idx, "other_direct", "Software licenses, dissemination", y["other_direct"], 0, indirect_rate, ""))
         rows.append(BudgetRow(idx, "indirect", "Indirect costs (F&A)", indirect, 0, indirect_rate, f"{indirect_rate:.1%} of MTDC base"))
 
@@ -175,20 +225,20 @@ def write_budget_csv(seed: dict[str, Any]) -> dict[str, Any]:
         writer.writerow([r.year, r.category, r.line_item, r.amount_usd, r.fringe_applied, r.indirect_applied, r.notes])
 
     front_matter = {
-        "doc_id": "budget-satp-draft",
-        "title": "SATP Draft Budget (3 years)",
+        "doc_id": csv_doc_ids(seed)["budget"],
+        "title": f"{seed['new_project']['short_name']} Draft Budget ({seed['new_project']['years']} years)",
         "doc_type": "csv",
         "date": seed["demo_context"]["today"],
         "synthetic": True,
         "generator": "generate_vault.py",
         "seed_sha256": seed_sha256(),
     }
-    path = VAULT_DIR / "budget-satp-draft.csv"
+    path = VAULT_DIR / f"{csv_doc_ids(seed)['budget']}.csv"
     text = "\n".join(f"# {k}: {json_scalar(v)}" for k, v in front_matter.items()) + "\n" + buf.getvalue()
     path.write_text(text, encoding="utf-8")
     print(f"Wrote {path} (grand total ${summary['grand_total_usd']:,}, over cap by ${summary['over_cap_by_usd']:,})")
     print(f"  total_if_agreement_fringe_usd = ${summary['total_if_agreement_fringe_usd']:,}")
-    return {"doc_id": "budget-satp-draft", "path": str(path.relative_to(REPO_ROOT)), **front_matter, "summary": summary}
+    return {"doc_id": csv_doc_ids(seed)["budget"], "path": str(path.relative_to(REPO_ROOT)), **front_matter, "summary": summary}
 
 
 def json_scalar(v: Any) -> str:
@@ -197,7 +247,49 @@ def json_scalar(v: Any) -> str:
     return str(v)
 
 
+def write_generic_outcomes_csv(seed: dict[str, Any]) -> dict[str, Any]:
+    """Outcomes as a metric/value table, for a scenario that does not count completers.
+
+    The original builder is shaped entirely around a workforce programme -- enrolled,
+    completers, placement respondents. A research institute reports papers, students
+    and datasets, so it gets a table of whatever its seed actually records. The keys a
+    draft will overstate are written here as the truth for check_claims to catch.
+    """
+    prior = seed["prior_award"]
+    outcomes = prior.get("outcomes") or {}
+    ids = csv_doc_ids(seed)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["metric", "value", "notes"])
+    for key, value in outcomes.items():
+        # "*_claimed_in_draft" records what a proposal will assert, not what happened;
+        # writing it into the record of outcomes would defeat the whole check.
+        if key.endswith("_claimed_in_draft"):
+            continue
+        writer.writerow([key.replace("_", " "), value, ""])
+
+    front_matter = {
+        "doc_id": ids["outcomes"],
+        "title": f"Outcomes Data — {prior.get('title', 'prior award')}",
+        "doc_type": "csv",
+        "date": seed["demo_context"]["today"],
+        "synthetic": True,
+        "generator": "generate_vault.py",
+        "seed_sha256": seed_sha256(),
+    }
+    path = VAULT_DIR / f"{ids['outcomes']}.csv"
+    text = "\n".join(f"# {k}: {json_scalar(v)}" for k, v in front_matter.items()) + "\n" + buf.getvalue()
+    path.write_text(text, encoding="utf-8")
+    print(f"Wrote {path} ({len(outcomes)} recorded metrics)")
+    return {"doc_id": ids["outcomes"], "path": str(path.relative_to(REPO_ROOT)), **front_matter}
+
+
 def write_outcomes_csv(seed: dict[str, Any]) -> dict[str, Any]:
+    # Scenarios that do not count programme completers get the generic table.
+    if "completers_actual" not in (seed.get("prior_award", {}).get("outcomes") or {}):
+        return write_generic_outcomes_csv(seed)
+
     prior = seed["prior_award"]
     completers_by_year = [15, 22, 27, 20]  # sums to 84, matches prior.outcomes.completers_actual
     assert sum(completers_by_year) == prior["outcomes"]["completers_actual"]
@@ -225,7 +317,7 @@ def write_outcomes_csv(seed: dict[str, Any]) -> dict[str, Any]:
     )
 
     front_matter = {
-        "doc_id": "prior-outcomes-data",
+        "doc_id": csv_doc_ids(seed)["outcomes"],
         "title": "Outcomes Data 2021-2025",
         "doc_type": "csv",
         "date": seed["demo_context"]["today"],
@@ -233,11 +325,11 @@ def write_outcomes_csv(seed: dict[str, Any]) -> dict[str, Any]:
         "generator": "generate_vault.py",
         "seed_sha256": seed_sha256(),
     }
-    path = VAULT_DIR / "prior-outcomes-data.csv"
+    path = VAULT_DIR / f"{csv_doc_ids(seed)['outcomes']}.csv"
     text = "\n".join(f"# {k}: {json_scalar(v)}" for k, v in front_matter.items()) + "\n" + buf.getvalue()
     path.write_text(text, encoding="utf-8")
     print(f"Wrote {path} (completers: {sum(completers_by_year)}/{prior['outcomes']['completers_target']} target)")
-    return {"doc_id": "prior-outcomes-data", "path": str(path.relative_to(REPO_ROOT)), **front_matter}
+    return {"doc_id": csv_doc_ids(seed)["outcomes"], "path": str(path.relative_to(REPO_ROOT)), **front_matter}
 
 
 @dataclass
@@ -518,13 +610,22 @@ def update_manifest(entries: list[dict[str, Any]]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--seed", help="path to a scenario seed (default: harrow_creek.yaml)")
+    parser.add_argument("--vault", help="output directory (default: data/vault)")
     parser.add_argument("--only", help="regenerate a single doc_id")
     parser.add_argument("--force", action="store_true", help="regenerate all documents")
     parser.add_argument("--csv-only", action="store_true", help="generate only the deterministic CSV documents")
     args = parser.parse_args()
 
+    if args.seed or args.vault:
+        seed_path = Path(args.seed) if args.seed else SEED_PATH
+        vault_dir = Path(args.vault) if args.vault else (REPO_ROOT / "data" / "scenarios" / seed_path.stem)
+        set_scenario(seed_path, vault_dir)
+        print(f"Scenario: {seed_path.name} -> {vault_dir}")
+
     VAULT_DIR.mkdir(parents=True, exist_ok=True)
     seed = load_seed()
+    specs = narrative_specs(seed)
 
     entries: list[dict[str, Any]] = []
 
@@ -548,7 +649,7 @@ def main() -> int:
         return 0
 
     client = _drafter_client()
-    for spec in NARRATIVE_DOCS:
+    for spec in specs:
         if args.only and args.only != spec.doc_id:
             continue
         dest = VAULT_DIR / f"{spec.doc_id}.md"
