@@ -1228,3 +1228,90 @@ new modules. `DEMO_CENTER_INTEGRATION.md` records which modes need network (one 
 SearXNG interaction with the guard.
 
 208 tests.
+
+---
+
+## Phase 22 -- sample inputs, real funder data, and typed profiles (2026-09-19)
+
+Reported after hands-on testing: the modes work but there is almost nothing to test them
+*with*. Accurate, and structural — Story reads the shipped `data/vault/`, while Discover,
+Explore and Grade all read `runtime/sessions/`, which ships empty. Every input used to validate
+those three during development was a file written by hand and never committed.
+
+### Samples
+
+`data/samples/manifest.json` plus `GET /api/samples` and `POST /api/samples/{id}/load`, and a
+"Load a sample" picker in each mode. Six sets: Harrow Creek's institutional documents for
+Discover, three real solicitations for Explore, and two contrasting proposals for Grade.
+
+The manifest **references** files already in the repo rather than copying them, so there is one
+copy of each document and one provenance row. Loading two samples into one session combines
+them, matching how uploads already behave.
+
+### Real funder data
+
+`scripts/fetch_samples.py`, following `fetch_solicitation.py`'s discipline — fetch, convert,
+verify by grep, record source URL, retrieval date and sha256. Ships a real current NIH
+announcement, a real posted grants.gov opportunity, and a real *funded* NSF award abstract.
+
+The first NIH document fetched was **expired** — NIH serves retired announcements at the same
+URL with an "Expired" title prefix. That is exactly the "nobody should present a dead
+opportunity as live" risk, so the fetcher now refuses an expired document rather than labelling
+it, and the sample was moved to a current announcement.
+
+### Typed profiles
+
+A form in Explore and Discover writing `POST /api/session/profile`, which renders the fields as
+Markdown into the session's `documents/`. Deliberately a **document**, not run configuration:
+BM25 indexes it, the agent cites it as `[[profile]]`, `verify_citations` and `check_claims`
+apply to claims resting on it, and the egress guard's `SessionCorpus` picks it up — so typed
+research descriptions are contained exactly as uploaded ones are.
+
+Real institution names are accepted here and the UI says so. That is not a contradiction of the
+synthetic-institution rule: `validate_vault.py` enforces that over `data/vault/` at build time
+and never sees session data. Verified with a real university name in the form.
+
+### The vocabulary was too small for actual research
+
+Typing a materials lab's profile showed `neutron characterization` being refused — a public
+field name, blocked because the hand lexicon only had 372 broad terms. Discover would have been
+useless to exactly the people it is for.
+
+`build_vocabulary.py` now also harvests NIH RePORTER's project index terms and NSF programme
+names: **1,295 entries to 28,981**. Recall on a spread of real research language went to 6/6.
+Containment was re-verified, because expanding an allowlist 22x is precisely when it would
+break: all 35 egress tests pass, and institution names, PI names, project names and award
+numbers are still refused.
+
+### Two bugs the samples found
+
+**An unquoted front-matter date killed an entire run.** YAML parses `date: 2026-09-19` into a
+`datetime.date`, which travelled as far as the tool result and failed with "Object of type date
+is not JSON serializable". The vault's own documents quote their dates; an uploaded or typed one
+cannot be relied on to. Front matter is now coerced to JSON-safe scalars in the loader — a
+visitor's document must not be able to end a run by being ordinary Markdown.
+
+**Grading checked a submission against the wrong institution's records.** Running Grade on the
+real SUNY Binghamton award, the corpus was still Harrow Creek's vault, so `check_claims`
+compared a real award's figures against a fictional college's documents and reported "wrong
+institution cited for prior award" as a contradiction — confident nonsense about the demo's own
+unrelated scenario. Grade now reads session documents when they are supplied, and the flawed
+SATP sample ships the six institutional records its claims are checked against.
+
+That fix also resolved the claim-check recall gap logged in Phase 20. Against the full
+24-document vault, BM25 never surfaced the prior-outcomes chunk for the "120 completers"
+sentence and it came back `unverifiable`. Against the six records that actually belong to the
+submission it lands every time:
+
+> *"We graduated 120 completers against a target of 120"* — **contradicted**: the prior
+> evaluation report explicitly documents only 84 completers.
+
+Recall for claim checking depends on the corpus being the *right records*, not a large vault.
+
+### Verified
+
+Discover driven from the sample button alone, no hand-made files: 240 s, 7 searches, 62
+opportunities retrieved, 4 proposed across NSF/EPA/USDA, profile citing 7 of the 8 sample
+documents, 8 generic terms out, and institution, PI, award id and project name all contained.
+Grade on the flawed sample: all three planted contradictions caught plus both deterministic
+budget findings. 226 tests.

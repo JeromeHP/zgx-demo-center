@@ -170,10 +170,18 @@ def _institution_name() -> str:
 def _vault_dir_for(mode: str, session_id: str | None) -> Path:
     """The corpus the agent searches.
 
-    Discover swaps in the institution's uploaded documents. Explore does NOT: its
-    upload is the *solicitation*, and the institution's evidence remains the shipped
-    vault. Explore used to swap the vault instead, which is why uploading a
-    solicitation never changed the requirements the agent worked to.
+    Discover swaps in the institution's uploaded documents. Explore does NOT by
+    default: its upload is the *solicitation*, and the institution's evidence remains
+    the shipped vault. Explore used to swap the vault instead, which is why uploading
+    a solicitation never changed the requirements the agent worked to.
+
+    Grade matters most here. The claim check compares a submission's figures against
+    "the institution's own records", so those records have to *belong to the
+    submission*. Grading a real SUNY Binghamton award while the corpus was Harrow
+    Creek's vault produced confident nonsense -- it reported "wrong institution cited
+    for prior award" as a contradiction, when the only thing contradicted was the
+    demo's own unrelated scenario. Session documents when supplied; otherwise the
+    claim check finds nothing and honestly says so.
     """
     # Both modes use the session's `documents/` as the corpus when it has any.
     # Explore's upload is the solicitation, but a session may carry both -- and
@@ -181,7 +189,7 @@ def _vault_dir_for(mode: str, session_id: str | None) -> Path:
     # produces exactly what you would expect: a first live NIH run scored 1.0-2.5
     # because a community college's advanced-manufacturing evidence has nothing to
     # say about hearing research. Honest, and useless. Upload both and it works.
-    if mode in ("discover", "explore") and session_id:
+    if mode in ("discover", "explore", "grade") and session_id:
         docs = REPO_ROOT / "runtime" / "sessions" / session_id / "documents"
         if docs.is_dir() and any(p.is_file() for p in docs.iterdir()):
             return docs
@@ -809,6 +817,165 @@ async def explore_upload(
     files = sorted(p.name for p in target_dir.iterdir() if p.is_file())
     return {"session_id": session_id, "kind": kind, "filename": dest.name,
             "bytes": len(contents), "files": files}
+
+
+# -- typed institutional profile -------------------------------------------------
+
+
+class ProfileRequest(BaseModel):
+    """What a visitor types instead of producing a document first.
+
+    Real institution names are expected and fine here. `scripts/validate_vault.py`
+    enforces the synthetic-institution rule over `data/vault/` at build time only --
+    it never sees session data, so nothing about typing a real university's name
+    trips it. This text is also treated as the institution's own material by the
+    egress guard, meaning it can never leave the device as a search term.
+    """
+
+    institution: str = ""
+    institution_type: str = ""
+    unit: str = ""
+    research_areas: str = ""
+    investigators: str = ""
+    prior_awards: str = ""
+    facilities: str = ""
+    capacity: str = ""
+    constraints: str = ""
+
+
+_PROFILE_FIELDS = [
+    ("institution", "Institution"),
+    ("institution_type", "Institution type"),
+    ("unit", "Department, centre or unit"),
+    ("research_areas", "Research and programme areas"),
+    ("investigators", "Lead investigators"),
+    ("prior_awards", "Prior awards and outcomes"),
+    ("facilities", "Facilities and instrumentation"),
+    ("capacity", "Capacity and staffing"),
+    ("constraints", "Constraints and eligibility notes"),
+]
+
+
+def _render_profile(body: ProfileRequest) -> str:
+    title = body.institution.strip() or "Institution profile"
+    lines = [
+        "---",
+        f"title: {title} — profile",
+        "source: entered in the Grant Machine UI",
+        f"date: '{_now_iso()[:10]}'",
+        "---",
+        "",
+        f"# {title}",
+        "",
+    ]
+    for field, label in _PROFILE_FIELDS:
+        value = (getattr(body, field) or "").strip()
+        if not value:
+            continue
+        lines += [f"## {label}", "", value, ""]
+    return "\n".join(lines)
+
+
+@app.post("/api/session/profile")
+def save_profile(body: ProfileRequest, session_id: str | None = None) -> dict[str, Any]:
+    """Write a typed profile into the session as a citable Markdown document.
+
+    Deliberately a *document* rather than run configuration: put it where uploads go
+    and BM25 indexes it, the agent cites it as [[profile]] like any other source,
+    verify_citations and check_claims apply to claims resting on it, and the egress
+    guard's SessionCorpus picks it up so typed research descriptions are contained
+    exactly as uploaded ones are. Run configuration would get none of that.
+    """
+    if not any((getattr(body, field) or "").strip() for field, _ in _PROFILE_FIELDS):
+        raise HTTPException(400, "the profile is empty — fill in at least one field")
+
+    sessions_root = (REPO_ROOT / "runtime" / "sessions").resolve()
+    if session_id:
+        session_dir = (sessions_root / session_id).resolve()
+        if not str(session_dir).startswith(str(sessions_root) + "/"):
+            raise HTTPException(400, "unknown session_id")
+    else:
+        session_id = uuid.uuid4().hex[:12]
+        session_dir = sessions_root / session_id
+
+    target_dir = session_dir / "documents"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    text = _render_profile(body)
+    # Fixed name, so re-saving edits the profile rather than accumulating copies.
+    (target_dir / "profile.md").write_text(text, encoding="utf-8")
+
+    return {"session_id": session_id, "doc_id": "profile", "chars": len(text)}
+
+
+@app.get("/api/session/profile")
+def get_profile(session_id: str) -> dict[str, Any]:
+    """Read back a saved profile so the form can be re-opened and edited."""
+    path = REPO_ROOT / "runtime" / "sessions" / session_id / "documents" / "profile.md"
+    if not path.is_file():
+        raise HTTPException(404, "no profile saved for this session")
+    return {"session_id": session_id, "text": path.read_text(encoding="utf-8")}
+
+
+# -- sample inputs ---------------------------------------------------------------
+
+_SAMPLES_PATH = REPO_ROOT / "data" / "samples" / "manifest.json"
+
+
+def _load_samples() -> list[dict[str, Any]]:
+    if not _SAMPLES_PATH.is_file():
+        return []
+    try:
+        return json.loads(_SAMPLES_PATH.read_text(encoding="utf-8")).get("samples") or []
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+@app.get("/api/samples")
+def get_samples() -> dict[str, Any]:
+    """Sample inputs the UI can offer per mode.
+
+    Discover, Explore and Grade all read from `runtime/sessions/`, which ships empty --
+    so without these a visitor has nothing to try and no idea what a good input looks
+    like. File contents are not returned; the UI only needs the labels.
+    """
+    return {
+        "samples": [
+            {k: v for k, v in sample.items() if k != "files"} | {"file_count": len(sample.get("files") or [])}
+            for sample in _load_samples()
+        ]
+    }
+
+
+@app.post("/api/samples/{sample_id}/load")
+def load_sample(sample_id: str, session_id: str | None = None) -> dict[str, Any]:
+    """Copy a sample's files into a session, exactly as uploading them would."""
+    sample = next((s for s in _load_samples() if s.get("id") == sample_id), None)
+    if sample is None:
+        raise HTTPException(404, f"unknown sample: {sample_id}")
+
+    sessions_root = (REPO_ROOT / "runtime" / "sessions").resolve()
+    if session_id:
+        session_dir = (sessions_root / session_id).resolve()
+        if not str(session_dir).startswith(str(sessions_root) + "/"):
+            raise HTTPException(400, "unknown session_id")
+    else:
+        session_id = uuid.uuid4().hex[:12]
+        session_dir = sessions_root / session_id
+
+    loaded: list[str] = []
+    for entry in sample.get("files") or []:
+        # The manifest is a repo file, not user input, but it addresses the filesystem
+        # -- so it is still resolved and confined to data/ rather than trusted.
+        source = (REPO_ROOT / entry["path"]).resolve()
+        data_root = (REPO_ROOT / "data").resolve()
+        if not str(source).startswith(str(data_root) + "/") or not source.is_file():
+            raise HTTPException(500, f"sample {sample_id} references a file outside data/: {entry['path']}")
+        target_dir = session_dir / entry.get("kind", "documents")
+        target_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target_dir / source.name)
+        loaded.append(source.name)
+
+    return {"session_id": session_id, "sample_id": sample_id, "files": loaded}
 
 
 @app.post("/api/reset")

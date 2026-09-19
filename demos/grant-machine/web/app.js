@@ -66,6 +66,7 @@ const state = {
   discoverSessionId: null,
   exploreSessionId: null,
   gradeSessionId: null,
+  samples: [],
   opportunities: [],
   egress: [],
   scope: "quick",
@@ -687,6 +688,9 @@ async function resetAll(skipConfirm) {
   state.gradeSessionId = null;
   $("#grade-upload-status").textContent = "";
   $("#grade-sol-status").textContent = "";
+  $$("[data-sample-status]").forEach((el) => { el.textContent = ""; });
+  $$("[data-profile-status]").forEach((el) => { el.textContent = ""; });
+  $$("[data-profile]").forEach((el) => { el.value = ""; });
   $("#discover-upload-status").textContent = "";
   $("#upload-status").textContent = "";
   $("#intake-progress").hidden = true;
@@ -748,6 +752,10 @@ function init() {
   $("#run-summary-overlay").addEventListener("click", (e) => {
     if (e.target.id === "run-summary-overlay") $("#run-summary-overlay").hidden = true;
   });
+
+  $$(".btn-load-sample").forEach((b) => b.addEventListener("click", () => loadSample(b.dataset.mode)));
+  $$(".btn-save-profile").forEach((b) => b.addEventListener("click", () => saveProfile(b.dataset.mode)));
+  loadSampleList();
 
   // The egress pill opens the audit panel: seeing what left is the point of it.
   $("#pill-egress").addEventListener("click", () => switchTab("egress"));
@@ -1045,6 +1053,105 @@ function wireSingleUpload(zoneSel, inputSel, statusSel, kind, sessionKey) {
     if (e.dataTransfer.files.length) upload(e.dataTransfer.files[0]);
   });
   input.addEventListener("change", () => { if (input.files.length) upload(input.files[0]); });
+}
+
+// -- samples and typed profiles -----------------------------------------------
+
+// Each mode owns the session its uploads, samples and profile all land in, so a
+// sample and a typed profile combine rather than each starting a fresh session.
+const SESSION_KEY_BY_MODE = {
+  explore: "exploreSessionId",
+  discover: "discoverSessionId",
+  grade: "gradeSessionId",
+};
+
+async function loadSampleList() {
+  let samples = [];
+  try {
+    const resp = await fetch("/api/samples");
+    samples = (await resp.json()).samples || [];
+  } catch (e) {
+    return; // no samples endpoint: the pickers stay empty and uploading still works
+  }
+  state.samples = samples;
+  for (const [mode] of Object.entries(SESSION_KEY_BY_MODE)) {
+    const select = document.getElementById(`sample-select-${mode}`);
+    if (!select) continue;
+    const forMode = samples.filter((s) => (s.modes || []).includes(mode));
+    select.innerHTML = "";
+    if (!forMode.length) {
+      $(`[data-sample-mode="${mode}"]`).hidden = true;
+      continue;
+    }
+    for (const s of forMode) {
+      const opt = document.createElement("option");
+      opt.value = s.id;
+      // Say plainly which samples are real documents and which are invented.
+      opt.textContent = `${s.label}${s.synthetic === false ? " (real)" : ""}`;
+      opt.title = s.description || "";
+      select.appendChild(opt);
+    }
+  }
+}
+
+async function loadSample(mode) {
+  const select = document.getElementById(`sample-select-${mode}`);
+  const status = $(`[data-sample-status="${mode}"]`);
+  if (!select || !select.value) return;
+  const key = SESSION_KEY_BY_MODE[mode];
+  const sid = state[key];
+  status.textContent = "Loading…";
+  try {
+    const url = `/api/samples/${encodeURIComponent(select.value)}/load` +
+                (sid ? `?session_id=${encodeURIComponent(sid)}` : "");
+    const resp = await fetch(url, { method: "POST" });
+    if (!resp.ok) {
+      const body = await resp.json().catch(() => ({}));
+      status.textContent = `Could not load: ${body.detail || resp.status}`;
+      return;
+    }
+    const body = await resp.json();
+    state[key] = body.session_id;
+    const chosen = (state.samples || []).find((s) => s.id === body.sample_id);
+    status.textContent = `Loaded ${body.files.length} file(s) — ${chosen ? chosen.label : body.sample_id}. Press Start.`;
+  } catch (e) {
+    status.textContent = "Could not load the sample.";
+  }
+}
+
+async function saveProfile(mode) {
+  const form = document.getElementById(`profile-form-${mode}`);
+  const status = $(`[data-profile-status="${mode}"]`);
+  if (!form) return;
+  const payload = {};
+  for (const el of form.querySelectorAll("[data-profile]")) {
+    payload[el.dataset.profile] = el.value.trim();
+  }
+  if (!Object.values(payload).some(Boolean)) {
+    status.textContent = "Fill in at least one field.";
+    return;
+  }
+  const key = SESSION_KEY_BY_MODE[mode];
+  const sid = state[key];
+  status.textContent = "Saving…";
+  try {
+    const url = "/api/session/profile" + (sid ? `?session_id=${encodeURIComponent(sid)}` : "");
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!resp.ok) {
+      const body = await resp.json().catch(() => ({}));
+      status.textContent = `Could not save: ${body.detail || resp.status}`;
+      return;
+    }
+    const body = await resp.json();
+    state[key] = body.session_id;
+    status.textContent = "Saved on this device — the agent can cite it as [[profile]].";
+  } catch (e) {
+    status.textContent = "Could not save the profile.";
+  }
 }
 
 async function uploadSessionDocuments(fileList, mode) {

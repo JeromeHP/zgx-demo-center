@@ -453,3 +453,19 @@ img { max-width: 100%; }
 #grade-upload-zone:hover, #grade-upload-zone.dragover,
 #grade-sol-zone:hover, #grade-sol-zone.dragover { border-color: var(--accent); color: var(--text); }
 #grade-upload-status, #grade-sol-status { font-size: 0.78rem; color: var(--text-dim); margin-top: 6px; }
+
+/* -- sample pickers and the typed profile form (v2 Phase 4) -- */
+.sample-picker { margin-top: 10px; }
+.sample-picker label { display: block; font-size: 0.78rem; color: var(--text-dim); margin-bottom: 3px; }
+.sample-picker select { width: 100%; margin-bottom: 5px; }
+.sample-status, .profile-status { font-size: 0.78rem; color: var(--text-dim); margin-top: 5px; word-break: break-word; }
+
+.profile-form { margin-top: 10px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+.profile-form > summary { cursor: pointer; font-size: 0.82rem; color: var(--text); }
+.profile-form label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-top: 7px; }
+.profile-form input, .profile-form textarea {
+  width: 100%; margin-top: 2px; font: inherit; font-size: 0.8rem;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 4px; padding: 4px 6px; resize: vertical;
+}
+.profile-form .btn-save-profile { margin-top: 9px; }

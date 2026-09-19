@@ -1,0 +1,157 @@
+{
+  "note": "Sample inputs so Discover, Explore and Grade have something to run without the operator producing a document first. Entries reference files already in the repo wherever possible rather than duplicating them, so there is one copy of each document and one provenance row in DATA_SOURCES.md. Paths are relative to the repository root and are resolved under data/ only.",
+  "samples": [
+    {
+      "id": "discover-harrow-creek",
+      "label": "Harrow Creek Community College",
+      "modes": [
+        "discover",
+        "explore"
+      ],
+      "synthetic": true,
+      "description": "A rural two-year technician college: institutional profile, strategic plan, facilities, labour-market analysis, prior-award report and two faculty bios.",
+      "files": [
+        {
+          "path": "data/vault/inst-profile-2025.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/strategic-plan-2025-2030.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/facilities-equipment.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/labor-market-memo-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/prior-annual-report-2025.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/advisory-board-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/bio-okafor.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/bio-lindqvist.md",
+          "kind": "documents"
+        }
+      ]
+    },
+    {
+      "id": "explore-nsf-ate",
+      "label": "NSF 24-584 — Advanced Technological Education",
+      "modes": [
+        "explore",
+        "grade"
+      ],
+      "synthetic": false,
+      "source": "https://www.nsf.gov/funding/opportunities/ate-advanced-technological-education/nsf24-584/solicitation",
+      "description": "The real NSF ATE solicitation, uploaded rather than used as the built-in default — so you can watch the agent extract its requirements from scratch.",
+      "files": [
+        {
+          "path": "data/solicitation/nsf24-584.md",
+          "kind": "solicitation"
+        }
+      ]
+    },
+    {
+      "id": "grade-flawed-satp",
+      "label": "SATP proposal draft (contains deliberate errors)",
+      "modes": [
+        "grade"
+      ],
+      "synthetic": true,
+      "description": "A full proposal written to fail in specific ways — an over-cap budget, a fringe rate disagreeing with the rate agreement, outcomes figures its own institution's records contradict, marketing language, a vague evaluation plan. Ships with the institutional records needed to catch them.",
+      "files": [
+        {
+          "path": "data/samples/files/satp-proposal-draft.md",
+          "kind": "proposal"
+        },
+        {
+          "path": "data/vault/prior-outcomes-data.csv",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/prior-evaluation-report-2025.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/rate-agreement-fy2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/budget-satp-draft.csv",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/letter-northgate-2021.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/vault/inst-profile-2025.md",
+          "kind": "documents"
+        }
+      ]
+    },
+    {
+      "id": "explore-nih-nofo",
+      "label": "NIH PA-25-302 — a real, current NIH announcement",
+      "modes": [
+        "explore",
+        "grade"
+      ],
+      "synthetic": false,
+      "source": "https://grants.nih.gov/grants/guide/pa-files/PA-25-302.html",
+      "retrieved": "2026-09-19",
+      "description": "A real, current NIH notice of funding opportunity — a different agency, structure and vocabulary from NSF. Watch the agent extract its requirements from a document nobody configured it for.",
+      "files": [
+        {
+          "path": "data/samples/files/nih-nofo.md",
+          "kind": "solicitation"
+        }
+      ]
+    },
+    {
+      "id": "explore-epa-workforce",
+      "label": "EPA water infrastructure workforce — a real posted opportunity",
+      "modes": [
+        "explore"
+      ],
+      "synthetic": false,
+      "source": "https://grants.gov/search-results-detail/363657",
+      "retrieved": "2026-09-19",
+      "description": "A short real opportunity record from grants.gov. Useful for showing intake on something far smaller than a full solicitation.",
+      "files": [
+        {
+          "path": "data/samples/files/grants-gov-opportunity.md",
+          "kind": "solicitation"
+        }
+      ]
+    },
+    {
+      "id": "grade-real-award",
+      "label": "A real funded NSF award (no planted flaws)",
+      "modes": [
+        "grade"
+      ],
+      "synthetic": false,
+      "source": "https://www.nsf.gov/awardsearch/showAward?AWD_ID=2625516",
+      "retrieved": "2026-09-19",
+      "description": "A real NSF award abstract that actually won funding. No deliberate errors and no institutional records supplied — so the claim check reports its figures as unverifiable rather than inventing a verdict. It shows the grader is reading rather than reciting planted answers.",
+      "files": [
+        {
+          "path": "data/samples/files/nsf-funded-abstract.md",
+          "kind": "proposal"
+        }
+      ]
+    }
+  ]
+}

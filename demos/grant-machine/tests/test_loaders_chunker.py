@@ -130,3 +130,23 @@ def test_chunk_document_empty_returns_no_chunks(tmp_path):
     path.write_text("", encoding="utf-8")
     doc = load(path, doc_id="empty-doc")
     assert chunk_document(doc) == []
+
+
+def test_unquoted_front_matter_dates_do_not_break_json_serialization(tmp_path):
+    """YAML turns an unquoted `date: 2026-09-19` into a datetime.date, which travelled
+    as far as the tool result and then killed a whole run with "Object of type date is
+    not JSON serializable". A visitor's document must not be able to end a run by being
+    ordinary Markdown."""
+    import json
+
+    from app.ingest.loaders import load
+
+    path = tmp_path / "typed.md"
+    path.write_text(
+        "---\ntitle: A profile\ndate: 2026-09-19\nreviewed: 2025-01-02\ncount: 3\n---\n\n# Body\n\nText.\n",
+        encoding="utf-8",
+    )
+    doc = load(path)
+    assert doc.front_matter["date"] == "2026-09-19"
+    assert doc.front_matter["count"] == 3, "real scalars must survive untouched"
+    json.dumps(doc.front_matter)  # must not raise

@@ -65,6 +65,17 @@ def load(path: str | Path, doc_id: str | None = None) -> Document:
     raise LoaderError(f"{path}: unsupported file type {suffix!r}")
 
 
+def _json_safe(value: Any) -> Any:
+    """Front matter, reduced to types that survive json.dumps."""
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    return str(value)
+
+
 def _split_yaml_front_matter(raw: str) -> tuple[dict[str, Any], str]:
     if raw.startswith("---\n") or raw.startswith("---\r\n"):
         end = raw.find("\n---", 4)
@@ -75,7 +86,13 @@ def _split_yaml_front_matter(raw: str) -> tuple[dict[str, Any], str]:
                 fm = yaml.safe_load(fm_text) or {}
             except yaml.YAMLError:
                 fm = {}
-            return (fm if isinstance(fm, dict) else {}), body
+            # Coerce to JSON-safe scalars. YAML turns an unquoted `date: 2026-09-19`
+            # into a datetime.date, which travels as far as the tool result and then
+            # fails the whole run with "Object of type date is not JSON serializable".
+            # The vault's own documents quote their dates; an uploaded or typed one
+            # cannot be relied on to, and a visitor's document must not be able to end
+            # a run by being ordinary Markdown.
+            return (_json_safe(fm) if isinstance(fm, dict) else {}), body
     return {}, raw
 
 

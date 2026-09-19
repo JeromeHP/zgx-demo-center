@@ -107,8 +107,9 @@ class Vocabulary:
         taxonomy = vocab_dir / "taxonomy.json"
         if taxonomy.is_file():
             doc = json.loads(taxonomy.read_text(encoding="utf-8"))
-            for term in doc.get("field_terms", []):
-                entries.add(normalize(term))
+            for key in ("field_terms", "research_terms"):
+                for term in doc.get(key, []):
+                    entries.add(normalize(term))
             for values in (doc.get("taxonomy") or {}).values():
                 for value in values:
                     entries.add(normalize(value))

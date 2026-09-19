@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,6 +37,26 @@ TAXONOMY_PATH = VOCAB_DIR / "taxonomy.json"
 
 SEARCH2_URL = "https://api.grants.gov/v1/api/search2"
 FACET_KEYS = ("fundingCategories", "agencies", "eligibilities", "fundingInstruments")
+
+REPORTER_URL = "https://api.reporter.nih.gov/v2/projects/search"
+REPORTER_YEARS = [2022, 2023, 2024]
+REPORTER_PAGE = 100
+REPORTER_PAGES_PER_YEAR = 6
+
+# A hand lexicon of 372 broad field names was too coarse for real research groups:
+# a materials lab's "neutron characterization" was refused, which makes Discover
+# useless to exactly the people it is for. NIH RePORTER publishes the MeSH-style
+# indexing terms assigned to funded projects -- real, public, discipline-specific
+# research vocabulary, which is precisely the language a search term should be
+# allowed to use.
+#
+# Entries are filtered rather than taken wholesale. Very short tokens and bare
+# common words would inflate the token set that layer 2 of the egress guard checks
+# against, weakening a backstop for no retrieval benefit.
+_MIN_TERM_CHARS = 5
+_MAX_TERM_WORDS = 5
+_TERM_RE = re.compile(r"<([^<>]{3,80})>")
+_BAD_TERM_RE = re.compile(r"[^a-zA-Z0-9 \-'/]")
 
 
 def read_field_terms(path: Path = FIELD_TERMS_PATH) -> list[str]:
@@ -86,18 +107,97 @@ def fetch_taxonomy() -> dict[str, list[str]]:
     return taxonomy
 
 
+NSF_AWARDS_URL = "https://api.nsf.gov/services/v1/awards.json"
+NSF_PAGES = 12
+
+
+def fetch_nsf_programs() -> list[str]:
+    """NSF programme names, which are the taxonomy for everything NIH is not.
+
+    The RePORTER harvest is biomedical by construction, so on its own it leaves
+    physics, materials, engineering and geoscience thin. Programme names are
+    abbreviated and shouty in the API, so they are lowercased and the obvious
+    truncations dropped rather than taken as-is.
+    """
+    import httpx
+
+    collected: set[str] = set()
+    with httpx.Client(timeout=90.0) as client:
+        for page in range(1, NSF_PAGES + 1):
+            params = {"printFields": "fundProgramName", "rpp": 25, "offset": (page - 1) * 25 + 1}
+            try:
+                resp = client.get(NSF_AWARDS_URL, params=params)
+                resp.raise_for_status()
+                awards = (resp.json().get("response") or {}).get("award") or []
+            except Exception as exc:  # noqa: BLE001
+                print(f"  ! NSF awards page {page}: {exc}", file=sys.stderr)
+                break
+            if not awards:
+                break
+            for award in awards:
+                name = (award.get("fundProgramName") or "").strip().lower()
+                # The API truncates long names mid-word; a fragment is not a term.
+                if not name or len(name) < _MIN_TERM_CHARS or _BAD_TERM_RE.search(name):
+                    continue
+                if len(name.split()) > _MAX_TERM_WORDS or name.endswith(("&", "-", ",")):
+                    continue
+                collected.add(name)
+    return sorted(collected)
+
+
+def fetch_research_terms() -> list[str]:
+    """Harvest research vocabulary from NIH RePORTER's public project index.
+
+    Best-effort: a failure here leaves the committed field lexicon in place rather
+    than failing the build, because this is a recall improvement and not a
+    correctness requirement.
+    """
+    import httpx
+
+    collected: set[str] = set()
+    with httpx.Client(timeout=90.0) as client:
+        for year in REPORTER_YEARS:
+            for page in range(REPORTER_PAGES_PER_YEAR):
+                body = {
+                    "criteria": {"fiscal_years": [year]},
+                    "include_fields": ["Terms"],
+                    "offset": page * REPORTER_PAGE,
+                    "limit": REPORTER_PAGE,
+                }
+                try:
+                    resp = client.post(REPORTER_URL, json=body)
+                    resp.raise_for_status()
+                    results = resp.json().get("results") or []
+                except Exception as exc:  # noqa: BLE001
+                    print(f"  ! RePORTER {year} page {page}: {exc}", file=sys.stderr)
+                    break
+                if not results:
+                    break
+                for item in results:
+                    for raw in _TERM_RE.findall(item.get("terms") or ""):
+                        term = raw.strip().lower()
+                        if len(term) < _MIN_TERM_CHARS or len(term.split()) > _MAX_TERM_WORDS:
+                            continue
+                        if _BAD_TERM_RE.search(term):
+                            continue
+                        collected.add(term)
+    return sorted(collected)
+
+
 def build(offline: bool) -> dict[str, Any]:
     field_terms = read_field_terms()
 
     if offline:
         existing = json.loads(TAXONOMY_PATH.read_text(encoding="utf-8")) if TAXONOMY_PATH.is_file() else {}
         taxonomy = existing.get("taxonomy", {})
+        research_terms = existing.get("research_terms", [])
         fetched_at = existing.get("fetched_at")
         source = existing.get("source")
     else:
         taxonomy = fetch_taxonomy()
+        research_terms = sorted(set(fetch_research_terms()) | set(fetch_nsf_programs()))
         fetched_at = datetime.now(timezone.utc).isoformat()
-        source = SEARCH2_URL
+        source = f"{SEARCH2_URL} + {REPORTER_URL}"
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -105,6 +205,7 @@ def build(offline: bool) -> dict[str, Any]:
         "fetched_at": fetched_at,
         "field_terms_sha256": hashlib.sha256(FIELD_TERMS_PATH.read_bytes()).hexdigest(),
         "field_terms": field_terms,
+        "research_terms": research_terms,
         "taxonomy": taxonomy,
     }
 
@@ -124,9 +225,10 @@ def main() -> int:
     TAXONOMY_PATH.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     counts = {k: len(v) for k, v in doc["taxonomy"].items()}
-    total = len(doc["field_terms"]) + sum(counts.values())
+    total = len(doc["field_terms"]) + len(doc["research_terms"]) + sum(counts.values())
     print(f"Wrote {TAXONOMY_PATH.relative_to(REPO_ROOT)}")
-    print(f"  field terms : {len(doc['field_terms'])}")
+    print(f"  field terms   : {len(doc['field_terms'])}")
+    print(f"  research terms: {len(doc['research_terms'])}")
     for key, n in counts.items():
         print(f"  {key:<20}: {n}")
     print(f"  total entries: {total}")

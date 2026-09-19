@@ -116,6 +116,30 @@
         <span>Otherwise the built-in Harrow Creek vault is used as evidence</span>
       </div>
       <div id="explore-docs-status" role="status"></div>
+      <div class="sample-picker" data-sample-mode="explore">
+        <label for="sample-select-explore">Or load a sample</label>
+        <select id="sample-select-explore"></select>
+        <button type="button" class="btn btn-load-sample" data-mode="explore">Load</button>
+        <div class="sample-status" data-sample-status="explore" role="status"></div>
+      </div>
+      <details class="profile-form" id="profile-form-explore">
+        <summary>Or type your institution's details</summary>
+        <p class="privacy-note">
+          Real names are fine here. This text is saved on this device as a document the agent can
+          cite &mdash; and like an uploaded file, it can never leave as a search term.
+        </p>
+        <label>Institution<input type="text" data-profile="institution" placeholder="e.g. Midland State University"></label>
+        <label>Type<input type="text" data-profile="institution_type" placeholder="e.g. Public R1 research university"></label>
+        <label>Department, centre or unit<input type="text" data-profile="unit"></label>
+        <label>Research and programme areas<textarea data-profile="research_areas" rows="2" placeholder="e.g. coastal resilience, remote sensing, hydrology"></textarea></label>
+        <label>Lead investigators<textarea data-profile="investigators" rows="2"></textarea></label>
+        <label>Prior awards and outcomes<textarea data-profile="prior_awards" rows="2"></textarea></label>
+        <label>Facilities and instrumentation<textarea data-profile="facilities" rows="2"></textarea></label>
+        <label>Capacity and staffing<textarea data-profile="capacity" rows="2"></textarea></label>
+        <label>Constraints and eligibility notes<textarea data-profile="constraints" rows="2"></textarea></label>
+        <button type="button" class="btn btn-save-profile" data-mode="explore">Save profile</button>
+        <div class="profile-status" data-profile-status="explore" role="status"></div>
+      </details>
       <p class="privacy-note">
         The agent reads the solicitation and extracts its requirements, keeping only those it can
         quote verbatim from your document. It then works to <em>those</em> requirements instead of
@@ -130,6 +154,30 @@
         <span>Strategic plans, CVs, prior awards, capability statements</span>
       </div>
       <div id="discover-upload-status" role="status"></div>
+      <div class="sample-picker" data-sample-mode="discover">
+        <label for="sample-select-discover">Or load a sample</label>
+        <select id="sample-select-discover"></select>
+        <button type="button" class="btn btn-load-sample" data-mode="discover">Load</button>
+        <div class="sample-status" data-sample-status="discover" role="status"></div>
+      </div>
+      <details class="profile-form" id="profile-form-discover">
+        <summary>Or type your institution's details</summary>
+        <p class="privacy-note">
+          Real names are fine here. This text is saved on this device as a document the agent can
+          cite &mdash; and like an uploaded file, it can never leave as a search term.
+        </p>
+        <label>Institution<input type="text" data-profile="institution" placeholder="e.g. Midland State University"></label>
+        <label>Type<input type="text" data-profile="institution_type" placeholder="e.g. Public R1 research university"></label>
+        <label>Department, centre or unit<input type="text" data-profile="unit"></label>
+        <label>Research and programme areas<textarea data-profile="research_areas" rows="2" placeholder="e.g. coastal resilience, remote sensing, hydrology"></textarea></label>
+        <label>Lead investigators<textarea data-profile="investigators" rows="2"></textarea></label>
+        <label>Prior awards and outcomes<textarea data-profile="prior_awards" rows="2"></textarea></label>
+        <label>Facilities and instrumentation<textarea data-profile="facilities" rows="2"></textarea></label>
+        <label>Capacity and staffing<textarea data-profile="capacity" rows="2"></textarea></label>
+        <label>Constraints and eligibility notes<textarea data-profile="constraints" rows="2"></textarea></label>
+        <button type="button" class="btn btn-save-profile" data-mode="discover">Save profile</button>
+        <div class="profile-status" data-profile-status="discover" role="status"></div>
+      </details>
       <p class="privacy-note">
         These files stay on this device. They are deleted when the session is reset, are never
         added to the shipped vault, and are never sent anywhere &mdash; only generic published
@@ -151,6 +199,12 @@
         <span>Otherwise the built-in NSF 24-584 requirements are used</span>
       </div>
       <div id="grade-sol-status" role="status"></div>
+      <div class="sample-picker" data-sample-mode="grade">
+        <label for="sample-select-grade">Or load a sample</label>
+        <select id="sample-select-grade"></select>
+        <button type="button" class="btn btn-load-sample" data-mode="grade">Load</button>
+        <div class="sample-status" data-sample-status="grade" role="status"></div>
+      </div>
       <p class="privacy-note">
         The agent scores each section as a panel would, and rules on every requirement &mdash;
         it cannot finish leaving any unruled, because a skipped requirement reads as compliant.
