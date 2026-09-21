@@ -1579,3 +1579,42 @@ current mode**: Story uses the vault and the solicitation; Discover and Grade us
 scenario's vault only until documents are uploaded, after which the uploads are the
 corpus and the scenario supplies the requirements alone. That last case is where the
 picker really did do almost nothing, and it now says so.
+
+## Phase 22 — the browser was running a different build
+
+Both fixes from Phase 21 were reported as not working. They were in the repo, in the
+served files, and verified in a headless browser against the same process the operator
+was using. The server access log settled it:
+
+```
+100.106.26.18 - "GET /?v=1790011416442"     200
+100.106.26.18 - "GET /api/config/public"    200
+100.106.26.18 - "GET /api/network"          200
+100.106.26.18 - "GET /api/samples"          200
+```
+
+No `GET /api/scenarios`. No `GET /app.js`. The operator's browser was running an
+`app.js` from **before the scenario picker existed** — it fetched `/api/samples` because
+that code was in its copy, and never fetched `/api/scenarios` because that code was not.
+
+The Demo Center loads `/?v=<timestamp>`, so index.html was always fresh. `app.js` and
+`styles.css` are referenced as bare relative paths and were served with **no cache
+headers at all**, so the browser reused them without revalidating. The markup had the
+dropdown; the code that fills it did not. Every symptom followed: an inert picker, and
+a trace that still called `scrollIntoView` and dragged the viewport down.
+
+From the server the two builds were indistinguishable, which is the part worth fixing:
+
+- The UI is served `no-store` now — a handful of small files over loopback or a LAN,
+  where caching buys nothing and costs a whole class of phantom bug.
+- `GET /` stamps the asset URLs with a build id (git sha + newest UI mtime), so a copy
+  cached before that header existed cannot be reused either.
+- `GET /api/build` reports it, and the footer shows the build **this browser is
+  running** — turning red with "STALE, reload" when it disagrees with the server.
+
+Three tests, the first verified by turning caching back on and watching it fail.
+
+The lesson is not about caching. Every check ran against files on disk or a browser
+started fresh for the test, so none of them could see what the operator's browser was
+actually executing — the same shape as the vacuous gates in Phase 20: a check that
+passes because it is looking at the wrong thing.

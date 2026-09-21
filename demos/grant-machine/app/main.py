@@ -1201,8 +1201,76 @@ def play_replay(name: str, body: PlayReplayRequest) -> dict[str, str]:
 # -- static UI (mounted last so it never shadows an /api route) ----------------
 
 _web_dir = REPO_ROOT / "web"
+
+
+def _asset_build_id() -> str:
+    """A token that changes whenever the UI files change.
+
+    The git sha is not enough on its own: during development the files change
+    without a commit, and a browser holding a stale app.js is exactly the failure
+    this exists to prevent.
+    """
+    stamp = 0.0
+    if _web_dir.is_dir():
+        for path in sorted(_web_dir.rglob("*")):
+            if path.is_file():
+                stamp = max(stamp, path.stat().st_mtime)
+    return f"{_git_short_sha()}-{int(stamp)}"
+
+
+class _NoStoreStatic(StaticFiles):
+    """Serve the UI with caching off.
+
+    A demo box had the Demo Center loading `/?v=<timestamp>`, so index.html was always
+    fresh -- while `app.js` and `styles.css`, referenced as bare relative paths with no
+    cache headers at all, were served from the browser's cache and never revalidated.
+    The operator's browser was running a build from before the scenario picker existed:
+    the markup had the dropdown, the code that fills it did not. Two separate "you
+    didn't fix it" reports came out of that, and from the server the two builds are
+    indistinguishable.
+
+    These are a handful of small files over loopback or a LAN. There is nothing to gain
+    by caching them and a whole class of phantom bug to lose.
+    """
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Any:
+        response = super().file_response(*args, **kwargs)
+        response.headers["cache-control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["pragma"] = "no-cache"
+        return response
+
+
+@app.get("/", include_in_schema=False)
+def index() -> Response:
+    """index.html with the asset URLs version-stamped.
+
+    no-store above fixes every future load; this also defeats anything holding a copy
+    from before it -- the browser cannot reuse a cached `app.js` when the page asks for
+    `app.js?v=<build>`.
+    """
+    path = _web_dir / "index.html"
+    if not path.is_file():
+        raise HTTPException(404, "UI not installed")
+    build = _asset_build_id()
+    html = path.read_text(encoding="utf-8")
+    html = html.replace('href="styles.css"', f'href="styles.css?v={build}"')
+    html = html.replace('src="app.js"', f'src="app.js?v={build}"')
+    return Response(
+        html,
+        media_type="text/html",
+        headers={"cache-control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
+
+
+@app.get("/api/build", include_in_schema=False)
+def build_info() -> dict[str, str]:
+    """What the server is serving, so "which build is that browser running?" has an
+    answer without guessing."""
+    return {"build": _asset_build_id(), "version": _git_short_sha()}
+
+
 if _web_dir.is_dir():
-    app.mount("/", StaticFiles(directory=str(_web_dir), html=True), name="web")
+    app.mount("/", _NoStoreStatic(directory=str(_web_dir), html=True), name="web")
 
 
 def main() -> None:

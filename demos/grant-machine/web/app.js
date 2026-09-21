@@ -795,6 +795,7 @@ function init() {
     state.scenario = e.target.value;
     describeScenario();
   });
+  showBuild();
   loadScenarioList();
 
   $$(".btn-load-sample").forEach((b) => b.addEventListener("click", () => loadSample(b.dataset.mode)));
@@ -1110,6 +1111,21 @@ const SESSION_KEY_BY_MODE = {
   discover: "discoverSessionId",
   grade: "gradeSessionId",
 };
+
+async function showBuild() {
+  // Compare what this page was served with against what the server has now. They
+  // differ only when a cached copy of app.js is in play, which is invisible otherwise.
+  const el = $("#footer-build");
+  if (!el) return;
+  const loaded = (document.querySelector('script[src*="app.js"]')?.getAttribute("src") || "").split("v=")[1] || "unstamped";
+  try {
+    const { build } = await (await fetch("/api/build")).json();
+    el.textContent = build === loaded ? `build ${build}` : `build ${loaded} — STALE (server has ${build}), reload`;
+    if (build !== loaded) el.style.color = "var(--danger)";
+  } catch (e) {
+    el.textContent = `build ${loaded}`;
+  }
+}
 
 async function loadScenarioList() {
   try {

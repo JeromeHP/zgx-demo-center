@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -230,3 +231,52 @@ def test_no_scenario_inherits_another_scenarios_partner_names():
         for other, other_names in seen.items():
             if other != sid:
                 assert not (names & other_names), f"{sid} and {other} share partner names"
+
+
+# -- a stale UI must not be possible --------------------------------------------------
+# The Demo Center loads `/?v=<timestamp>`, so index.html was always fresh while app.js
+# and styles.css -- bare relative paths, no cache headers -- came from the browser cache
+# and were never revalidated. The operator's browser ran a build from before the
+# scenario picker existed: the markup had the dropdown, the code that fills it did not.
+# From the server the two builds were indistinguishable.
+
+
+def test_the_ui_is_served_uncached():
+    from fastapi.testclient import TestClient
+
+    import app.main as main
+
+    with TestClient(main.app) as client:
+        page = client.get("/")
+        assert page.status_code == 200
+        assert "no-store" in page.headers.get("cache-control", "")
+        asset = client.get("/app.js")
+        assert asset.status_code == 200
+        assert "no-store" in asset.headers.get("cache-control", ""), \
+            "a cached app.js is a bug the server cannot see and the operator cannot diagnose"
+
+
+def test_asset_urls_carry_the_build_id():
+    from fastapi.testclient import TestClient
+
+    import app.main as main
+
+    with TestClient(main.app) as client:
+        html = client.get("/").text
+        build = client.get("/api/build").json()["build"]
+        assert f"app.js?v={build}" in html
+        assert f"styles.css?v={build}" in html
+
+
+def test_the_build_id_changes_when_the_ui_changes(tmp_path, monkeypatch):
+    import app.main as main
+
+    before = main._asset_build_id()
+    target = main._web_dir / "app.js"
+    original = target.stat()
+    try:
+        target.touch()
+        assert main._asset_build_id() != before, \
+            "an edited UI must produce a new build id, or the stamp cannot bust anything"
+    finally:
+        os.utime(target, (original.st_atime, original.st_mtime))
