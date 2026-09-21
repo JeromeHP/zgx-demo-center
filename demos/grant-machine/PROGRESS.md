@@ -1537,3 +1537,45 @@ commit exactly what a successful one did.
 Six scenarios, selectable in every mode. 243 tests. Verified live end to end: an Ashgrove Story
 run failed citation verification on v1 (a `[[NEEDS INPUT: ...]]` placeholder the old gate could
 not see), revised, and passed v2 with 16 verified citations.
+
+## Phase 21 — the page was the scroll container
+
+Two reports: the Institution picker "does nothing", and the view is dragged back down to
+the newest reasoning step, so the token counter cannot be read while the agent works.
+
+The second one is a real bug with a single cause. `#control`, `#trace` and `#outputs`
+all declared `overflow-y: auto`, but nothing bounded their height — so none of them
+ever scrolled and the **document** grew instead. Every consequence followed from that:
+
+- `card.scrollIntoView()` scrolls *every* scrollable ancestor, the window included, so
+  each new trace card yanked the viewport down to the tail.
+- The header went with it, which is why the token counter was unreachable.
+- The "at the bottom?" check listened to `#trace`, which never scrolled — so
+  `traceAutoScroll` was permanently true and **Jump to live never appeared**. The escape
+  hatch had been there all along and could not fire.
+
+The desktop layout is now pinned to the viewport (`body` flex column, `overflow: hidden`,
+columns `min-height: 0`), so the header and footer stay put and each column scrolls
+itself; below 1280px it reverts to one column and normal document scrolling. Trace
+autoscroll moves `#trace.scrollTop` and nothing else. Verified against a live streaming
+run: scrolled to the top of the trace, then 30 seconds and seven cards later the trace
+was still at the top, the window had not moved, Jump to live was showing, and the token
+counter was visible and still counting (55,085 → 109,706).
+
+Three static gates now guard it, each verified by reintroducing the bug and watching
+them fail: the columns must be bounded, `.scrollIntoView(` must not appear in `app.js`,
+and every autoscroll call must be guarded by `traceAutoScroll`.
+
+### The picker
+
+It works. Driven in a real headless browser — select Vantcross, press Start — the run is
+created with `scenario: "vantcross"` and its 85 requirements. What was missing was any
+*confirmation*: the scenario card and note changed, but the page-scroll bug meant the
+control column scrolled away, and the footer went on attributing NSF 24-584 whatever was
+selected — a false attribution under a synthetic solicitation, not just a stale string.
+
+Now the footer follows the scenario, and the note says what the choice governs **in the
+current mode**: Story uses the vault and the solicitation; Discover and Grade use the
+scenario's vault only until documents are uploaded, after which the uploads are the
+corpus and the scenario supplies the requirements alone. That last case is where the
+picker really did do almost nothing, and it now says so.

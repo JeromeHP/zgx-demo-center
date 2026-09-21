@@ -83,6 +83,10 @@ const state = {
   runStartedAt: null,
   isReplay: false,
   traceAutoScroll: true,
+  // Whether THIS session has institution documents, per mode. Not the same as having a
+  // session id: an Explore session usually holds only a solicitation, which does not
+  // displace the scenario's vault.
+  hasDocuments: { explore: false, discover: false, grade: false },
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -222,11 +226,21 @@ function appendStepCard(kindLabel, kindClass, text, reasoningText) {
   }
   feed.appendChild(card);
   if (state.traceAutoScroll) {
-    card.scrollIntoView({ block: "end" });
+    stickTraceToBottom();
   } else {
     $("#jump-to-live").hidden = false;
   }
   return card;
+}
+
+// scrollIntoView() scrolls EVERY scrollable ancestor, the window included. With the
+// page itself scrolling (see styles.css), that dragged the viewport back down to the
+// newest card every time one arrived, so nothing above it -- the token counter, the run
+// controls -- could be read while the agent was working. Scroll the trace column and
+// nothing else.
+function stickTraceToBottom() {
+  const trace = $("#trace");
+  trace.scrollTop = trace.scrollHeight;
 }
 
 let pendingReasoningCard = null;
@@ -240,6 +254,9 @@ function handleThinkingDelta(e) {
   } else {
     const r = pendingReasoningCard.querySelector(".reasoning");
     if (r) r.textContent = pendingReasoningText;
+    // A reasoning card grows for as long as the model thinks. Following it is only
+    // right if the reader has not scrolled away.
+    if (state.traceAutoScroll) stickTraceToBottom();
   }
 }
 
@@ -703,6 +720,8 @@ async function resetAll(skipConfirm) {
   state.discoverSessionId = null;
   state.exploreSessionId = null;
   state.gradeSessionId = null;
+  state.hasDocuments = { explore: false, discover: false, grade: false };
+  describeScenario();
   $("#grade-upload-status").textContent = "";
   $("#grade-sol-status").textContent = "";
   $$("[data-sample-status]").forEach((el) => { el.textContent = ""; });
@@ -754,6 +773,7 @@ function init() {
     // the other reads whatever sections the submission actually has.
     $("#scope-group").hidden = ["replay", "discover", "grade"].includes(state.mode);
     $("#scenario-group").hidden = state.mode === "replay";
+    describeScenario();
     // Start's own click handler already dispatches to playReplay() vs startRun()
     // based on state.mode, so it stays visible in every mode.
     if (state.mode === "replay") loadReplayList();
@@ -800,7 +820,7 @@ function init() {
   $("#jump-to-live").addEventListener("click", () => {
     state.traceAutoScroll = true;
     $("#jump-to-live").hidden = true;
-    $("#trace-feed").lastElementChild?.scrollIntoView({ block: "end" });
+    stickTraceToBottom();
   });
 
   // citation / evidence chips open the source drawer
@@ -1062,6 +1082,8 @@ function wireSingleUpload(zoneSel, inputSel, statusSel, kind, sessionKey) {
       }
       const body = await resp.json();
       state[sessionKey] = body.session_id;
+      if (kind === "documents") state.hasDocuments[state.mode] = true;
+      describeScenario(); // the note says which corpus a run will use; uploads change that
       status.textContent = `${body.filename} ready.`;
     } catch (e) {
       status.textContent = "Upload failed.";
@@ -1115,17 +1137,44 @@ async function loadScenarioList() {
 function describeScenario() {
   const sc = state.scenarios.find((x) => x.id === state.scenario);
   if (!sc) return;
-  $("#scenario-note").textContent =
-    `${sc.type} · ${sc.documents} documents · ` +
-    (sc.solicitation_is_real ? "real solicitation" : "synthetic solicitation");
   const card = $("#scenario-card-text");
   if (card) {
+    // The description may or may not end in a period; adding one unconditionally
+    // produced "...solicitation.. Applying to".
+    const desc = (sc.description || "").replace(/\s*\.\s*$/, "");
     card.textContent =
-      `${sc.label} (fictional) — ${sc.description}. ` +
+      `${sc.label} (fictional) — ${desc}. ` +
       (sc.solicitation_is_real
         ? "Applying to a real, public solicitation."
         : "Applying to a synthetic solicitation written for this scenario.");
   }
+
+  // Only Harrow Creek applies to the real NSF 24-584. Leaving NSF named in the footer
+  // under a synthetic solicitation attributes a document to an agency that did not
+  // write it.
+  const footer = $("#footer-solicitation");
+  if (footer) {
+    footer.textContent = sc.solicitation_is_real
+      ? "Solicitation text: NSF 24-584 (U.S. Government work) · Not affiliated with or endorsed by NSF"
+      : "Solicitation: synthetic, written for this scenario";
+  }
+
+  // Say what the choice governs in the mode the user is actually in. The picker was
+  // reported as doing nothing, and in Discover and Grade with documents uploaded that
+  // was close to true: the session's documents are the corpus, and the scenario only
+  // supplies the requirements to work to.
+  const uploaded = state.hasDocuments[state.mode];
+  const base = `${sc.type} · ${sc.documents} documents · ` +
+    (sc.solicitation_is_real ? "real solicitation" : "synthetic solicitation");
+  let scopeNote;
+  if (state.mode === "story") {
+    scopeNote = "Story runs use this institution's vault and its solicitation.";
+  } else if (uploaded) {
+    scopeNote = "Your uploaded documents are the corpus for this run; this institution supplies the solicitation only.";
+  } else {
+    scopeNote = "No documents uploaded yet, so this institution's vault is the corpus.";
+  }
+  $("#scenario-note").textContent = `${base} — ${scopeNote}`;
 }
 
 async function loadSampleList() {
@@ -1175,6 +1224,8 @@ async function loadSample(mode) {
     }
     const body = await resp.json();
     state[key] = body.session_id;
+    if ((body.kinds || []).includes("documents")) state.hasDocuments[mode] = true;
+    describeScenario();
     const chosen = (state.samples || []).find((s) => s.id === body.sample_id);
     status.textContent = `Loaded ${body.files.length} file(s) — ${chosen ? chosen.label : body.sample_id}. Press Start.`;
   } catch (e) {
@@ -1244,6 +1295,8 @@ async function uploadSessionDocuments(fileList, mode) {
       }
       const body = await resp.json();
       state[sessionKey] = body.session_id;
+      state.hasDocuments[mode] = true;
+      describeScenario(); // the note says which corpus a run will use; uploads change that
       uploaded = body.files || uploaded.concat(file.name);
     } catch (e) {
       status.textContent = `${file.name} failed to upload.`;

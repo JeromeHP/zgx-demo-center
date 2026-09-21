@@ -49,6 +49,20 @@ html, body {
   line-height: 1.45;
 }
 
+/* The three columns declared `overflow-y: auto` but had no bounded height, so none of
+   them ever scrolled: the whole document grew instead. Every consequence of that was
+   reported as a separate bug -- the header's token counter scrolled out of reach, the
+   run controls went with it, and each new trace card scrolled the WINDOW back down, so
+   reading anything above the newest step was impossible. Pin the page to the viewport
+   and let each column scroll inside it. */
+@media (min-width: 1281px) {
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  #header, #footer { flex: 0 0 auto; }
+  #layout { flex: 1 1 auto; min-height: 0; }
+  #control, #trace, #outputs { min-height: 0; }
+}
+
 button, select, input { font-family: inherit; font-size: 1rem; }
 
 .sep { color: var(--text-dim); margin: 0 0.4em; }
@@ -116,6 +130,11 @@ button, select, input { font-family: inherit; font-size: 1rem; }
   display: grid;
   grid-template-columns: 20% 40% 40%;
   min-height: 60vh;
+}
+/* Below the breakpoint the layout is one column and the document scrolls normally --
+   a phone or a narrow window has no room for three independent scroll regions. */
+@media (max-width: 1280px) {
+  #control, #trace, #outputs { overflow-y: visible; }
 }
 @media (max-width: 1280px) {
   #layout { grid-template-columns: 1fr; }

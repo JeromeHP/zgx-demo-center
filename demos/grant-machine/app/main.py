@@ -1094,6 +1094,7 @@ def load_sample(sample_id: str, session_id: str | None = None) -> dict[str, Any]
         session_dir = sessions_root / session_id
 
     loaded: list[str] = []
+    kinds: set[str] = set()
     for entry in sample.get("files") or []:
         # The manifest is a repo file, not user input, but it addresses the filesystem
         # -- so it is still resolved and confined to data/ rather than trusted.
@@ -1101,12 +1102,17 @@ def load_sample(sample_id: str, session_id: str | None = None) -> dict[str, Any]
         data_root = (REPO_ROOT / "data").resolve()
         if not str(source).startswith(str(data_root) + "/") or not source.is_file():
             raise HTTPException(500, f"sample {sample_id} references a file outside data/: {entry['path']}")
-        target_dir = session_dir / entry.get("kind", "documents")
+        kind = entry.get("kind", "documents")
+        kinds.add(kind)
+        target_dir = session_dir / kind
         target_dir.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target_dir / source.name)
         loaded.append(source.name)
 
-    return {"session_id": session_id, "sample_id": sample_id, "files": loaded}
+    # The UI has to say which corpus the next run will search, and only a sample
+    # carrying `documents` displaces the scenario's vault -- a solicitation does not.
+    return {"session_id": session_id, "sample_id": sample_id, "files": loaded,
+            "kinds": sorted(kinds)}
 
 
 @app.post("/api/reset")
