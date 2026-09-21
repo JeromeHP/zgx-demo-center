@@ -47,6 +47,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import zgx_hardware  # noqa: E402  (stdlib-only, like this file)
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Logging helpers — mirror install.sh's visual style so the combined output of
 # the bash bootstrap + this orchestrator reads as one continuous installer.
@@ -134,9 +137,20 @@ INTERNET_HOSTS = [
     "huggingface.co",
     "registry.ollama.ai",
     "registry-1.docker.io",
-    "nvcr.io",
 ]
+# Vendor-specific registries: only probed when that vendor's profile is active.
+# nvcr.io hosts the vLLM/TensorRT containers; an AMD box never pulls from it, so
+# requiring it there would fail the install over an unreachable host it does not need.
+PROFILE_INTERNET_HOSTS = {
+    "nvidia-cuda": ["nvcr.io"],
+    "amd-rocm": [],
+    "cpu-only": [],
+}
 DISK_NEED_GB = 150
+
+# Detected once at import: every phase, and /sysinfo, must agree about what this
+# machine is. Detection never raises -- worst case the profile is "cpu-only".
+HARDWARE = zgx_hardware.detect()
 
 # Shown on every preflight failure: the host prerequisites (Docker, Compose,
 # NVIDIA Container Toolkit, Chromium, wmctrl/xdotool, docker group) are installed
@@ -198,7 +212,7 @@ def phase_preflight(flags: Flags) -> None:
     failures: list[str] = []
 
     # 1. Internet — TCP/443 to each required registry/host.
-    for host in INTERNET_HOSTS:
+    for host in INTERNET_HOSTS + PROFILE_INTERNET_HOSTS.get(HARDWARE["profile"], []):
         if _tcp_reachable(host):
             log_check(f"Internet: {host} reachable")
         else:
@@ -242,27 +256,62 @@ def phase_preflight(flags: Flags) -> None:
         log_error(msg)
         failures.append(msg)
 
-    # 5. NVIDIA Container Toolkit.
-    if _cmd_ok(["nvidia-ctk", "--version"]):
-        log_check("NVIDIA Container Toolkit available")
-    else:
-        msg = (
-            "NVIDIA Container Toolkit not found — the Docker demos need it to "
-            "use the GPU. " + SETUP_HINT
-        )
-        log_error(msg)
-        failures.append(msg)
+    # 5 + 6. Accelerator and its container plumbing.
+    #
+    # These two checks used to be unconditional `nvidia-ctk` and `nvidia-smi`
+    # probes, which meant install.py refused to run at all on an AMD box --
+    # before touching a single demo, several of which need no GPU whatsoever.
+    # Now the profile is detected first and each vendor is held to its OWN
+    # requirement, because the two stacks are not analogous: NVIDIA needs a
+    # container toolkit, AMD needs device nodes plus group membership.
+    #
+    # The NVIDIA path below is behaviourally identical to what it replaced.
+    hw = HARDWARE
+    log_check(
+        f"Hardware: {hw['device_label']} — {hw['accelerator']}, {hw['arch']}, "
+        f"{hw['memory_gb']} GB ({hw['memory_source']})"
+    )
+    for warning in hw["warnings"]:
+        log_warn(f"Hardware: {warning}")
 
-    # 6. GPU.
-    if _cmd_ok(["nvidia-smi"]):
-        log_check("NVIDIA GPU detected")
+    if hw["profile"] == "nvidia-cuda":
+        if _cmd_ok(["nvidia-ctk", "--version"]):
+            log_check(f"NVIDIA Container Toolkit available ({hw['container_runtime']})")
+        else:
+            msg = (
+                "NVIDIA Container Toolkit not found — the Docker demos need it to "
+                "use the GPU. " + SETUP_HINT
+            )
+            log_error(msg)
+            failures.append(msg)
+        log_check(f"NVIDIA GPU detected ({hw['accelerator']}, driver {hw['driver']})")
+
+    elif hw["profile"] == "amd-rocm":
+        log_check(f"AMD GPU detected ({hw['accelerator']}, {hw['driver']})")
+        # There is no container toolkit on ROCm. What a container actually needs
+        # is /dev/kfd + /dev/dri passed through, and a user who can open them --
+        # missing group membership fails later, inside the container, as a bare
+        # permission error that looks nothing like its cause.
+        blockers = [w for w in hw["warnings"] if "group" in w or "render node" in w]
+        if blockers:
+            msg = (
+                "ROCm GPU access is not usable yet: " + "; ".join(blockers) + ". "
+                "Fix with:  sudo usermod -aG render,video $USER  then log out and back in."
+            )
+            log_error(msg)
+            failures.append(msg)
+        else:
+            log_check("ROCm device access OK (/dev/kfd, /dev/dri, render+video groups)")
+
     else:
-        msg = (
-            "No NVIDIA GPU detected. This requires the ZGX Nano's GPU "
-            "(driver/CUDA come from the factory image — contact IT). " + SETUP_HINT
+        # Not a failure. The Ollama-backed demos (ballistics, pii, pharmacy,
+        # grant) and the CPU-only ones (construction) still install and run;
+        # only the accelerator-bound demos are unavailable. Saying so beats
+        # refusing to install anything, which is what used to happen.
+        log_warn(
+            "No supported accelerator detected — continuing in cpu-only mode. "
+            "Demos needing CUDA or ROCm will be skipped; the rest work normally."
         )
-        log_error(msg)
-        failures.append(msg)
 
     # 7. Chromium/Chrome browser — Demo Center runs fullscreen in Chromium.
     # Checked here (not installed in Phase 7) so the requirement surfaces up
