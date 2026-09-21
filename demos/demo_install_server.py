@@ -7,6 +7,7 @@ Provides SSE-streamed install endpoints for each demo.
 
 import asyncio
 import json
+import shutil
 import subprocess
 from collections import deque
 from pathlib import Path
@@ -26,6 +27,7 @@ from zgx_demo_lib import (
     check_files_and_model,
 )
 from install_plans import INSTALL_PLANS
+import zgx_hardware
 
 app = FastAPI()
 
@@ -837,6 +839,50 @@ async def demo_log(demo_id: str, lines: int = 40):
 @app.get("/health")
 async def health():
     return {"ok": True, "demos_dir": str(DEMOS_DIR)}
+
+
+# ── Hardware truth ─────────────────────────────────────────────────────────
+# The launcher's system bar used to be static HTML: "NVIDIA CTK ✓ v1.18.2",
+# "GPU / Compute  GB10 · sm_121", "Unified Memory 128GB" -- typed by hand, read
+# by nothing, and never re-checked. It was already wrong on this box (the
+# toolkit is 1.20.0), and on an AMD box every one of those green ticks would
+# render identically and be false.
+#
+# Detection is cached: it shells out to nvidia-smi/rocminfo, the launcher polls,
+# and the answer cannot change without a reboot. Pass ?refresh=1 to re-probe.
+_HW_CACHE: dict | None = None
+
+
+def _detect_versions() -> dict:
+    """Docker/Compose versions, so the launcher stops asserting those too."""
+    out = {}
+    for key, cmd in (
+        ("docker", ["docker", "--version"]),
+        ("compose", ["docker", "compose", "version", "--short"]),
+    ):
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=6, check=False)
+            out[key] = proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else "unknown"
+        except (OSError, subprocess.SubprocessError):
+            out[key] = "unknown"
+    return out
+
+
+@app.get("/sysinfo")
+async def sysinfo(refresh: int = 0):
+    """What this machine actually is. Never 500s -- an unknown field says so."""
+    global _HW_CACHE
+    if _HW_CACHE is None or refresh:
+        hw = zgx_hardware.detect()
+        hw.update(_detect_versions())
+        try:
+            usage = shutil.disk_usage(str(Path.home()))
+            hw["disk_free_gb"] = round(usage.free / (1024 ** 3))
+            hw["disk_total_gb"] = round(usage.total / (1024 ** 3))
+        except OSError:
+            hw["disk_free_gb"] = hw["disk_total_gb"] = None
+        _HW_CACHE = hw
+    return _HW_CACHE
 
 
 if __name__ == "__main__":
