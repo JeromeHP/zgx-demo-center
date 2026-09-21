@@ -129,3 +129,53 @@ def test_the_judge_sees_the_whole_chunk_not_a_truncated_excerpt():
     out = check_claims("We produced 14 peer-reviewed publications.", Index(), Recorder())
     assert "| peer reviewed papers | 9 |" in seen["prompt"], "the judge must see the value"
     assert out[0].verdict == "contradicted"
+
+
+# -- status assertions ---------------------------------------------------------
+
+
+def test_status_assertions_are_checked_even_with_no_numbers_in_them():
+    """A clinical trial proposal asserting a current IRB approval — against a record
+    showing it had expired in March — sailed through untouched, because the sentence
+    contained no digits."""
+    for text in [
+        "IRB approval is current and in good standing.",
+        "An independent data safety monitoring board is in place.",
+        "This cost share commitment is confirmed.",
+        "All five planned articulation agreements were executed with regional partners.",
+    ]:
+        assert extract_numeric_claims(text), f"not checked: {text!r}"
+
+
+def test_ordinary_prose_and_intentions_are_not_treated_as_claims():
+    """The status list is deliberately narrow. Scoring prose is what the section review
+    is for; treating every sentence as a checkable claim would spend model calls on
+    opinions."""
+    for text in [
+        "The mitochondrial hypothesis is interesting and worth pursuing.",
+        "We will deploy sensors at twelve sites.",
+        "This approach is novel and addresses an important gap.",
+    ]:
+        assert not extract_numeric_claims(text), f"should not be checked: {text!r}"
+
+
+def test_a_status_claim_with_no_figures_still_reaches_the_judge():
+    asked = {}
+
+    class Recorder:
+        def chat(self, profile, messages, **kwargs):
+            asked["prompt"] = messages[-1]["content"]
+
+            class R:
+                content = json.dumps({"verdict": "contradicted", "detail": "expired 2026-03-31"})
+
+            return R()
+
+    class Index:
+        def search(self, query, k=3):
+            return [_Hit("regulatory", "", text="IRB approval EXPIRED on March 31, 2026.")]
+
+    out = check_claims("IRB approval is current and in good standing.", Index(), Recorder())
+    assert out[0].numbers == [], "a status claim carries no figures"
+    assert out[0].verdict == "contradicted"
+    assert "EXPIRED" in asked["prompt"]

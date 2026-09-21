@@ -1396,3 +1396,81 @@ no solicitation loaded it grades against the built-in NSF ATE requirements, and 
 now said plainly in the sample's description.
 
 232 tests. Both scenarios validate; Harrow Creek is byte-identical.
+
+---
+
+## Phase 24 -- four more institution types (2026-09-21)
+
+Two scenarios was not enough to show this to higher education. A community college and a
+research institute cannot represent an R1, a minority-serving institution, a medical centre or
+a system office, and those are different customers with different failure modes — not the same
+demo with the names changed.
+
+Four new fictional scenarios, each at the depth Calderwick set:
+
+| Scenario | Type | What it is for |
+|---|---|---|
+| **Vantcross State University** | Public R1 | NIH R01 **resubmission**: subawards, core facilities, effort across a lab, 58% F&A |
+| **Tierra Sandoval University** | Hispanic-Serving Institution | NSF capacity-building, where **eligibility is the whole ballgame** |
+| **Ashgrove University Medical Center** | Academic medical centre | NIH clinical trial: IRB, DSMB, enrolment feasibility |
+| **Sablecreek State University System** | Four-campus system office | Consortium: subaward structure, cost share, per-campus commitment |
+
+53 documents generated, no failures. Planted issues are native to each type rather than the
+same three repeated — subaward F&A applied to the whole subaward instead of the first $25,000;
+a resubmission with no introduction answering the prior summary statement; an enrolment
+percentage the registrar's census contradicts, on which eligibility rests; an IRB approval that
+expired in March; a data safety monitoring board that exists only as a proposal; cost share
+described as confirmed when half is pending; two of four campuses with no current letter.
+
+### Three validation failures that were my checks, not the documents
+
+`validate_vault.py` failed three scenarios, and in all three cases the document was right:
+
+- The IRB status document states its expiry as "March 31, 2026". My `key_facts` demanded the
+  ISO form. A date has many renderings and the check compares literal strings.
+- The cost share register says "**not** fully committed" — exactly the planted defect — and my
+  `must_not_contain` banned the positive phrase, so it flagged the negation of it.
+- `must_not_contain: ["SSI"]` fired inside the ordinary words "mission" and "missions".
+
+The third is the one worth keeping: **a short project acronym banned as a substring is a
+landmine for every future scenario**, so the check now matches whole words. Verified by
+planting a genuine whole-word mention and watching it fail.
+
+### The gap the medical centre exposed
+
+Grading the clinical trial caught every numeric overstatement — 450 participants against a
+record of 288, seven sites against four, and an accrual projection its own feasibility analysis
+contradicts — and **missed both signature regulatory failures**.
+
+The cause: `check_claims` only extracted sentences containing numbers. "IRB approval is current
+and in good standing" and "an independent data safety monitoring board is in place" contain no
+digits, so the checker never saw them — and those are precisely the claims a research
+administrator needs checked.
+
+Claim extraction now also captures **status assertions**: a short, explainable list of
+approval/commitment phrasings (`is current`, `is in place`, `has been approved`, `is confirmed`,
+`all X were executed`), with matching guidance to the judge. Deliberately narrow — scoring prose
+is what the section review is for, and treating every sentence as a checkable claim would spend
+model calls on opinions. Tests assert both halves: the status claims are caught, and
+"this approach is novel" is not.
+
+Re-graded, it now reports:
+
+> *"Approval is current and in good standing."* — **contradicted**: IRB approval for the parent
+> protocol expired on March 31, 2026 and no renewal has been issued.
+>
+> *"An independent data safety monitoring board is in place..."* — **contradicted**: the DSMB
+> has not yet been constituted.
+
+And the HSI scenario catches the figure its designation depends on: *"As a Hispanic-Serving
+Institution with 31% Hispanic enrollment"* — **contradicted**, the official census records 26.4%.
+
+### State
+
+Six scenarios, all validating. 16 samples (6 Discover, 9 Explore, 9 Grade). 235 tests. Harrow
+Creek and Calderwick byte-identical.
+
+**Known limit, unchanged:** with no solicitation loaded, every Grade run is scored against the
+built-in NSF ATE requirements, which produces real but irrelevant findings for a clinical trial
+or a coastal-science proposal ("missing required ATE partnerships"). Pair a Grade sample with a
+solicitation sample to fix it. Worth making the UI nudge toward that pairing.

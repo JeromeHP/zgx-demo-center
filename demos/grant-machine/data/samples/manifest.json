@@ -235,6 +235,406 @@
           "kind": "documents"
         }
       ]
+    },
+    {
+      "id": "discover-vantcross",
+      "label": "Vantcross State University (R1 research university)",
+      "modes": [
+        "discover",
+        "explore"
+      ],
+      "synthetic": true,
+      "description": "A large public R1: research profile, strategic plan, two biosketches with current and pending support, core facilities, an NIH prior-award final report, a reviewer summary statement, subaward note, data sharing and compliance.",
+      "files": [
+        {
+          "path": "data/scenarios/vantcross/vsu-institute-profile-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-strategic-research-plan-2026-2031.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-bio-anselmi.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-bio-adeyemo-strand.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-core-facilities.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-prior-award-final-report-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-prior-summary-statement-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-subaward-drumlin-budget-note.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-data-management-sharing-plan.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-human-subjects-and-compliance-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-rate-agreement-fy2026.md",
+          "kind": "documents"
+        }
+      ]
+    },
+    {
+      "id": "grade-vantcross",
+      "label": "MQC R01 resubmission (R1; contains deliberate errors)",
+      "modes": [
+        "grade"
+      ],
+      "synthetic": true,
+      "description": "An NIH R01 resubmission written to fail as a resubmission does: inflated publication and trainee counts, all three aims claimed complete when two were, a PI already committed past 100% effort, subaward F&A applied to the whole subaward instead of the first $25,000, an over-cap budget, a wrong fringe rate — and no introduction responding to the prior review. Ships with the records its claims are checked against.",
+      "files": [
+        {
+          "path": "data/samples/files/mqc-proposal-draft.md",
+          "kind": "proposal"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-bio-anselmi.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-prior-award-final-report-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-prior-summary-statement-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-subaward-drumlin-budget-note.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-human-subjects-and-compliance-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-rate-agreement-fy2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-letter-tessaly-2021.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-prior-outcomes-data.csv",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/vantcross/vsu-budget-mqc-draft.csv",
+          "kind": "documents"
+        }
+      ]
+    },
+    {
+      "id": "discover-tierra-sandoval",
+      "label": "Tierra Sandoval University (Hispanic-Serving Institution)",
+      "modes": [
+        "discover",
+        "explore"
+      ],
+      "synthetic": true,
+      "description": "A regional comprehensive HSI: institutional profile, enrollment census, strategic plan, two biosketches, facilities and student support, an NSF prior-award final report, articulation inventory and evaluation framework.",
+      "files": [
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-institute-profile-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-enrollment-census-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-strategic-plan-2026-2031.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-bio-arbuthnot.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-bio-vorderman.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-facilities-and-student-support.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-prior-award-final-report-2025.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-transfer-articulation-inventory-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-evaluation-plan-framework.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-rate-agreement-fy2026.md",
+          "kind": "documents"
+        }
+      ]
+    },
+    {
+      "id": "grade-tierra-sandoval",
+      "label": "BCP proposal (HSI; contains deliberate errors)",
+      "modes": [
+        "grade"
+      ],
+      "synthetic": true,
+      "description": "An NSF HSI-programme proposal whose central error is the one that matters most for a designation-based programme: it claims 31% Hispanic enrollment where the registrar's census records 26.4%. Eligibility rests on that figure. Also inflates students served and transfer completions, claims articulation agreements that were never signed, and carries an over-cap budget with the wrong fringe rate. Ships with the records its claims are checked against.",
+      "files": [
+        {
+          "path": "data/samples/files/bcp-proposal-draft.md",
+          "kind": "proposal"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-enrollment-census-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-prior-award-final-report-2025.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-transfer-articulation-inventory-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-rate-agreement-fy2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-letter-ocotillo-2022.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-prior-outcomes-data.csv",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/tierra_sandoval/tsu-budget-bcp-draft.csv",
+          "kind": "documents"
+        }
+      ]
+    },
+    {
+      "id": "discover-ashgrove",
+      "label": "Ashgrove University Medical Center (academic medical centre)",
+      "modes": [
+        "discover",
+        "explore"
+      ],
+      "synthetic": true,
+      "description": "An academic medical centre: research profile, clinical research capacity, IRB and regulatory status, two biosketches, an NIH trial final report, enrollment feasibility, data safety monitoring and data sharing plans.",
+      "files": [
+        {
+          "path": "data/scenarios/ashgrove/aumc-institute-profile-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-clinical-research-capacity-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-irb-and-regulatory-status-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-bio-achterberg.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-bio-ostrowski-baird.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-prior-award-final-report-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-enrollment-feasibility-analysis.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-data-safety-monitoring-plan.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-data-management-sharing-plan.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-rate-agreement-fy2026.md",
+          "kind": "documents"
+        }
+      ]
+    },
+    {
+      "id": "grade-ashgrove",
+      "label": "SMSM clinical trial (medical centre; contains deliberate errors)",
+      "modes": [
+        "grade"
+      ],
+      "synthetic": true,
+      "description": "A clinical trial proposal that fails on regulation rather than arithmetic: it says IRB approval is current when it expired in March, says a data safety monitoring board is in place when the plan records it as not yet convened, claims it hit a 450-participant target that the record shows was 288, and projects accrual its own feasibility analysis does not support. Ships with the records its claims are checked against.",
+      "files": [
+        {
+          "path": "data/samples/files/smsm-proposal-draft.md",
+          "kind": "proposal"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-irb-and-regulatory-status-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-prior-award-final-report-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-enrollment-feasibility-analysis.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-data-safety-monitoring-plan.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-rate-agreement-fy2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-letter-brightmoor-2021.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-prior-outcomes-data.csv",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-budget-smsm-draft.csv",
+          "kind": "documents"
+        }
+      ]
+    },
+    {
+      "id": "discover-sablecreek",
+      "label": "Sablecreek State University System (multi-campus consortium)",
+      "modes": [
+        "discover",
+        "explore"
+      ],
+      "synthetic": true,
+      "description": "A four-campus public university system: system profile, research strategy, two biosketches, shared infrastructure inventory, an EPSCoR prior-award final report, cost share register, subaward structure and governance plan.",
+      "files": [
+        {
+          "path": "data/scenarios/sablecreek/ssus-system-profile-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-research-strategy-2026-2031.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-bio-rieckhoff.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-bio-sandoval-teague.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-shared-infrastructure-inventory.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-prior-award-final-report-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-cost-share-commitment-register.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-subaward-structure-note.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-governance-and-data-plan.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-rate-agreement-fy2026.md",
+          "kind": "documents"
+        }
+      ]
+    },
+    {
+      "id": "grade-sablecreek",
+      "label": "SSI consortium proposal (system office; contains deliberate errors)",
+      "modes": [
+        "grade"
+      ],
+      "synthetic": true,
+      "description": "A consortium proposal with the failure modes of a multi-campus application: it claims all four campuses participated in the prior award when three did, says $250,000 cost share is confirmed when the register shows half of it pending, and says all four campuses provided letters of commitment when only two current letters exist. Ships with the records its claims are checked against.",
+      "files": [
+        {
+          "path": "data/samples/files/ssi-proposal-draft.md",
+          "kind": "proposal"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-shared-infrastructure-inventory.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-prior-award-final-report-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-cost-share-commitment-register.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-subaward-structure-note.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-rate-agreement-fy2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-letter-pellamy-2021.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-prior-outcomes-data.csv",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-budget-ssi-draft.csv",
+          "kind": "documents"
+        }
+      ]
     }
   ]
 }

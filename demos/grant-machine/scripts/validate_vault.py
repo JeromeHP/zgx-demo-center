@@ -105,7 +105,11 @@ def check_seed_declared_facts(errors: ValidationErrors, seed: dict[str, Any]) ->
     for doc_id, forbidden in (seed.get("must_not_contain") or {}).items():
         text = _doc_text(doc_id)
         for needle in forbidden:
-            if str(needle).lower() in text.lower():
+            # Whole-word, not substring. A short project acronym banned as a substring
+            # fires inside ordinary words -- "SSI" matched "commissioning" and
+            # "transmission" -- and a scenario cannot be written around that.
+            pattern = r"\b" + re.escape(str(needle)) + r"\b"
+            if re.search(pattern, text, re.IGNORECASE):
                 errors.add(f"{doc_id}: must not mention {str(needle)!r} (planted issue would be defeated)")
 
 

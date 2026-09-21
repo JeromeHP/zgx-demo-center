@@ -1,0 +1,14 @@
+# doc_id: vsu-prior-outcomes-data
+# title: Outcomes Data — Mitochondrial Dynamics in Skeletal Muscle Insulin Resistance
+# doc_type: csv
+# date: 2026-09-21
+# synthetic: true
+# generator: generate_vault.py
+# seed_sha256: ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887
+metric,value,notes
+peer reviewed papers,11,
+trainees supported,5,
+datasets deposited,2,
+aims completed,2,
+aims proposed,3,
+invited talks,7,
