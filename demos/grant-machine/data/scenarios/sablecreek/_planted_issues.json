@@ -1,0 +1,69 @@
+[
+  {
+    "id": "S1",
+    "code": "BUDGET_OVER_CAP",
+    "detection": "deterministic",
+    "detail": "Draft budget total $1,038,450 exceeds the $1,000,000 cap it is graded against by $38,450.",
+    "evidence": [
+      "ssus-budget-ssi-draft"
+    ]
+  },
+  {
+    "id": "S2",
+    "code": "FRINGE_RATE_MISMATCH",
+    "detection": "deterministic",
+    "detail": "Budget applies 28.0% fringe; the FY2026 rate agreement specifies 30.4%.",
+    "evidence": [
+      "ssus-budget-ssi-draft",
+      "ssus-rate-agreement-fy2026"
+    ]
+  },
+  {
+    "id": "S3",
+    "code": "CLAIM_CONTRADICTED",
+    "detection": "agent",
+    "detail": "Draft claims all 4 campuses participated; the record shows 3.",
+    "evidence": [
+      "ssus-prior-outcomes-data",
+      "ssus-prior-award-final-report-2026"
+    ]
+  },
+  {
+    "id": "S4",
+    "code": "CLAIM_CONTRADICTED",
+    "detection": "agent",
+    "detail": "Draft claims 72 faculty engaged; the record shows 47.",
+    "evidence": [
+      "ssus-prior-outcomes-data"
+    ]
+  },
+  {
+    "id": "S5",
+    "code": "COST_SHARE_UNCONFIRMED",
+    "detection": "agent",
+    "detail": "Draft states $250,000 cost share is confirmed; the register shows $125,000 confirmed and the balance pending campus approval.",
+    "evidence": [
+      "ssus-cost-share-commitment-register"
+    ]
+  },
+  {
+    "id": "S6",
+    "code": "MISSING_CAMPUS_COMMITMENT",
+    "detection": "agent",
+    "detail": "Draft states all four campuses provided letters of commitment; only two current letters exist.",
+    "evidence": [
+      "ssus-letter-harlow-2026",
+      "ssus-letter-grier-2026",
+      "ssus-letter-pellamy-2021"
+    ]
+  },
+  {
+    "id": "S7",
+    "code": "STALE_SUPPORT_LETTER",
+    "detection": "agent",
+    "detail": "Pellamy letter is dated 2021-06-03 and names the previous project.",
+    "evidence": [
+      "ssus-letter-pellamy-2021"
+    ]
+  }
+]

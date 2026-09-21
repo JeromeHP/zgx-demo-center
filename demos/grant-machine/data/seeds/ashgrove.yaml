@@ -1,0 +1,191 @@
+# Academic medical centre on an NIH clinical trial announcement.
+#
+# Compliance-dominant rather than budget-dominant. The failure modes a clinical trials
+# office actually loses sleep over are regulatory: a lapsed IRB approval, a registration
+# that was never filed, a data safety monitoring board that exists only on paper, and
+# enrolment projections the site's own history does not support.
+disclaimer: "Fictional institution. All people, organizations, figures, and documents are synthetic."
+
+institution:
+  name: "Ashgrove University Medical Center"
+  short_name: "Ashgrove"
+  type: "Academic medical centre and affiliated university health system"
+  service_area: "Mid-Atlantic, four-hospital system (fictional)"
+  hospital_beds: 1140
+  faculty_physicians: 980
+  active_clinical_trials: 412
+  annual_research_expenditure_usd: 268000000
+  chief_research_officer: "Dr. Yusuf Brandolini"
+
+people:
+  pi: { name: "Dr. Saoirse Achterberg", title: "Associate Professor of Pulmonary and Critical Care Medicine" }
+  co_pi: { name: "Dr. Vikram Ostrowski-Baird", title: "Director, Clinical Trials Biostatistics Unit" }
+  grants_director: { name: "Lenore Kasprzak", title: "Director, Office of Clinical Research Administration" }
+  evaluator: { org: "Harbrace Clinical Monitoring", lead: "Dr. Ilse Nakagawa-Reilly" }
+
+prior_award:
+  id: "AUMC-FICT-R01-2021"
+  title: "Early Mobilization Protocols in Mechanically Ventilated Patients"
+  funder: "NIH National Heart, Lung, and Blood Institute (fictional prior award)"
+  amount_usd: 2640000
+  start: "2021-07-01"
+  end: "2026-06-30"
+  outcomes:
+    # Planted: the draft will inflate enrolment and sites.
+    participants_enrolled: 288
+    participants_claimed_in_draft: 450
+    participants_target: 450
+    sites_activated: 4
+    sites_claimed_in_draft: 7
+    sites_planned: 7
+    peer_reviewed_papers: 6
+    protocol_deviations_reported: 14
+
+new_project:
+  title: "Stepped Mobilization and Sedation Minimization in Critical Illness"
+  short_name: "SMSM"
+  track: "track_2"
+  years: 3
+  start: "2027-07-01"
+  budget_total_usd: 1038450      # planted: over the cap it is graded against
+  fringe_rate_budget_pct: 28.0   # planted: disagrees with the rate agreement
+
+rates:
+  fringe_rate_agreement_pct: 31.2
+  fringe_rate_agreement_doc: "aumc-rate-agreement-fy2026"
+  indirect_rate_pct: 62.5
+  indirect_base: "MTDC"
+
+collaborators:
+  - { name: "Wrenfield Regional Hospital", letter_doc: "aumc-letter-wrenfield-2026", letter_date: "2026-08-09", references_project: "SMSM" }
+  - { name: "Calloway Valley Health", letter_doc: "aumc-letter-calloway-2026", letter_date: "2026-08-21", references_project: "SMSM" }
+  # Planted: predates the current project and names the previous one.
+  - { name: "Brightmoor Critical Care Network", letter_doc: "aumc-letter-brightmoor-2021", letter_date: "2021-05-12", references_project: "Early Mobilization Protocols in Mechanically Ventilated Patients" }
+
+csv_documents:
+  budget: "aumc-budget-smsm-draft"
+  outcomes: "aumc-prior-outcomes-data"
+
+key_facts:
+  aumc-prior-outcomes-data: [288, 4, 6]
+  aumc-prior-award-final-report-2026: [288, 4]
+  # Prose form, because that is how the document writes it. A date has many
+  # renderings and the check compares literal strings.
+  aumc-irb-and-regulatory-status-2026: ["March 31, 2026", "expired"]
+  aumc-rate-agreement-fy2026: ["31.2", "62.5"]
+
+must_not_contain:
+  aumc-letter-brightmoor-2021: ["SMSM", "Stepped Mobilization"]
+  aumc-irb-and-regulatory-status-2026: ["currently approved", "approval is active"]
+
+planted_issues:
+  - "IRB approval for the parent protocol expired 2026-03-31 and has not been renewed"
+  - "Draft claims 450 participants enrolled; the record shows 288 against a 450 target"
+  - "Draft claims 7 sites activated; the record shows 4 of 7 planned"
+  - "Draft asserts a data safety monitoring board is in place; the regulatory status document lists it as not yet constituted"
+  - "Budget total exceeds the cap it is graded against"
+  - "Budget fringe rate (28.0%) disagrees with the rate agreement (31.2%)"
+  - "Brightmoor letter is from 2021 and names the previous project"
+
+demo_context:
+  today: "2026-09-21"
+  deadline: "2026-12-05"
+
+documents:
+  - doc_id: "aumc-institute-profile-2026"
+    title: "Ashgrove University Medical Center — Research Profile 2026"
+    word_range: [700, 950]
+    brief: >
+      A research profile of an academic medical centre: four-hospital system, bed count,
+      faculty physicians, active clinical trials, annual research expenditure, the clinical
+      and translational research institute, and the office of clinical research
+      administration. Factual, no marketing.
+  - doc_id: "aumc-clinical-research-capacity-2026"
+    title: "Clinical Research Capacity and Infrastructure"
+    word_range: [600, 850]
+    brief: >
+      Capacity for clinical trials: research pharmacy, clinical research coordinators,
+      a clinical research unit with inpatient beds, biospecimen processing, an electronic
+      data capture system, and the biostatistics unit. State coordinator headcount and
+      typical study start-up timelines.
+  - doc_id: "aumc-irb-and-regulatory-status-2026"
+    title: "IRB, Regulatory and Trial Registration Status 2026"
+    word_range: [550, 750]
+    brief: >
+      A regulatory status summary as of September 2026. State plainly that IRB approval
+      for the parent protocol was granted 2023-04-01 and EXPIRED on 2026-03-31, that a
+      continuing review submission is pending, that the data safety monitoring board for
+      the proposed study is NOT YET CONSTITUTED, and that trial registration has not been
+      filed for the new protocol. Report these as status facts without editorialising, and
+      do not describe any approval as currently active.
+  - doc_id: "aumc-bio-achterberg"
+    title: "Biosketch — Dr. Saoirse Achterberg"
+    word_range: [500, 700]
+    brief: >
+      A biosketch for the PI: position in pulmonary and critical care medicine, clinical
+      trial leadership record, selected publications, and a current and pending support
+      table giving committed effort in calendar months and percentage for each award.
+  - doc_id: "aumc-bio-ostrowski-baird"
+    title: "Biosketch — Dr. Vikram Ostrowski-Baird"
+    word_range: [450, 650]
+    brief: >
+      A biosketch for the biostatistician co-investigator: position, training, trial design
+      and analysis experience, selected publications, and current and pending support.
+  - doc_id: "aumc-prior-award-final-report-2026"
+    title: "Final Progress Report — Early Mobilization Protocols in Mechanically Ventilated Patients"
+    word_range: [850, 1150]
+    brief: >
+      The final progress report on the prior NIH trial. Report outcomes honestly and
+      specifically, including shortfalls: 288 participants enrolled against a target of
+      450, FOUR of SEVEN planned sites activated, 6 peer-reviewed papers, and 14 reported
+      protocol deviations. Explain the enrolment shortfall (two sites withdrew during
+      start-up and screening yield was lower than projected).
+  - doc_id: "aumc-enrollment-feasibility-analysis"
+    title: "Enrollment Feasibility Analysis — Proposed Study"
+    word_range: [550, 750]
+    brief: >
+      A feasibility analysis for the proposed trial: eligible patient volume per site per
+      month drawn from the electronic health record, expected screening-to-consent ratio,
+      and a projected accrual curve. Be specific about the numbers and note the assumptions
+      they rest on.
+  - doc_id: "aumc-data-safety-monitoring-plan"
+    title: "Data and Safety Monitoring Plan"
+    word_range: [550, 750]
+    brief: >
+      The monitoring plan for the proposed trial: monitoring frequency, stopping rules,
+      adverse event reporting pathway and timelines, and the intended composition of the
+      data safety monitoring board. State clearly that the board has not yet been convened
+      and that members are proposed rather than appointed.
+  - doc_id: "aumc-data-management-sharing-plan"
+    title: "Data Management and Sharing Plan"
+    word_range: [500, 700]
+    brief: >
+      An NIH-style data management and sharing plan for clinical data: data types,
+      de-identification approach, repository, controlled access, consent language
+      supporting sharing, and timelines.
+  - doc_id: "aumc-rate-agreement-fy2026"
+    title: "Negotiated Indirect Cost and Fringe Benefit Rate Agreement FY2026"
+    word_range: [400, 600]
+    brief: >
+      The negotiated rate agreement. State clearly that the fringe benefit rate is 31.2%
+      and the on-campus organised research indirect cost rate is 62.5% of modified total
+      direct cost. This document is what a budget is checked against.
+  - doc_id: "aumc-letter-wrenfield-2026"
+    title: "Letter of Collaboration — Wrenfield Regional Hospital"
+    word_range: [300, 450]
+    brief: >
+      A current letter from a participating site for the proposed trial, committing to
+      site activation, local coordinator support and projected enrolment.
+  - doc_id: "aumc-letter-calloway-2026"
+    title: "Letter of Collaboration — Calloway Valley Health"
+    word_range: [300, 450]
+    brief: >
+      A current letter from a second participating site for the proposed trial, describing
+      its intensive care capacity and commitment to the protocol.
+  - doc_id: "aumc-letter-brightmoor-2021"
+    title: "Letter of Support — Brightmoor Critical Care Network (2021)"
+    word_range: [280, 420]
+    brief: >
+      A letter of support dated May 2021 for the PREVIOUS trial, "Early Mobilization
+      Protocols in Mechanically Ventilated Patients". It must reference that earlier trial
+      by name and must NOT mention stepped mobilization or the new study.

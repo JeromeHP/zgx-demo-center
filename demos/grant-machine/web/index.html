@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grant Machine</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="dark">
+
+<div id="replay-banner" class="banner banner-replay" hidden>
+  REPLAY &mdash; recorded <span id="replay-date">&mdash;</span> on <span id="replay-device">&mdash;</span>. Not live.
+</div>
+<div id="endpoint-banner" class="banner banner-danger" hidden>
+  Model endpoint is not local
+</div>
+
+<header id="header">
+  <div id="header-title">
+    <span class="app-name">Grant Machine</span>
+    <span class="sep">&middot;</span>
+    <span id="device-label">Harrow Creek CC (fictional)</span>
+    <span class="sep">&middot;</span>
+    <span>Model: <span id="model-name">&mdash;</span></span>
+  </div>
+
+  <div id="meters" role="group" aria-label="Run meters">
+    <div class="meter" id="meter-elapsed">
+      <span class="meter-label">Agent</span>
+      <span class="meter-value" id="meter-elapsed-value">&mdash;</span>
+      <span class="meter-sub">Human est. <span id="meter-baseline-value">&mdash;</span></span>
+    </div>
+    <div class="meter" id="meter-tokens">
+      <span class="meter-label">Tokens</span>
+      <span class="meter-value" id="meter-tokens-value">&mdash;</span>
+      <span class="meter-sub"><span id="meter-tps-value">&mdash;</span> tok/s</span>
+    </div>
+    <div class="meter" id="meter-cost" title="Not configured in config/default.yaml">
+      <span class="meter-label">Cloud equiv.</span>
+      <span class="meter-value" id="meter-cost-value">&mdash;</span>
+      <span class="meter-sub" id="meter-cost-label"></span>
+    </div>
+    <div class="pill" id="pill-internet" data-state="unknown">
+      <span class="pill-dot" aria-hidden="true"></span>
+      <span id="pill-internet-text">Internet: &mdash;</span>
+    </div>
+    <div class="pill" id="pill-model" data-state="unknown">
+      <span class="pill-dot" aria-hidden="true"></span>
+      <span id="pill-model-text">Model: &mdash;</span>
+    </div>
+    <!-- This used to read "App connections to the internet: 0", which was a proof of
+         zero egress. Discover deliberately reaches the public funding catalogue, so a
+         counter that used to mean "clean" would now mean nothing. The claim that
+         carries the weight is about the institution's documents, and the counter next
+         to it is auditable rather than reassuring. -->
+    <div class="pill" id="pill-data" data-state="ok">
+      <span class="pill-dot" aria-hidden="true"></span>
+      <span id="pill-data-text">Your documents: on this device only</span>
+    </div>
+    <button class="pill pill-button" id="pill-egress" data-state="ok" title="Show exactly what left this device">
+      <span class="pill-dot" aria-hidden="true"></span>
+      <span id="pill-egress-text">Agent web access: 0 requests</span>
+    </button>
+  </div>
+</header>
+
+<main id="layout">
+
+  <section id="control" aria-label="Run controls">
+    <div class="control-group">
+      <label for="mode-select">Mode</label>
+      <select id="mode-select">
+        <option value="story">Story</option>
+        <option value="explore">Explore</option>
+        <option value="discover">Discover</option>
+        <option value="grade">Grade</option>
+        <option value="replay">Replay</option>
+      </select>
+    </div>
+
+    <!-- Which institution the run is for. Story mode had no way to choose, so five of
+         the six scenarios could only be reached as Discover/Explore/Grade samples. -->
+    <div class="control-group" id="scenario-group">
+      <label for="scenario-select">Institution</label>
+      <select id="scenario-select"></select>
+      <div class="scenario-note" id="scenario-note"></div>
+    </div>
+
+    <div class="control-group" id="scope-group">
+      <label for="scope-select">Scope</label>
+      <select id="scope-select">
+        <option value="quick">Quick</option>
+        <option value="full">Full</option>
+      </select>
+    </div>
+
+    <div class="control-buttons">
+      <button id="btn-start" class="btn btn-primary" accesskey="s">Start (S)</button>
+      <button id="btn-stop" class="btn" accesskey="x" disabled>Stop (X)</button>
+      <button id="btn-reset" class="btn" accesskey="r">Reset (R)</button>
+    </div>
+
+    <div class="control-group">
+      <label class="checkbox-label">
+        <input type="checkbox" id="show-reasoning" checked>
+        Show reasoning
+      </label>
+    </div>
+
+    <div class="control-group" id="explore-group" hidden>
+      <label for="explore-upload">Explore: upload a solicitation</label>
+      <div id="upload-zone" tabindex="0">
+        <input type="file" id="explore-upload" accept=".pdf,.html,.htm,.md,.txt" hidden>
+        <span>Drop a file or click to upload</span>
+      </div>
+      <div id="upload-status" role="status"></div>
+      <div id="intake-progress" hidden>
+        <div class="intake-bar"><div class="intake-bar-fill" id="intake-bar-fill"></div></div>
+        <div class="intake-label" id="intake-label"></div>
+      </div>
+      <label for="explore-docs-upload">Optional: your own supporting documents</label>
+      <div id="explore-docs-zone" tabindex="0">
+        <input type="file" id="explore-docs-upload" accept=".pdf,.html,.htm,.md,.txt,.csv" multiple hidden>
+        <span>Otherwise the built-in Harrow Creek vault is used as evidence</span>
+      </div>
+      <div id="explore-docs-status" role="status"></div>
+      <div class="sample-picker" data-sample-mode="explore">
+        <label for="sample-select-explore">Or load a sample</label>
+        <select id="sample-select-explore"></select>
+        <button type="button" class="btn btn-load-sample" data-mode="explore">Load</button>
+        <div class="sample-status" data-sample-status="explore" role="status"></div>
+      </div>
+      <details class="profile-form" id="profile-form-explore">
+        <summary>Or type your institution's details</summary>
+        <p class="privacy-note">
+          Real names are fine here. This text is saved on this device as a document the agent can
+          cite &mdash; and like an uploaded file, it can never leave as a search term.
+        </p>
+        <label>Institution<input type="text" data-profile="institution" placeholder="e.g. Midland State University"></label>
+        <label>Type<input type="text" data-profile="institution_type" placeholder="e.g. Public R1 research university"></label>
+        <label>Department, centre or unit<input type="text" data-profile="unit"></label>
+        <label>Research and programme areas<textarea data-profile="research_areas" rows="2" placeholder="e.g. coastal resilience, remote sensing, hydrology"></textarea></label>
+        <label>Lead investigators<textarea data-profile="investigators" rows="2"></textarea></label>
+        <label>Prior awards and outcomes<textarea data-profile="prior_awards" rows="2"></textarea></label>
+        <label>Facilities and instrumentation<textarea data-profile="facilities" rows="2"></textarea></label>
+        <label>Capacity and staffing<textarea data-profile="capacity" rows="2"></textarea></label>
+        <label>Constraints and eligibility notes<textarea data-profile="constraints" rows="2"></textarea></label>
+        <button type="button" class="btn btn-save-profile" data-mode="explore">Save profile</button>
+        <div class="profile-status" data-profile-status="explore" role="status"></div>
+      </details>
+      <p class="privacy-note">
+        The agent reads the solicitation and extracts its requirements, keeping only those it can
+        quote verbatim from your document. It then works to <em>those</em> requirements instead of
+        the built-in NSF ones. Takes a couple of minutes the first time; instant if re-run.
+      </p>
+    </div>
+
+    <div class="control-group" id="discover-group" hidden>
+      <label for="discover-upload">Discover: upload institution documents</label>
+      <div id="discover-upload-zone" tabindex="0">
+        <input type="file" id="discover-upload" accept=".pdf,.html,.htm,.md,.txt,.csv" multiple hidden>
+        <span>Strategic plans, CVs, prior awards, capability statements</span>
+      </div>
+      <div id="discover-upload-status" role="status"></div>
+      <div class="sample-picker" data-sample-mode="discover">
+        <label for="sample-select-discover">Or load a sample</label>
+        <select id="sample-select-discover"></select>
+        <button type="button" class="btn btn-load-sample" data-mode="discover">Load</button>
+        <div class="sample-status" data-sample-status="discover" role="status"></div>
+      </div>
+      <details class="profile-form" id="profile-form-discover">
+        <summary>Or type your institution's details</summary>
+        <p class="privacy-note">
+          Real names are fine here. This text is saved on this device as a document the agent can
+          cite &mdash; and like an uploaded file, it can never leave as a search term.
+        </p>
+        <label>Institution<input type="text" data-profile="institution" placeholder="e.g. Midland State University"></label>
+        <label>Type<input type="text" data-profile="institution_type" placeholder="e.g. Public R1 research university"></label>
+        <label>Department, centre or unit<input type="text" data-profile="unit"></label>
+        <label>Research and programme areas<textarea data-profile="research_areas" rows="2" placeholder="e.g. coastal resilience, remote sensing, hydrology"></textarea></label>
+        <label>Lead investigators<textarea data-profile="investigators" rows="2"></textarea></label>
+        <label>Prior awards and outcomes<textarea data-profile="prior_awards" rows="2"></textarea></label>
+        <label>Facilities and instrumentation<textarea data-profile="facilities" rows="2"></textarea></label>
+        <label>Capacity and staffing<textarea data-profile="capacity" rows="2"></textarea></label>
+        <label>Constraints and eligibility notes<textarea data-profile="constraints" rows="2"></textarea></label>
+        <button type="button" class="btn btn-save-profile" data-mode="discover">Save profile</button>
+        <div class="profile-status" data-profile-status="discover" role="status"></div>
+      </details>
+      <p class="privacy-note">
+        These files stay on this device. They are deleted when the session is reset, are never
+        added to the shipped vault, and are never sent anywhere &mdash; only generic published
+        field names are ever used as search terms. Watch the <strong>Egress</strong> tab to see
+        exactly what leaves.
+      </p>
+    </div>
+
+    <div class="control-group" id="grade-group" hidden>
+      <label for="grade-upload">Grade: upload a drafted proposal</label>
+      <div id="grade-upload-zone" tabindex="0">
+        <input type="file" id="grade-upload" accept=".pdf,.html,.htm,.md,.txt" hidden>
+        <span>The proposal to assess</span>
+      </div>
+      <div id="grade-upload-status" role="status"></div>
+      <label for="grade-solicitation-upload">Optional: the solicitation to assess it against</label>
+      <div id="grade-sol-zone" tabindex="0">
+        <input type="file" id="grade-solicitation-upload" accept=".pdf,.html,.htm,.md,.txt" hidden>
+        <span>Otherwise the built-in NSF 24-584 requirements are used</span>
+      </div>
+      <div id="grade-sol-status" role="status"></div>
+      <div class="sample-picker" data-sample-mode="grade">
+        <label for="sample-select-grade">Or load a sample</label>
+        <select id="sample-select-grade"></select>
+        <button type="button" class="btn btn-load-sample" data-mode="grade">Load</button>
+        <div class="sample-status" data-sample-status="grade" role="status"></div>
+      </div>
+      <p class="privacy-note">
+        The agent scores each section as a panel would, and rules on every requirement &mdash;
+        it cannot finish leaving any unruled, because a skipped requirement reads as compliant.
+        It has no ability to edit your proposal.
+      </p>
+    </div>
+
+    <div id="replay-group" class="control-group" hidden>
+      <label for="replay-select">Saved replays</label>
+      <select id="replay-select"></select>
+      <label for="replay-speed">Speed</label>
+      <select id="replay-speed">
+        <option value="1">1x</option>
+        <option value="2">2x</option>
+        <option value="4">4x</option>
+      </select>
+    </div>
+
+    <div class="control-group scenario-card">
+      <h2>Scenario</h2>
+      <p id="scenario-card-text">Harrow Creek Community College (fictional) is applying to the real NSF ATE solicitation NSF 24-584, Track 2, due October 1, 2026.</p>
+    </div>
+  </section>
+
+  <section id="trace" aria-label="Agent trace">
+    <div id="trace-feed" role="log" aria-live="polite"></div>
+    <button id="jump-to-live" class="btn" hidden>Jump to live</button>
+  </section>
+
+  <section id="outputs" aria-label="Outputs">
+    <div id="output-tabs" role="tablist">
+      <button class="tab" data-tab="compliance" role="tab" aria-selected="true" accesskey="1">Compliance</button>
+      <button class="tab" data-tab="issues" role="tab" aria-selected="false" accesskey="2">Issues <span id="issues-badge" class="badge" hidden>0</span></button>
+      <button class="tab" data-tab="budget" role="tab" aria-selected="false" accesskey="3">Budget</button>
+      <button class="tab" data-tab="drafts" role="tab" aria-selected="false" accesskey="4">Drafts</button>
+      <button class="tab" data-tab="scores" role="tab" aria-selected="false" accesskey="5">Scores</button>
+      <button class="tab" data-tab="opportunities" role="tab" aria-selected="false" accesskey="6">Opportunities <span id="opps-badge" class="badge" hidden>0</span></button>
+      <button class="tab" data-tab="egress" role="tab" aria-selected="false" accesskey="7">Egress <span id="egress-badge" class="badge" hidden>0</span></button>
+    </div>
+
+    <div class="tab-panel" id="panel-compliance" role="tabpanel">
+      <table id="compliance-table">
+        <thead><tr><th>Requirement</th><th>Status</th><th>Evidence</th><th>Note</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty-state" id="compliance-empty">No requirements loaded yet.</p>
+    </div>
+
+    <div class="tab-panel" id="panel-issues" hidden role="tabpanel">
+      <div id="issues-list"></div>
+      <p class="empty-state" id="issues-empty">No issues flagged yet.</p>
+    </div>
+
+    <div class="tab-panel" id="panel-budget" hidden role="tabpanel">
+      <div id="budget-summary"></div>
+      <p class="empty-state" id="budget-empty">Budget check has not run yet.</p>
+    </div>
+
+    <div class="tab-panel" id="panel-drafts" hidden role="tabpanel">
+      <div id="drafts-list"></div>
+      <p class="empty-state" id="drafts-empty">No drafts yet.</p>
+    </div>
+
+    <div class="tab-panel" id="panel-scores" hidden role="tabpanel">
+      <div id="scores-list"></div>
+      <p class="empty-state" id="scores-empty">No reviews yet.</p>
+    </div>
+
+    <div class="tab-panel" id="panel-opportunities" hidden role="tabpanel">
+      <div id="opps-list"></div>
+      <p class="empty-state" id="opps-empty">No opportunities proposed yet. Run Discover mode.</p>
+    </div>
+
+    <div class="tab-panel" id="panel-egress" hidden role="tabpanel">
+      <p class="panel-note">
+        Every request this device made, and every term it was allowed &mdash; or refused &mdash;
+        to send. Refusals are the boundary working.
+      </p>
+      <div id="egress-list"></div>
+      <p class="empty-state" id="egress-empty">Nothing has left this device.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer id="footer">
+  <!-- The attribution follows the chosen scenario: only Harrow Creek applies to the
+       real NSF 24-584, and leaving NSF named under a synthetic solicitation would be
+       a false attribution, not just a stale string. -->
+  Fictional institution &middot; Synthetic data &middot;
+  <span id="footer-solicitation">Solicitation text: NSF 24-584 (U.S. Government work) &middot;
+  Not affiliated with or endorsed by NSF</span> &middot; AI output is a draft
+  <!-- Which build this browser is actually running. A cached app.js once made the
+       page and the server disagree for an hour with no way to see it. -->
+  &middot; <span id="footer-build" title="UI build loaded in this browser">build —</span>
+</footer>
+
+<div id="toast-container" aria-live="assertive"></div>
+
+<div id="run-summary-overlay" class="overlay" hidden>
+  <div class="overlay-card">
+    <div class="overlay-card-header">
+      <h2>Run complete</h2>
+      <button id="btn-summary-close" class="btn" aria-label="Close (keep results on screen)">&times;</button>
+    </div>
+    <p id="run-summary-text"></p>
+    <div class="overlay-actions">
+      <button id="btn-download-packet" class="btn">Download packet (PDF)</button>
+      <button id="btn-save-replay" class="btn">Save as replay</button>
+      <button id="btn-summary-reset" class="btn btn-primary">Reset</button>
+    </div>
+  </div>
+</div>
+
+<div id="source-drawer" class="drawer" hidden>
+  <div class="drawer-header">
+    <span id="source-drawer-title"></span>
+    <button id="source-drawer-close" class="btn" aria-label="Close">&times;</button>
+  </div>
+  <div id="source-drawer-body"></div>
+</div>
+
+<div id="shortcut-help" class="overlay" hidden>
+  <div class="overlay-card">
+    <h2>Keyboard shortcuts</h2>
+    <ul>
+      <li><kbd>S</kbd> Start</li>
+      <li><kbd>X</kbd> Stop</li>
+      <li><kbd>R</kbd> Reset (with confirm)</li>
+      <li><kbd>T</kbd> Toggle reasoning</li>
+      <li><kbd>F</kbd> Fullscreen</li>
+      <li><kbd>1</kbd>&ndash;<kbd>5</kbd> Output tabs</li>
+      <li><kbd>?</kbd> This help</li>
+    </ul>
+    <button id="shortcut-help-close" class="btn btn-primary">Close</button>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

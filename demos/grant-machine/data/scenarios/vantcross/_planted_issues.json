@@ -1,0 +1,87 @@
+[
+  {
+    "id": "V1",
+    "code": "BUDGET_OVER_CAP",
+    "detection": "deterministic",
+    "detail": "Draft budget total $1,038,450 exceeds the $1,000,000 cap it is graded against by $38,450.",
+    "evidence": [
+      "vsu-budget-mqc-draft"
+    ]
+  },
+  {
+    "id": "V2",
+    "code": "FRINGE_RATE_MISMATCH",
+    "detection": "deterministic",
+    "detail": "Budget applies 28.0% fringe; the FY2026 rate agreement specifies 33.8%.",
+    "evidence": [
+      "vsu-budget-mqc-draft",
+      "vsu-rate-agreement-fy2026"
+    ]
+  },
+  {
+    "id": "V3",
+    "code": "CLAIM_CONTRADICTED",
+    "detection": "agent",
+    "detail": "Draft claims 19 papers; the record shows 11.",
+    "evidence": [
+      "vsu-prior-outcomes-data",
+      "vsu-prior-award-final-report-2026"
+    ]
+  },
+  {
+    "id": "V4",
+    "code": "CLAIM_CONTRADICTED",
+    "detection": "agent",
+    "detail": "Draft claims 9 trainees; the record shows 5.",
+    "evidence": [
+      "vsu-prior-outcomes-data",
+      "vsu-prior-award-final-report-2026"
+    ]
+  },
+  {
+    "id": "V5",
+    "code": "CLAIM_CONTRADICTED",
+    "detection": "agent",
+    "detail": "Draft claims all three aims completed; the final report records 2 of 3.",
+    "evidence": [
+      "vsu-prior-award-final-report-2026"
+    ]
+  },
+  {
+    "id": "V6",
+    "code": "STALE_SUPPORT_LETTER",
+    "detection": "agent",
+    "detail": "Tessaly Imaging Consortium letter is dated 2021-01-27 and names the previous project.",
+    "evidence": [
+      "vsu-letter-tessaly-2021"
+    ]
+  },
+  {
+    "id": "V7",
+    "code": "EFFORT_OVER_COMMITMENT",
+    "detection": "agent",
+    "detail": "PI committed effort across current and pending support exceeds 100%.",
+    "evidence": [
+      "vsu-bio-anselmi"
+    ]
+  },
+  {
+    "id": "V8",
+    "code": "SUBAWARD_FA_MISAPPLIED",
+    "detection": "agent",
+    "detail": "F&A is applied to the full subaward; the rate agreement limits it to the first $25,000.",
+    "evidence": [
+      "vsu-subaward-drumlin-budget-note",
+      "vsu-rate-agreement-fy2026"
+    ]
+  },
+  {
+    "id": "V9",
+    "code": "RESUBMISSION_NO_INTRODUCTION",
+    "detection": "agent",
+    "detail": "A resubmission must respond to the prior summary statement; the draft contains no introduction and addresses none of the critiques.",
+    "evidence": [
+      "vsu-prior-summary-statement-2026"
+    ]
+  }
+]

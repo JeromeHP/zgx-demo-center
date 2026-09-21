@@ -1,0 +1,144 @@
+{
+  "documents": [
+    {
+      "doc_id": "cics-budget-cffue-draft",
+      "path": "data/scenarios/meridian/cics-budget-cffue-draft.csv",
+      "title": "CFFUE Draft Budget (3 years)",
+      "doc_type": "csv",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-prior-outcomes-data",
+      "path": "data/scenarios/meridian/cics-prior-outcomes-data.csv",
+      "title": "Outcomes Data \u2014 Sediment Transport Under Compound Flooding in Microtidal Estuaries",
+      "doc_type": "csv",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-institute-profile-2026",
+      "path": "data/scenarios/meridian/cics-institute-profile-2026.md",
+      "title": "Calderwick Institute for Coastal Systems \u2014 Institutional Profile 2026",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-strategic-priorities-2026-2031",
+      "path": "data/scenarios/meridian/cics-strategic-priorities-2026-2031.md",
+      "title": "Research Strategic Priorities 2026-2031",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-bio-sarkissian",
+      "path": "data/scenarios/meridian/cics-bio-sarkissian.md",
+      "title": "Biosketch \u2014 Dr. Imogen Sarkissian",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "c89784cdfcb3e19823f1f89452359d967b5a99c4883b6805783639109e45f844"
+    },
+    {
+      "doc_id": "cics-bio-weyland",
+      "path": "data/scenarios/meridian/cics-bio-weyland.md",
+      "title": "Biosketch \u2014 Dr. Toma Weyland",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-facilities-instrumentation",
+      "path": "data/scenarios/meridian/cics-facilities-instrumentation.md",
+      "title": "Facilities, Equipment and Other Resources",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-prior-award-final-report-2025",
+      "path": "data/scenarios/meridian/cics-prior-award-final-report-2025.md",
+      "title": "Final Report \u2014 Sediment Transport Under Compound Flooding (2021-2025)",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-data-management-plan",
+      "path": "data/scenarios/meridian/cics-data-management-plan.md",
+      "title": "Data Management and Sharing Plan",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-compliance-summary-2026",
+      "path": "data/scenarios/meridian/cics-compliance-summary-2026.md",
+      "title": "Research Compliance Summary 2026",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-rate-agreement-fy2026",
+      "path": "data/scenarios/meridian/cics-rate-agreement-fy2026.md",
+      "title": "Negotiated Indirect Cost and Fringe Benefit Rate Agreement FY2026",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-letter-rowan-2026",
+      "path": "data/scenarios/meridian/cics-letter-rowan-2026.md",
+      "title": "Letter of Collaboration \u2014 Rowan Tidal Observatory",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-letter-quillon-2026",
+      "path": "data/scenarios/meridian/cics-letter-quillon-2026.md",
+      "title": "Letter of Collaboration \u2014 Quillon County Emergency Management",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    },
+    {
+      "doc_id": "cics-letter-vanlee-2021",
+      "path": "data/scenarios/meridian/cics-letter-vanlee-2021.md",
+      "title": "Letter of Support \u2014 Vanlee Marine Supply (2021)",
+      "doc_type": "md",
+      "date": "2026-09-19",
+      "synthetic": true,
+      "generator": "generate_vault.py",
+      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+    }
+  ]
+}
