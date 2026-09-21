@@ -148,6 +148,13 @@ async def api_status():
         "lat_p99_ms": metrics.get("lat_p99_ms", 0),
         "class_counts": metrics.get("class_counts", {}),
         "cloud_calls": 0,
+        # Which detection backend is actually live. A run on the ONNX CPU
+        # provider is several times slower than TensorRT FP16; showing the
+        # header's old fixed "YOLOv8s TRT FP16" over it would misreport both
+        # the stack and the performance.
+        "backend_tier": getattr(engine, "backend_tier", "unknown") if engine else "unknown",
+        "backend_provider": getattr(engine, "backend_provider", "unknown") if engine else "unknown",
+        "backend_status": getattr(engine, "backend_status", "") if engine else "",
         "hw": hw,
         "model": OLLAMA_MODEL,
         "ollama_url": OLLAMA_URL,

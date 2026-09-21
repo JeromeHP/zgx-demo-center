@@ -69,6 +69,31 @@ app.add_middleware(
 DEMOS_DIR = Path.home() / "demos"
 
 
+def resolve_plan(plan: dict) -> dict:
+    """Apply this machine's hardware-profile overrides to a plan.
+
+    install_plans.py stays pure data; the merge happens here. A plan's
+    "profiles" entry for the active profile replaces the keys it names (today
+    only "steps") -- e.g. on amd-rocm the vision demo installs onnxruntime
+    instead of tensorrt-cu13 + pycuda, which do not exist for ROCm.
+
+    Returns the plan unchanged when there is no override, so the NVIDIA path is
+    byte-for-byte what it was.
+    """
+    overrides = (plan.get("profiles") or {}).get(zgx_hardware.detect()["profile"])
+    if not overrides:
+        return plan
+    merged = dict(plan)
+    merged.update(overrides)
+    return merged
+
+
+def plan_is_supported(plan: dict) -> bool:
+    """False when this demo declares an accelerator this box does not have."""
+    needs = (plan.get("requires") or {}).get("profiles")
+    return not needs or zgx_hardware.detect()["profile"] in needs
+
+
 @app.get("/status/{demo_id}")
 async def get_status(demo_id: str):
     """Check if a demo is already installed."""
@@ -109,10 +134,17 @@ async def install_demo(demo_id: str):
             yield sse_event({"type": "error", "msg": f"Unknown demo: {demo_id}"})
         return StreamingResponse(error_gen(), media_type="text/event-stream")
 
+    plan = resolve_plan(plan)
     demo_path = DEMOS_DIR / plan["dir"]
     DEMOS_DIR.mkdir(exist_ok=True)
 
     async def install_gen():
+        if not plan_is_supported(plan):
+            needs = "/".join(plan["requires"]["profiles"])
+            yield sse_event({"type": "error", "msg":
+                             f"{plan['name']} requires {needs}; this machine is "
+                             f"{zgx_hardware.detect()['profile']}."})
+            return
         yield sse_event({"type": "start", "name": plan["name"], "steps": len(plan["steps"])})
 
         for i, step in enumerate(plan["steps"]):

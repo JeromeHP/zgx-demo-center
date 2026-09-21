@@ -8,6 +8,22 @@ and install.py (the install orchestrator) so they never diverge.
 
 This module is PURE DATA — it defines no behavior and intentionally imports
 nothing from demo_install_server.py (avoids a circular import).
+
+Two optional keys carry hardware requirements. Both are read with .get(), so
+every existing consumer ignores them:
+
+  "requires": {"profiles": [...]}   accelerator profiles this demo can run on
+                                    (zgx_hardware.detect()["profile"]). Absent
+                                    means "runs anywhere". A demo whose
+                                    requirement is unmet is SKIPPED with a
+                                    reason by install.py rather than attempted
+                                    and failed -- on an AMD box the nvcr.io
+                                    NVIDIA containers cannot run at all, and
+                                    reporting that as a failure buries the
+                                    demos that did install.
+
+  "profiles": {"<profile>": {...}}  per-profile overrides merged over the base
+                                    plan (currently "steps").
 """
 
 # ── Install sequences per demo ─────────────────────────────────────────────
@@ -26,6 +42,10 @@ INSTALL_PLANS = {
         "health_url": "http://localhost:8000/api/health",
         "teardown_strategy": {"type": "docker_compose"},
         "discovery": {"type": "docker_container", "patterns": ["maritime", "navy"]},
+        # nvcr.io/nvidia/vllm + an FP8 checkpoint. gfx1151 has no FP8 path in
+        # vLLM, so this needs a ROCm image AND a re-quantized model before it
+        # can claim AMD support -- see docs/HARDWARE_PROFILES.md.
+        "requires": {"profiles": ["nvidia-cuda"]},
     },
     "medical": {
         "name": "Robotic Medical Triage Voice Agent",
@@ -42,6 +62,9 @@ INSTALL_PLANS = {
         "health_url": "http://localhost:8090/health",
         "teardown_strategy": {"type": "docker_compose"},
         "discovery": {"type": "docker_container", "patterns": ["consent", "medical"]},
+        # nvcr.io/nvidia/vllm, awq_marlin (a CUDA-only kernel) and a whisper.cpp
+        # build pinned to CMAKE_CUDA_ARCHITECTURES=121. Out of scope for AMD.
+        "requires": {"profiles": ["nvidia-cuda"]},
     },
     "pharmacy": {
         "name": "Clinical Drug Interaction Analysis",
@@ -145,6 +168,19 @@ INSTALL_PLANS = {
         # is still added as a fallthrough by both teardown paths.
         "teardown_strategy": {"type": "process_pattern", "patterns": ["ew_demo.py"]},
         "discovery": {"type": "port_probe"},
+        # Runs anywhere: ew_infer.py tiers TensorRT -> numpy -> heuristic and
+        # labels the live tier in the UI, so a box without CUDA degrades
+        # honestly instead of failing.
+        "profiles": {
+            "amd-rocm": {"steps": [
+                {"label": "Installing EW deps into zgx env (numpy, httpx — no TensorRT on ROCm)",
+                 "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 numpy==2.4.6 httpx"},
+                {"label": "Verifying EW imports (numpy, httpx)",
+                 "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import numpy, httpx; print(\"ew imports OK — numpy\", numpy.__version__)'"},
+                {"label": "Training jam classifier on-device (numpy tier — no TensorRT engine built)",
+                 "cmd": "cd {dir} && EW_FORCE_CPU=1 $HOME/miniforge3/envs/zgx/bin/python3 ew_train.py"},
+            ]},
+        },
         "readiness_check": {
             "files": [
                 "~/demos/ew-spectrum-duel/ew_demo.py",
@@ -266,6 +302,17 @@ INSTALL_PLANS = {
         # teardown paths, so this is belt-and-suspenders.
         "teardown_strategy": {"type": "process_pattern", "patterns": ["vision_demo.py", "vision_frontend.py"]},
         "discovery": {"type": "port_probe"},
+        # Runs anywhere: vision_backends.py picks TensorRT when an engine and a
+        # CUDA context are available, else ONNX Runtime against the same
+        # ~/yolov8s.onnx the engine is built from. The UI names the live tier.
+        "profiles": {
+            "amd-rocm": {"steps": [
+                {"label": "Installing vision deps into zgx env (opencv-headless, numpy, onnxruntime-rocm)",
+                 "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 opencv-python-headless==4.13.0.92 numpy==2.4.6 && $HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 onnxruntime-rocm || $HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 onnxruntime"},
+                {"label": "Verifying vision imports + ONNX Runtime providers",
+                 "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import cv2, numpy, onnxruntime as ort; print(\"vision imports OK — cv2\", cv2.__version__, \"| providers\", ort.get_available_providers())'"},
+            ]},
+        },
         "readiness_check": {
             "files": [
                 "~/yolov8s.trt",

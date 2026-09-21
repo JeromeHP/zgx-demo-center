@@ -7,6 +7,7 @@ Key differences vs the Performance Lab:
   - Alert rule engine: per-stream sliding-window class counts trigger callbacks
   - No benchmark/throttle/measurement code — this is a demo, not a benchmark
 """
+import os
 import threading
 import time
 from collections import defaultdict, deque
@@ -28,7 +29,7 @@ MAX_STREAMS = 12
 ACTIVE_STREAMS = 6
 PREPROC_QUEUE_DEPTH = 16
 
-ENGINE_PATHS = [Path.home() / "yolov8s.trt", Path.home() / "models" / "yolov8s.trt"]
+from vision_backends import ENGINE_PATHS, TIER_NONE, select_backend  # noqa: E402
 
 COCO = [
     "person","bicycle","car","motorcycle","airplane","bus","train","truck","boat",
@@ -347,54 +348,44 @@ class PreProcWorker(threading.Thread):
 
 # ── InferenceWorker ──────────────────────────────────────────────────────────
 class InferenceWorker(threading.Thread):
-    def __init__(self, engine_path, engine_ref):
+    """Runs detection through whichever backend this box supports.
+
+    The TensorRT/pycuda calls used to be inline here. They now live behind
+    vision_backends.Backend so the same loop drives TensorRT on NVIDIA and ONNX
+    Runtime on AMD -- see vision_backends.py for why both tiers run identical
+    weights (the .trt engine is built from the same ~/yolov8s.onnx).
+    """
+
+    def __init__(self, backend, engine_ref):
         super().__init__(daemon=True, name="gpu-infer")
-        self.engine_path = str(engine_path)
+        self.backend = backend
         self._engine = engine_ref
 
     def run(self):
-        import pycuda.driver as cuda
-        import tensorrt as trt
-        cuda.init()
-        ctx = cuda.Device(0).make_context()
         try:
-            self._loop(cuda, trt)
+            self.backend.open(MAX_STREAMS)
+        except Exception as exc:
+            # A backend that cannot open must not take the process down: the
+            # demo keeps serving its UI and reports the degraded state.
+            print(f"  [GPU] backend {self.backend.tier} failed to open: {exc}", flush=True)
+            self._engine.backend_status = f"{self.backend.tier} failed: {exc}"
+            return
+        try:
+            self._loop()
         finally:
-            ctx.pop()
+            self.backend.close()
 
-    def _loop(self, cuda, trt):
-        TRT_LOGGER = trt.Logger(trt.Logger.WARNING)
-        with open(self.engine_path, "rb") as f, trt.Runtime(TRT_LOGGER) as rt:
-            engine = rt.deserialize_cuda_engine(f.read())
-        in_name = engine.get_tensor_name(0)
-        out_name = engine.get_tensor_name(1)
-        in_shape = tuple(engine.get_tensor_shape(in_name))
-        out_shape = tuple(engine.get_tensor_shape(out_name))
-        n_in = int(np.prod(in_shape))
-        n_out = int(np.prod(out_shape))
-        in_dtype = trt.nptype(engine.get_tensor_dtype(in_name))
-        out_dtype = trt.nptype(engine.get_tensor_dtype(out_name))
-        in_itemsize = np.dtype(in_dtype).itemsize
-        out_itemsize = np.dtype(out_dtype).itemsize
-
-        # Pre-allocate MAX_STREAMS contexts even though we use ACTIVE_STREAMS at a time
-        ctxs, cus, h_ins, h_outs, d_ins, d_outs = [], [], [], [], [], []
-        for _ in range(MAX_STREAMS):
-            tc = engine.create_execution_context()
-            cs = cuda.Stream()
-            hi = cuda.pagelocked_empty(n_in, in_dtype)
-            ho = cuda.pagelocked_empty(n_out, out_dtype)
-            di = cuda.mem_alloc(n_in * in_itemsize)
-            do = cuda.mem_alloc(n_out * out_itemsize)
-            tc.set_tensor_address(in_name, int(di))
-            tc.set_tensor_address(out_name, int(do))
-            ctxs.append(tc); cus.append(cs); h_ins.append(hi); h_outs.append(ho)
-            d_ins.append(di); d_outs.append(do)
+    def _loop(self):
+        backend = self.backend
+        out_shape = backend.out_shape
 
         # tell the engine the dtype so it can spin up preprocs whenever scenarios swap
-        self._engine.in_dtype = in_dtype
+        self._engine.in_dtype = backend.in_dtype
+        self._engine.backend_status = backend.detail
+        self._engine.backend_tier = backend.tier
+        self._engine.backend_provider = backend.provider
 
-        print(f"  [GPU] yolov8s engine loaded — {MAX_STREAMS} contexts, in {in_shape} {in_dtype.__name__}, out {out_shape}", flush=True)
+        print(f"  [GPU] detection backend: {backend.detail}", flush=True)
 
         postproc_pool = ThreadPoolExecutor(max_workers=12, thread_name_prefix="postproc")
 
@@ -428,15 +419,11 @@ class InferenceWorker(threading.Thread):
                     arr, orig_h, orig_w, raw = ppw.out_q.get(timeout=0.05)
                 except Empty:
                     continue
-                np.copyto(h_ins[i], arr)
-                cuda.memcpy_htod_async(d_ins[i], h_ins[i], cus[i])
-                t0 = time.perf_counter()
-                ctxs[i].execute_async_v3(stream_handle=cus[i].handle)
-                cus[i].synchronize()
-                gpu_ms = (time.perf_counter() - t0) * 1000
-                cuda.memcpy_dtoh_async(h_outs[i], d_outs[i], cus[i])
-                cus[i].synchronize()
-                h_out_copy = h_outs[i].copy()
+                try:
+                    h_out_copy, gpu_ms = backend.infer(i, arr)
+                except Exception as e:
+                    print(f"  [GPU] inference error on slot {i}: {e}", flush=True)
+                    continue
                 postproc_pool.submit(_post_task, state, raw, h_out_copy, orig_h, orig_w, gpu_ms)
 
 
@@ -501,14 +488,23 @@ class AlertEngine(threading.Thread):
 # ── Engine ───────────────────────────────────────────────────────────────────
 class VisionEngine:
     def __init__(self, on_alert=None):
-        self.engine_path = self._find_engine()
-        if self.engine_path is None:
-            raise FileNotFoundError(
-                f"yolov8s.trt not found in any of: {[str(p) for p in ENGINE_PATHS]}\n"
-                f"Build it with: docker run --rm --gpus all -v {Path.home()}:/workspace "
-                "nvcr.io/nvidia/tensorrt:25.05-py3 trtexec "
-                "--onnx=/workspace/yolov8s.onnx --saveEngine=/workspace/yolov8s.trt --fp16"
-            )
+        # Pick a detection backend instead of demanding a TensorRT engine.
+        #
+        # This used to raise FileNotFoundError when yolov8s.trt was missing,
+        # taking the whole demo down at launch -- on an AMD box, every time,
+        # since TensorRT cannot be installed there at all. Spectrum Duel's
+        # ew_infer.py docstring calls this out by name as the thing not to do.
+        # Now the backend tiers (TensorRT -> ONNX Runtime -> none) and the UI
+        # reports which one is live.
+        self.backend, self.backend_notes = select_backend(os.environ.get("VISION_BACKEND") or None)
+        self.engine_path = getattr(self.backend, "engine_path", None)
+        self.backend_tier = self.backend.tier
+        self.backend_provider = self.backend.provider
+        self.backend_status = self.backend.detail
+        for note in self.backend_notes:
+            print(f"  [GPU] {note}", flush=True)
+        if self.backend.tier == TIER_NONE:
+            print("  [GPU] no detection backend — video will play, detection is off", flush=True)
         self.in_dtype = np.float16  # placeholder; updated by InferenceWorker after engine load
         self._lock = threading.Lock()
         self._switching = threading.Event()  # set during start_scenario; consumers pause frame delivery
@@ -522,7 +518,7 @@ class VisionEngine:
         self.cloud_calls = 0   # ALWAYS 0 — proof point
         self._on_alert = on_alert
         # Start the GPU loop now; it idles until inference_active=True
-        self._gpu = InferenceWorker(self.engine_path, self)
+        self._gpu = InferenceWorker(self.backend, self)
         self._gpu.start()
         # Alert engine
         self._alert_engine = AlertEngine(self, self._handle_alert)
@@ -535,11 +531,6 @@ class VisionEngine:
         self._watchdog = threading.Thread(target=self._switch_watchdog, daemon=True, name="switch-watchdog")
         self._watchdog.start()
 
-    def _find_engine(self):
-        for p in ENGINE_PATHS:
-            if p.exists():
-                return p
-        return None
 
     def _handle_alert(self, sid, label, rule_name, message, counts):
         if self._on_alert:

@@ -746,7 +746,20 @@ def phase_build_engine(flags: Flags) -> bool:
     log_section("Phase 4b: TRT engine build (in-env TensorRT)")
     home = Path.home()
     onnx = home / "yolov8s.onnx"
-    trt = home / "yolov8s.trt"      # == ENGINE_PATHS[0] in ai-vision/vision_engine.py
+    trt = home / "yolov8s.trt"      # == ENGINE_PATHS[0] in ai-vision/vision_backends.py
+
+    # TensorRT is NVIDIA-only. On any other profile ai-vision runs the same
+    # weights through ONNX Runtime instead (vision_backends.py), from the very
+    # ~/yolov8s.onnx that Phase 4 already staged -- so there is nothing to build
+    # and nothing missing. Skipping is the correct outcome, not a degraded one.
+    if HARDWARE["profile"] != "nvidia-cuda":
+        if onnx.is_file():
+            log_skip(f"TRT engine build — {HARDWARE['profile']} uses ONNX Runtime "
+                     f"against {onnx} (same weights, no engine needed)")
+            return True
+        log_error(f"{onnx} is missing and this profile ({HARDWARE['profile']}) "
+                  "cannot build a TensorRT engine. Re-run Phase 4 asset staging.")
+        return False
 
     if trt.exists():
         log_skip(f"yolov8s.trt ({trt})")
@@ -865,6 +878,34 @@ def phase_start_servers(flags: Flags) -> None:
 # Every step is install-if-missing, so on a provisioned box these stream skips
 # and finish fast.
 WEB_INSTALL_IDS = ["maritime", "pharmacy", "pii", "ballistics", "medical", "construction", "translation", "vision", "spectrum", "pipeline", "grant"]
+
+# ORDER IS LOAD-BEARING and must survive any profile filtering: "vision"
+# pip-installs tensorrt-cu13 into the shared zgx env, which "spectrum" and
+# Phase 4b both depend on. Filtering preserves order because it is a list
+# comprehension over this list, never a set.
+
+
+def _installable_demos(flags) -> tuple[list, list]:
+    """Split the demo list into what this box can install and what it cannot.
+
+    A demo whose accelerator requirement is unmet is SKIPPED with a reason
+    rather than attempted and failed: on an AMD box the maritime and medical
+    demos pull nvcr.io NVIDIA containers that will not run, and reporting that
+    as an install failure buries the ones that did work.
+    """
+    import install_plans
+    runnable, unsupported = [], []
+    profile = HARDWARE["profile"]
+    for demo_id in WEB_INSTALL_IDS:
+        if demo_id in flags.skip_demos:
+            continue
+        plan = install_plans.INSTALL_PLANS.get(demo_id, {})
+        needs = (plan.get("requires") or {}).get("profiles")
+        if needs and profile not in needs:
+            unsupported.append((demo_id, plan.get("name", demo_id), needs))
+        else:
+            runnable.append(demo_id)
+    return runnable, unsupported
 INSTALL_STREAM_READ_TIMEOUT_S = 600  # per-read socket timeout — guards a stalled stream
 
 
@@ -928,8 +969,10 @@ def phase_web_installs(flags: Flags) -> list[str]:
     """
     log_section("Phase 6: Per-demo installs")
 
-    targets = [d for d in WEB_INSTALL_IDS if d not in flags.skip_demos]
+    targets, unsupported = _installable_demos(flags)
     skipped_by_flag = [d for d in WEB_INSTALL_IDS if d in flags.skip_demos]
+    for demo_id, name, needs in unsupported:
+        log_skip(f"{name} — needs {'/'.join(needs)}, this box is {HARDWARE['profile']}")
     if skipped_by_flag:
         log_info(f"Skipping (--skip): {', '.join(skipped_by_flag)}")
 
