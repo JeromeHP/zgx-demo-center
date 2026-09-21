@@ -1,0 +1,47 @@
+# =============================================================================
+# AMD / non-CUDA overlay for the Maritime demo.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.amd.yml up -d --build
+#
+# The base file is left completely untouched, so the NVIDIA path is exactly
+# what it always was.
+#
+# What changes and why:
+#   - Dockerfile.external instead of the nvcr.io/nvidia/vllm image. That image
+#     is NGC-only and CUDA-only; python:3.12-slim is multi-arch.
+#   - INFERENCE_BACKEND=external, so entrypoint.sh starts no vLLM. Nothing in
+#     this container touches a GPU, which is why there is no /dev/kfd or
+#     /dev/dri passthrough here -- host Ollama owns the accelerator, exactly as
+#     it does for the pharmacy, pii and ballistics demos.
+#   - VLLM_BASE_URL points at host Ollama. backend/main.py speaks plain
+#     OpenAI-compatible /chat/completions with an image_url part, which Ollama
+#     serves for vision models, so no application code changes.
+#
+# The model: the base stack serves Qwen3-VL-8B-Instruct-FP8, and gfx1151 has no
+# FP8 path in vLLM. qwen2.5vl:7b is the default here because the Demo Center
+# already pulls it for the ballistics demo, so an AMD box needs no extra
+# download. Override MARITIME_MODEL to serve a Qwen3-VL GGUF instead once one is
+# pulled -- the intelligence-report prompt is model-agnostic.
+# =============================================================================
+services:
+  navy-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile.external
+    environment:
+      # Left over from the base file and meaningless without the NVIDIA
+      # container toolkit. Cleared so nothing reads as an NVIDIA requirement.
+      - NVIDIA_VISIBLE_DEVICES=
+      - INFERENCE_BACKEND=external
+      - VLLM_BASE_URL=${MARITIME_BASE_URL:-http://localhost:11434/v1}
+      - VLLM_MODEL=${MARITIME_MODEL:-qwen2.5vl:7b}
+    # The base file reserves `driver: nvidia`. Compose MERGES lists rather than
+    # replacing them, so `devices: []` here left the reservation in place and
+    # the stack still failed on AMD with "could not select device driver". The
+    # `!reset` tag (Compose 2.24+) is what actually removes it. Verified with
+    # `docker compose config` -- if you change this, verify it the same way
+    # rather than trusting the YAML to read the way it looks.
+    deploy:
+      resources:
+        reservations:
+          devices: !reset []

@@ -42,10 +42,23 @@ INSTALL_PLANS = {
         "health_url": "http://localhost:8000/api/health",
         "teardown_strategy": {"type": "docker_compose"},
         "discovery": {"type": "docker_container", "patterns": ["maritime", "navy"]},
-        # nvcr.io/nvidia/vllm + an FP8 checkpoint. gfx1151 has no FP8 path in
-        # vLLM, so this needs a ROCm image AND a re-quantized model before it
-        # can claim AMD support -- see docs/HARDWARE_PROFILES.md.
-        "requires": {"profiles": ["nvidia-cuda"]},
+        # Runs anywhere. The default stack is nvcr.io/nvidia/vllm serving an
+        # FP8 checkpoint, which is NVIDIA-only twice over (NGC image, and no
+        # FP8 path on gfx1151). On other profiles start.sh selects
+        # docker-compose.amd.yml, which builds a slim multi-arch image and
+        # points backend/main.py at host Ollama -- it already speaks plain
+        # OpenAI-compatible /chat/completions, so no application code changes
+        # and nothing in the container needs a GPU.
+        "profiles": {
+            "amd-rocm": {"steps": [
+                {"label": "Source vendored — no clone needed", "cmd": "echo 'Source vendored in monorepo — skipping upstream clone.'"},
+                # No FP8 download: that checkpoint cannot be served on ROCm.
+                {"label": "Pulling vision model (~6GB — qwen2.5vl:7b, shared with the ballistics demo)",
+                 "cmd": "ollama pull qwen2.5vl:7b"},
+                {"label": "Building Docker container (slim image, external endpoint)",
+                 "cmd": "cd {dir} && docker compose -f docker-compose.yml -f docker-compose.amd.yml build"},
+            ]},
+        },
     },
     "medical": {
         "name": "Robotic Medical Triage Voice Agent",

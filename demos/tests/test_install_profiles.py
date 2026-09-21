@@ -52,13 +52,27 @@ def test_amd_vision_installs_an_onnx_runtime(as_profile):
     assert "onnxruntime" in steps, "the AMD vision path needs an ONNX Runtime to detect with"
 
 
-def test_nvidia_only_demos_are_refused_on_amd_with_a_reason(as_profile):
-    """Attempting these on AMD pulls nvcr.io images that cannot run. Failing
-    them mid-install buries the demos that did work."""
+def test_the_robot_demo_is_refused_on_amd_with_a_reason(as_profile):
+    """Robotic-medical is the one demo left out of AMD scope: nvcr.io vLLM,
+    the CUDA-only awq_marlin kernel, a whisper.cpp build pinned to
+    CMAKE_CUDA_ARCHITECTURES=121, and a physical Reachy Mini. Attempting it on
+    AMD would pull images that cannot run, and a mid-install failure buries the
+    demos that did work -- so it is skipped with a reason instead."""
     as_profile("amd-rocm")
-    for demo_id in ("maritime", "medical"):
-        assert not server.plan_is_supported(PLANS[demo_id])
-        assert PLANS[demo_id]["requires"]["profiles"] == ["nvidia-cuda"]
+    assert not server.plan_is_supported(PLANS["medical"])
+    assert PLANS["medical"]["requires"]["profiles"] == ["nvidia-cuda"]
+
+
+def test_maritime_has_a_real_amd_path_not_a_refusal(as_profile):
+    """Its default stack is nvcr.io vLLM + an FP8 checkpoint, neither of which
+    works on gfx1151 -- but backend/main.py only speaks OpenAI-compatible
+    /chat/completions, so on AMD it points at host Ollama instead."""
+    as_profile("amd-rocm")
+    assert server.plan_is_supported(PLANS["maritime"])
+    steps = " ".join(s["cmd"] for s in server.resolve_plan(PLANS["maritime"])["steps"])
+    assert "docker-compose.amd.yml" in steps
+    assert "FP8" not in steps, "the FP8 checkpoint cannot be served on ROCm"
+    assert "ollama pull" in steps
 
 
 def test_ollama_backed_demos_run_on_every_profile(as_profile):

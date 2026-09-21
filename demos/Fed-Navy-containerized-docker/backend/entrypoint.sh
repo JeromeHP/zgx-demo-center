@@ -15,10 +15,45 @@ VLLM_MAX_MODEL_LEN="${VLLM_MAX_MODEL_LEN:-4096}"
 echo ""
 echo "============================================================"
 echo "  Maritime Surveillance Intelligence Generator"
-echo "  Powered by HP ZGX Nano AI Station"
-echo "  Model: Qwen3-VL-8B-Instruct via vLLM"
+echo "  Inference backend: ${INFERENCE_BACKEND:-vllm}"
 echo "============================================================"
 echo ""
+
+# ── External inference backend (AMD / any non-CUDA box) ─────────────────────
+#
+# vLLM in this container is NVIDIA-only twice over: the image is
+# nvcr.io/nvidia/vllm, and the shipped checkpoint is FP8, for which gfx1151 has
+# no path. But backend/main.py only ever speaks OpenAI-compatible
+# /chat/completions to VLLM_BASE_URL, so any server with that API and a vision
+# model will do -- which is exactly what host Ollama already provides for the
+# ballistics demo (qwen2.5vl:7b).
+#
+# With INFERENCE_BACKEND=external this container starts no vLLM and needs no
+# GPU at all: it becomes a thin FastAPI frontend over host Ollama, the same
+# shape the pharmacy, pii and ballistics demos already use.
+if [ "${INFERENCE_BACKEND:-vllm}" = "external" ]; then
+    echo "Using an external OpenAI-compatible endpoint; not starting vLLM."
+    echo "  VLLM_BASE_URL: ${VLLM_BASE_URL}"
+    echo "  VLLM_MODEL:    ${VLLM_MODEL}"
+    echo ""
+    echo "Checking the endpoint is reachable..."
+    for i in $(seq 1 30); do
+        if curl -sf "${VLLM_BASE_URL}/models" >/dev/null 2>&1; then
+            echo "  endpoint OK"
+            break
+        fi
+        [ "$i" = "30" ] && echo "  WARNING: ${VLLM_BASE_URL} did not answer after 30s — starting anyway; the UI will report errors per request."
+        sleep 1
+    done
+    echo ""
+    echo "Starting Maritime Surveillance API on port 8000..."
+    if [ -n "${HOST_IP:-}" ]; then
+        echo "  ➜  Demo:   http://${HOST_IP}:8000"
+        echo "  ➜  Health: http://${HOST_IP}:8000/api/health"
+    fi
+    echo ""
+    exec python3 /app/backend/main.py
+fi
 
 # ── Start vLLM server in background ─────────────────────────────────────────
 

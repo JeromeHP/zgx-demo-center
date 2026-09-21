@@ -10,7 +10,7 @@ All demo source code is vendored directly into the kit. There are no submodules 
 
 ## Prerequisites
 
-You need an **HP ZGX Nano** (GB10 Grace-Blackwell) — or an NVIDIA DGX Spark, which is the same chip family (SM 12.1 ARM64). Most of what the installer needs already ships on the machine. The two groups below tell you what's already there versus what you might have to add.
+You need an **HP ZGX Nano** (GB10 Grace-Blackwell) — or an NVIDIA DGX Spark, which is the same chip family (SM 12.1 ARM64) — **or an AMD ROCm box** (Strix Halo / Ryzen AI Max, gfx1151). The installer detects which and installs the matching variant; all demos but the Robotic Medical one run on both. See `../docs/HARDWARE_PROFILES.md`. Most of what the installer needs already ships on the machine. The two groups below tell you what's already there versus what you might have to add.
 
 > The installer provisions the Python/conda environment and the AI models for you — you do **not** set those up by hand. (Older docs listed "Ollama running on localhost:11434" and a "conda env named zgx" as prerequisites; they are not. `setup-prereqs.sh` installs Ollama; `install.sh` creates the Python 3.12 / miniforge `zgx` environment and pulls the models during the install run.)
 

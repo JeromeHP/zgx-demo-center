@@ -60,5 +60,29 @@ echo "  Note: First startup takes 2-3 minutes for model loading."
 echo "============================================================"
 echo ""
 
+# Select the compose stack for this machine's accelerator.
+#
+# The default stack runs vLLM in-container from nvcr.io/nvidia/vllm against an
+# FP8 checkpoint -- NVIDIA-only twice over. On anything else, the AMD overlay
+# swaps in a slim multi-arch image that speaks to host Ollama instead, so this
+# demo becomes a thin frontend like pharmacy/pii/ballistics and needs no GPU in
+# the container at all. Set MARITIME_COMPOSE to override.
+COMPOSE_FILES="-f docker-compose.yml"
+DETECT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/zgx_hardware.py"
+PROFILE="${ZGX_HW_PROFILE:-}"
+if [ -z "$PROFILE" ] && [ -f "$DETECT" ]; then
+    PROFILE="$(python3 -c "
+import sys; sys.path.insert(0, '$(dirname "$DETECT")')
+import zgx_hardware; print(zgx_hardware.detect()['profile'])" 2>/dev/null || echo "")"
+fi
+if [ -n "${MARITIME_COMPOSE:-}" ]; then
+    COMPOSE_FILES="$MARITIME_COMPOSE"
+elif [ "$PROFILE" != "nvidia-cuda" ] && [ -n "$PROFILE" ]; then
+    COMPOSE_FILES="-f docker-compose.yml -f docker-compose.amd.yml"
+    echo "  Accelerator profile: $PROFILE — using the external-endpoint stack"
+    echo "  (host Ollama; no vLLM, no GPU needed inside the container)"
+    echo ""
+fi
+
 # Pass all arguments through (e.g., --build, -d)
-docker compose up "$@"
+docker compose $COMPOSE_FILES up "$@"

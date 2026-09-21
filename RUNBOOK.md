@@ -4,6 +4,11 @@ Operational notes for running the Demo Center on **`ZGX Nano`** (GB10, aarch64,
 Ubuntu). Launched **on demand** — it does **not** auto-start and does **not**
 need to survive reboots. Accessed **remotely** (no monitor attached).
 
+The suite also runs on AMD ROCm hardware (Strix Halo / gfx1151). The installer
+detects the accelerator and installs the matching variant; `python3
+demos/zgx_hardware.py` prints what this box was detected as, and the launcher's
+system bar shows the same values live. See `docs/HARDWARE_PROFILES.md`.
+
 - Repo location: `~/zgx-demo-center/demos/`  (all scripts run from here)
 - **Required symlink:** `~/demos` → `~/zgx-demo-center/demos` (scripts hardcode `~/demos`; see below)
 - **Known issues:** see [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) — check it first when
