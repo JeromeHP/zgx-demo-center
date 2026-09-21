@@ -144,6 +144,19 @@ Normal for local reasoning models -- HTTP client timeouts are set to 900s on pur
 documented finding (see `PROGRESS.md`, Phase 10) -- not a bug to chase alone. Use the Replay
 mode (a committed example run is under `data/replays/`) for time-boxed live demos.
 
+**A quick-scope run ends at `needs_human` instead of `completed`**
+Expected on some scenarios, and worth understanding before you show it. On Ashgrove
+(quick scope) the first draft verifies clean -- 20 citations, all resolved -- but the
+revision passes then score *worse* than the draft they were revising, so the run exits
+via the finish gate as `needs_human` rather than claiming a pass it did not earn.
+
+That is the harness working: it will not mark a run complete on drafts that failed
+review. It is a model-behaviour limit on that scenario, not a code fault, so there is no
+switch to flip. If you need a guaranteed clean finish for a timed demo, use Harrow Creek
+(the scenario the vault and the curated NSF 24-584 requirements were built around) or
+Replay mode. Reported honestly here because a demo that argues it does not overstate
+results should not overstate its own.
+
 **Port already in use**
 `config/default.yaml` assumes the app on 8095 and a model server on 8080. If either is taken
 (check with `ss -ltnp | grep <port>`), set an alternate in `config/local.yaml`
