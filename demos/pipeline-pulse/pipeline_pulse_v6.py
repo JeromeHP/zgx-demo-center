@@ -17,6 +17,7 @@ import os
 import time
 import queue
 import subprocess
+import sys
 import threading
 from pathlib import Path
 from typing import Optional
@@ -28,14 +29,28 @@ import httpx
 import uvicorn
 import websockets
 
-# ── pynvml + nvidia-smi + psutil (self-contained, no Performance Lab dep) ───
+# ── GPU telemetry + psutil (self-contained, no Performance Lab dep) ────────
 # Pipeline Pulse runs standalone — no dependency on port 8080.
+#
+# Telemetry comes from the shared vendor-neutral shim (nvidia-smi or rocm-smi)
+# rather than a hardcoded pynvml path, so this demo reports real numbers on an
+# AMD box instead of silently showing NVIDIA-shaped defaults.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+try:
+    from zgx_gpu_telemetry import read as read_gpu
+    TELEMETRY_OK = True
+except Exception:
+    TELEMETRY_OK = False
+    def read_gpu(handle=None):
+        return {"available": False, "vendor": "unknown"}
+
 try:
     import pynvml
     pynvml.nvmlInit()
     _handle = pynvml.nvmlDeviceGetHandleByIndex(0)
     NVML_OK = True
 except Exception:
+    _handle = None
     NVML_OK = False
 
 try:
@@ -45,46 +60,60 @@ except Exception:
     PSUTIL_OK = False
 
 # ── hw/sys caches (filled by background poller below) ───────────────────────
+# Seeded as unknown, not zero: before the first poll completes the dashboard
+# must not claim 0 MHz and "idle" -- those are readings, and it has none yet.
 _hw_cache = {
-    "clock": 0, "gpu_util": 0, "power": 0.0, "temp": 0,
-    "throttling": False, "reasons": "None", "workload": "idle",
+    "clock": None, "gpu_util": None, "power": None, "temp": None,
+    "throttling": False, "reasons": "None", "workload": "unknown",
+    "vendor": "unknown", "telemetry_source": "none",
 }
-_sys_cache = {"cpu": 0.0, "ram_gb": 0.0, "ram_pct": 0.0}
+_sys_cache = {"cpu": None, "ram_gb": None, "ram_pct": None}
 
-def _poll_hw_once():
-    """Read GPU hw stats via nvidia-smi."""
+def _poll_throttle_nvidia():
+    """Throttle reasons, NVIDIA only — there is no rocm-smi equivalent.
+
+    Returned separately from the core metrics so the AMD path reports
+    "unavailable" for this one field rather than losing the whole sample.
+    """
     try:
-        cmd = [
-            "nvidia-smi",
-            "--query-gpu=utilization.gpu,power.draw,temperature.gpu,"
-                        "clocks.current.graphics,clocks_throttle_reasons.active",
-            "--format=csv,noheader,nounits"
-        ]
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=4)
+        r = subprocess.run(
+            ["nvidia-smi", "--query-gpu=clocks_throttle_reasons.active",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=4)
         if r.returncode != 0:
             return {}
-        parts = [p.strip() for p in r.stdout.strip().split(",")]
-        if len(parts) < 5:
-            return {}
-        util    = int(float(parts[0]))
-        power   = float(parts[1])
-        temp    = int(float(parts[2]))
-        clock   = int(float(parts[3]))
-        thr_raw = parts[4].strip()
+        thr_raw = r.stdout.strip()
         try:
-            thr_val    = int(thr_raw, 16)
+            thr_val = int(thr_raw, 16)
             throttling = thr_val not in (0x0, 0x2)
-            reasons    = hex(thr_val) if throttling else "None"
+            reasons = hex(thr_val) if throttling else "None"
         except ValueError:
             throttling = thr_raw.lower() not in ("not applicable", "none", "0x0000000000000000")
-            reasons    = thr_raw if throttling else "None"
-        return {
-            "gpu_util": util, "power": power, "temp": temp,
-            "clock": clock, "throttling": throttling, "reasons": reasons,
-            "workload": "active" if util > 5 else "idle",
-        }
+            reasons = thr_raw if throttling else "None"
+        return {"throttling": throttling, "reasons": reasons}
     except Exception:
         return {}
+
+
+def _poll_hw_once():
+    """Read GPU hw stats from whichever vendor tool this box has."""
+    sample = read_gpu(_handle)
+    if not sample.get("available"):
+        return {}
+    util = sample.get("util_pct")
+    out = {
+        "gpu_util": util,
+        "power": sample.get("power_w"),
+        "temp": sample.get("temp_c"),
+        "clock": sample.get("clock_mhz"),
+        "vendor": sample.get("vendor", "unknown"),
+        "telemetry_source": sample.get("source", "none"),
+        # An unknown utilisation must not read as "idle" — that is a claim.
+        "workload": ("active" if util > 5 else "idle") if util is not None else "unknown",
+    }
+    if sample.get("vendor") == "NVIDIA":
+        out.update(_poll_throttle_nvidia())
+    return out
 
 def _poll_sys_once():
     """Read CPU and RAM via psutil."""
@@ -119,23 +148,47 @@ async def poll_perf_lab_ws():
         await asyncio.sleep(2)
 
 
-def get_mem_from_pynvml() -> dict:
-    """Reads GPU memory via pynvml with `ollama ps` fallback for GB10.
+def get_gpu_memory() -> dict:
+    """GPU memory, with an `ollama ps` proxy when the driver reports used=0.
 
-    GB10 unified memory often reports used=0 via NVML — when that happens
-    we sum the currently loaded Ollama model sizes as a proxy.
+    This used to be get_mem_from_pynvml(), and it INVENTED its answers. With no
+    NVML it returned a flat {"mem_used_gb": 102.0, "mem_total_gb": 128.0}; the
+    total defaulted to 128.0 regardless of the machine, and the caller's
+    .get(..., 102.0) supplied 102 again if anything else went wrong. So on any
+    box without NVML -- every AMD box -- the demo displayed "102 GB / 128 GB"
+    as live telemetry, while the UI tooltip told the audience the figure was
+    "sourced from the NVIDIA management library running on the Nano and updated
+    once per second".
+
+    Now: None means unknown, and the UI renders unknown as "--". The `ollama ps`
+    proxy is kept -- it is legitimate, and on unified-memory parts where the
+    driver reports 0 it is the only honest signal available -- but it is
+    labelled as a proxy in the payload rather than passed off as a driver read.
     """
-    mem_stats = {"mem_used_gb": 0.0, "mem_total_gb": 128.0}
-    if not NVML_OK:
-        return {"mem_used_gb": 102.0, "mem_total_gb": 128.0}
+    mem_stats = {"mem_used_gb": None, "mem_total_gb": None, "mem_source": "unavailable"}
+
+    sample = read_gpu(_handle)
+    if sample.get("mem_total_gb"):
+        mem_stats["mem_total_gb"] = sample["mem_total_gb"]
+        mem_stats["mem_source"] = sample.get("source", "driver")
+    if sample.get("mem_used_gb"):
+        mem_stats["mem_used_gb"] = sample["mem_used_gb"]
+
+    # Unified-memory parts (GB10, Strix Halo) commonly report total but not a
+    # meaningful used figure. Fall back to the system total so the denominator
+    # is real rather than a constant.
+    if mem_stats["mem_total_gb"] is None:
+        try:
+            with open("/proc/meminfo", encoding="utf-8") as fh:
+                for line in fh:
+                    if line.startswith("MemTotal:"):
+                        mem_stats["mem_total_gb"] = round(int(line.split()[1]) / (1024 ** 2), 1)
+                        mem_stats["mem_source"] = "system (unified)"
+                        break
+        except (OSError, ValueError, IndexError):
+            pass
 
     mem_used = 0
-    try:
-        mem = pynvml.nvmlDeviceGetMemoryInfo(_handle)
-        mem_used = mem.used
-        mem_stats["mem_total_gb"] = round(mem.total / 1e9, 1)
-    except Exception:
-        pass
 
     # Fallback: parse `ollama ps` for loaded model sizes.
     # Real output: "llama3.1:70b  711a9e8463af  102 GB  100% GPU  131072  Forever"
@@ -160,29 +213,41 @@ def get_mem_from_pynvml() -> dict:
                             pass
             if total_gb > 0:
                 mem_used = total_gb * 1e9
+                mem_stats["mem_source"] = "ollama ps (proxy)"
         except Exception:
             pass
 
-    mem_stats["mem_used_gb"] = round(mem_used / 1e9, 1)
+    if mem_used:
+        mem_stats["mem_used_gb"] = round(mem_used / 1e9, 1)
     return mem_stats
 
 def get_gpu_stats() -> dict:
-    """Unified telemetry: Performance Lab WS for HW/sys, pynvml for memory."""
-    mem = get_mem_from_pynvml()
+    """Unified telemetry for the dashboard.
+
+    Every field that cannot be read is None, not a stand-in value. The previous
+    version used `or 0` throughout and a literal "nvml_ok": True, so a box with
+    no telemetry at all reported 0 MHz / 0 W / 0 C / idle and asserted that the
+    NVIDIA management library was working. Zero is a reading; None is not.
+    """
+    mem = get_gpu_memory()
     return {
-        "gpu_util":         _hw_cache.get("gpu_util", 0) or 0,
-        "clock_mhz":        _hw_cache.get("clock", 0) or 0,
-        "power_w":          _hw_cache.get("power", 0.0) or 0.0,
-        "temp_c":           _hw_cache.get("temp", 0) or 0,
+        "gpu_util":         _hw_cache.get("gpu_util"),
+        "clock_mhz":        _hw_cache.get("clock"),
+        "power_w":          _hw_cache.get("power"),
+        "temp_c":           _hw_cache.get("temp"),
         "throttling":       bool(_hw_cache.get("throttling", False)),
-        "throttle_reasons": _hw_cache.get("reasons", "None") or "None",
-        "workload":         _hw_cache.get("workload", "idle") or "idle",
-        "cpu_pct":          _sys_cache.get("cpu", 0.0) or 0.0,
-        "ram_gb":           _sys_cache.get("ram_gb", 0.0) or 0.0,
-        "ram_pct":          _sys_cache.get("ram_pct", 0.0) or 0.0,
-        "mem_used_gb":      mem.get("mem_used_gb", 102.0),
-        "mem_total_gb":     mem.get("mem_total_gb", 128.0),
-        "nvml_ok":          True,
+        "throttle_reasons": _hw_cache.get("reasons") or ("n/a" if _hw_cache.get("vendor") == "AMD" else "None"),
+        "workload":         _hw_cache.get("workload", "unknown"),
+        "cpu_pct":          _sys_cache.get("cpu"),
+        "ram_gb":           _sys_cache.get("ram_gb"),
+        "ram_pct":          _sys_cache.get("ram_pct"),
+        "mem_used_gb":      mem.get("mem_used_gb"),
+        "mem_total_gb":     mem.get("mem_total_gb"),
+        "mem_source":       mem.get("mem_source", "unavailable"),
+        "gpu_vendor":       _hw_cache.get("vendor", "unknown"),
+        "telemetry_source": _hw_cache.get("telemetry_source", "none"),
+        "telemetry_ok":     bool(_hw_cache.get("telemetry_source", "none") != "none"),
+        "nvml_ok":          bool(NVML_OK),
     }
 
 # ── App ──────────────────────────────────────────────────────────────────────

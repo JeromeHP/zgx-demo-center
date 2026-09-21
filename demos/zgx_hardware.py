@@ -260,6 +260,7 @@ def detect() -> dict:
         "accelerator": accelerator,
         "gfx_target": found.get("gfx_target", ""),
         "arch": platform.machine(),
+        "cpu_cores": os.cpu_count(),
         "driver": found["driver"],
         "memory_gb": memory_gb,
         "memory_source": memory_source,

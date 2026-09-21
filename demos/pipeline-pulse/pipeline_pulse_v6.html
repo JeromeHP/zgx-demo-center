@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pipeline Pulse v6 — HP ZGX Nano AI Developer Demo</title>
+<title>Pipeline Pulse v6 — Edge AI Developer Demo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -395,7 +395,7 @@ body{font-family:'Inter',sans-serif;background:#0f1117;color:#e2e8f0;height:100v
   </div>
   <div class="hp-right" data-ann="hp-right">
     <div class="hp-model"><span class="hp-dot" data-ann="hdr-model"></span><span id="hdr-model" data-ann="hdr-model">Llama 3.1 70B · On-device inference</span><span id="hdr-endpoint" style="display:none"></span><span id="hdr-latency" style="display:none">—</span></div>
-    <div class="hp-badge"><span data-ann="badge-device">HP ZGX Nano G1n</span> · <span data-ann="badge-gpu">Blackwell GB10</span> · <span data-ann="badge-mem">128 GB unified</span> · <span data-ann="badge-cloud">No cloud</span></div>
+    <div class="hp-badge"><span data-ann="badge-device" id="badge-device">—</span> · <span data-ann="badge-gpu" id="badge-gpu">—</span> · <span data-ann="badge-mem" id="badge-mem">—</span> · <span data-ann="badge-cloud">No cloud</span></div>
   </div>
   <div class="header-btn-group">
     <button id="annotation-toggle" onclick="toggleAnnotation()" aria-label="Toggle annotation mode">
@@ -454,7 +454,7 @@ body{font-family:'Inter',sans-serif;background:#0f1117;color:#e2e8f0;height:100v
 
     <!-- ZGX Nano Compute -->
     <div class="rail-section">
-      <div class="rail-title">ZGX Nano — Edge Compute</div>
+      <div class="rail-title"><span id="rail-device">This device</span> — Edge Compute</div>
       <div class="nano-stat" data-ann="dm-gpu">
         <div class="nano-stat-row"><span class="nano-stat-label">GPU Engine</span><span class="nano-stat-val" id="dm-gpu">—</span></div>
         <div class="bar-track"><div class="bar-fill bar-gpu" id="dm-gpu-bar" style="width:0%"></div></div>
@@ -527,7 +527,7 @@ body{font-family:'Inter',sans-serif;background:#0f1117;color:#e2e8f0;height:100v
       <div class="cm-panel cm-panel-dev is-visible" data-cm-panel="dev">
         <div class="cm-capability">Runs 70B locally. No cloud required.</div>
         <div class="cm-detail">128 GB unified memory — model stays resident on-device</div>
-        <div class="cm-hw">HP ZGX Nano · $6,000</div>
+        <div class="cm-hw"><span id="cm-device">This device</span> · $6,000</div>
         <div class="cm-payback">Pays back in ~10 months</div>
         <div class="cm-dev-context">vs typical cloud GPU dev usage</div>
         <div class="cm-handoff">Build here. Ship to DTWS.</div>
@@ -860,7 +860,7 @@ body{font-family:'Inter',sans-serif;background:#0f1117;color:#e2e8f0;height:100v
       </div>
     </div>
     <div class="lat-compare" data-ann="lat-compare">
-      <div class="lc"><div class="lc-lbl">⚡ ZGX Nano Edge AI</div><div class="lc-val nano" id="lc-nano">~1–2s</div><div class="lc-sub">On-device inference · zero cloud calls · zero data egress</div></div>
+      <div class="lc"><div class="lc-lbl">⚡ Edge AI (on-device)</div><div class="lc-val nano" id="lc-nano">~1–2s</div><div class="lc-sub">On-device inference · zero cloud calls · zero data egress</div></div>
     </div>
     <div class="alert-feed" id="alert-feed" data-ann="alert-feed">
       <div class="feed-empty" id="feed-placeholder">
@@ -878,18 +878,22 @@ body{font-family:'Inter',sans-serif;background:#0f1117;color:#e2e8f0;height:100v
 <div class="dev-overlay" id="dev-overlay" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="dev-panel">
     <button class="dev-close" onclick="document.getElementById('dev-overlay').classList.remove('open')">✕</button>
-    <h3 style="color:#60a5fa;font-size:13px;font-family:var(--mono)">Dev Layer — HP ZGX Nano G1n</h3>
+    <h3 style="color:#60a5fa;font-size:13px;font-family:var(--mono)">Dev Layer — <span id="dev-layer-device">this device</span></h3>
     <div class="dev-grid">
       <div class="dev-terminal">
         <h4>Hardware Surface</h4>
-        <div class="dev-row"><span class="dev-key">device</span><span class="dev-val">HP ZGX Nano G1n</span></div>
-        <div class="dev-row"><span class="dev-key">chip</span><span class="dev-val">NVIDIA GB10 Blackwell</span></div>
-        <div class="dev-row"><span class="dev-key">arch</span><span class="dev-val">SM 12.1 · TSMC 3nm</span></div>
-        <div class="dev-row"><span class="dev-key">memory</span><span class="dev-val">128 GB unified LPDDR5X</span></div>
-        <div class="dev-row"><span class="dev-key">bandwidth</span><span class="dev-val">273 GB/s</span></div>
-        <div class="dev-row"><span class="dev-key">ai_perf</span><span class="dev-val">1,000 TOPS FP4</span></div>
-        <div class="dev-row"><span class="dev-key">tdp</span><span class="dev-val">140W · standard outlet</span></div>
-        <div class="dev-row"><span class="dev-key">os</span><span class="dev-val">NVIDIA DGX OS (Ubuntu 24.04)</span></div>
+        <div class="dev-row"><span class="dev-key">device</span><span class="dev-val" id="dev-device">—</span></div>
+        <div class="dev-row"><span class="dev-key">chip</span><span class="dev-val" id="dev-chip">—</span></div>
+        <div class="dev-row"><span class="dev-key">arch</span><span class="dev-val" id="dev-arch">—</span></div>
+        <div class="dev-row"><span class="dev-key">memory</span><span class="dev-val" id="dev-memory">—</span></div>
+        <div class="dev-row"><span class="dev-key">driver</span><span class="dev-val" id="dev-driver">—</span></div>
+        <!-- Fixed part specs, not measurements. Shown only when the detected
+             accelerator is the one they describe, so they are never silently
+             reattributed to different silicon. -->
+        <div class="dev-row hw-only-gb10" style="display:none"><span class="dev-key">bandwidth</span><span class="dev-val">273 GB/s</span></div>
+        <div class="dev-row hw-only-gb10" style="display:none"><span class="dev-key">ai_perf</span><span class="dev-val">1,000 TOPS FP4</span></div>
+        <div class="dev-row hw-only-gb10" style="display:none"><span class="dev-key">tdp</span><span class="dev-val">140W · standard outlet</span></div>
+        <div class="dev-row"><span class="dev-key">os</span><span class="dev-val" id="dev-os">—</span></div>
         <div class="dev-row"><span class="dev-key">gpu_util</span><span class="dev-val accent" id="dev-gpu-util">—</span></div>
         <div class="dev-row"><span class="dev-key">mem_used</span><span class="dev-val accent" id="dev-mem-used">—</span></div>
         <div class="dev-row"><span class="dev-key">power_draw</span><span class="dev-val accent" id="dev-power">—</span></div>
@@ -1073,6 +1077,61 @@ let sessionTokens = 0;
 let critCount = 0, warnCount = 0;
 
 // ── Inference queue processor ─────────────────────────────────────────────
+// ── Hardware identity ────────────────────────────────────────────────────
+  // Everything this page says about the machine used to be typed into the
+  // markup: "HP ZGX Nano G1n", "NVIDIA GB10 Blackwell", "SM 12.1 · TSMC 3nm",
+  // "128 GB unified LPDDR5X". The annotation bodies went further and narrated
+  // Blackwell, CUDA and nvidia-smi as the source of live readings. On an AMD
+  // stand this demo would have spent its whole run selling NVIDIA.
+  //
+  // Identity now comes from the Demo Center's /sysinfo. The presenter prose is
+  // rewritten through hwText() at render time rather than being duplicated per
+  // vendor, so there is one copy of the script to keep true.
+  var HW = {};
+  function hwText(t) {
+    if (!t || !HW.device_label) return t;
+    return String(t)
+      .replace(/HP ZGX Nano G1n|HP ZGX Nano|ZGX Nano/g, HW.device_label)
+      .replace(/NVIDIA GB10 Blackwell|Blackwell GB10|GB10 Blackwell/g, HW.accelerator)
+      .replace(/the Blackwell GPU/g, 'the GPU')
+      .replace(/Blackwell GPU/g, 'GPU')
+      .replace(/\bGB10\b/g, HW.accelerator)
+      .replace(/nvidia-smi/g, HW.telemetry_tool || 'the GPU driver')
+      .replace(/pynvml/g, HW.telemetry_tool || 'the GPU driver')
+      .replace(/128 ?GB( unified)?/g, (HW.memory_gb ? HW.memory_gb + ' GB' : 'the') + ' unified')
+      .replace(/20 Arm v9\.2 cores/g,
+               HW.cpu_cores ? (HW.cpu_cores + ' CPU cores') : 'its CPU cores');
+  }
+  function applyHardwareIdentity(hw) {
+    HW = hw || {};
+    HW.telemetry_tool = (HW.profile === 'amd-rocm') ? 'rocm-smi' : 'nvidia-smi';
+    var set = function (id, v) { var e = document.getElementById(id); if (e) e.textContent = v || 'unknown'; };
+    set('dev-device', HW.device_label);
+    set('dev-chip', HW.accelerator);
+    set('dev-arch', HW.arch + (HW.gfx_target ? ' · ' + HW.gfx_target : ''));
+    set('dev-memory', HW.memory_gb ? HW.memory_gb + ' GB unified' : null);
+    set('dev-driver', HW.driver);
+    set('dev-os', HW.os_name || 'Ubuntu (local)');
+    set('badge-device', HW.device_label);
+    set('badge-gpu', HW.accelerator);
+    set('badge-mem', HW.memory_gb ? HW.memory_gb + ' GB unified' : null);
+    set('rail-device', HW.device_label);
+    set('cm-device', HW.device_label);
+    set('dev-layer-device', HW.device_label);
+    // Fixed GB10 part specs (bandwidth, TOPS, TDP): shown only on a GB10.
+    // Symmetric on purpose -- an earlier version only ever revealed these, so
+    // once shown they survived a later switch to AMD and reattributed NVIDIA
+    // part figures to AMD silicon.
+    var onGb10 = (HW.accelerator || '').indexOf('GB10') >= 0;
+    var rows = document.querySelectorAll('.hw-only-gb10');
+    for (var i = 0; i < rows.length; i++) rows[i].style.display = onGb10 ? '' : 'none';
+    document.title = 'Pipeline Pulse v6 — ' + (HW.device_label || 'Edge AI Demo');
+  }
+  fetch('http://' + location.hostname + ':8086/sysinfo')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (hw) { if (hw) applyHardwareIdentity(hw); })
+    .catch(function () { /* launcher not running: markup keeps its neutral dashes */ });
+
 async function processQueue() {
   if (inferenceRunning || OLLAMAQUEUE.length === 0) return;
   inferenceRunning = true;
@@ -1083,7 +1142,7 @@ async function processQueue() {
   const briefEl = document.getElementById('inf-txt-' + acId);
   const footEl  = document.getElementById('inf-foot-' + acId);
   if (briefEl) briefEl.textContent = '';
-  if (footEl) footEl.textContent = 'Running on HP ZGX Nano…';
+  if (footEl) footEl.textContent = 'Running on ' + (HW.device_label || 'this device') + '…';
 
   const t0 = Date.now();
   let firstToken = true;
@@ -1570,7 +1629,17 @@ setTimeout(function() {
 }, Math.floor(Math.random() * 10000) + 5000);
 
 // ── WebSocket — real GPU telemetry ────────────────────────────────────────
-function connectTelemetry() {
+// Render an unknown telemetry value as an em-dash, never as 0. The backend
+    // now returns null for anything it could not read; `|| 0` here would turn
+    // that straight back into a number the audience would take as measured.
+    function hw(v, unit, digits) {
+      if (v === null || v === undefined || v === '') return '—';
+      var n = (typeof v === 'number' && digits !== undefined) ? v.toFixed(digits) : v;
+      return n + (unit || '');
+    }
+    function hwPct(v) { return (v === null || v === undefined) ? 0 : v; }
+
+    function connectTelemetry() {
   const ws = new WebSocket(`ws://${location.host}/ws/telemetry`);
   ws.onmessage = (ev) => {
     try {
@@ -1580,10 +1649,10 @@ function connectTelemetry() {
       const memEl  = document.getElementById('dm-mem');
       const pwrEl  = document.getElementById('dm-pwr');
       const tempEl = document.getElementById('dm-temp');
-      if (gpuEl)  gpuEl.textContent  = (d.gpu_util || 0) + '%';
-      if (memEl)  memEl.textContent  = d.mem_used_gb + ' GB / ' + d.mem_total_gb + ' GB';
-      if (pwrEl)  pwrEl.textContent  = (d.power_w || 0) + 'W';
-      if (tempEl) tempEl.textContent = (d.temp_c || 0) + '°C';
+      if (gpuEl)  gpuEl.textContent  = hw(d.gpu_util, '%');
+      if (memEl)  memEl.textContent  = hw(d.mem_used_gb, ' GB') + ' / ' + hw(d.mem_total_gb, ' GB');
+      if (pwrEl)  pwrEl.textContent  = hw(d.power_w, 'W');
+      if (tempEl) tempEl.textContent = hw(d.temp_c, '°C');
 
       // Clock speed
       const clockEl = document.getElementById('dm-clock');
@@ -1604,18 +1673,18 @@ function connectTelemetry() {
 
       // Bars
       const setBar = (id, pct) => { const el = document.getElementById(id); if(el) el.style.width = Math.min(100,pct) + '%'; };
-      setBar('dm-gpu-bar', d.gpu_util || 0);
-      setBar('dm-mem-bar', (d.mem_used_gb / d.mem_total_gb) * 100);
-      setBar('dm-pwr-bar', ((d.power_w || 0) / 200) * 100);
-      setBar('dm-temp-bar', ((d.temp_c || 0) / 100) * 100);
+      setBar('dm-gpu-bar', hwPct(d.gpu_util));
+      setBar('dm-mem-bar', (d.mem_used_gb && d.mem_total_gb) ? (d.mem_used_gb / d.mem_total_gb) * 100 : 0);
+      setBar('dm-pwr-bar', (hwPct(d.power_w) / 200) * 100);
+      setBar('dm-temp-bar', (hwPct(d.temp_c) / 100) * 100);
 
       // Dev layer
-      const du = document.getElementById('dev-gpu-util'); if(du) du.textContent = (d.gpu_util || 0) + '%';
-      const dm = document.getElementById('dev-mem-used'); if(dm) dm.textContent = d.mem_used_gb + ' / ' + d.mem_total_gb + ' GB';
-      const dp = document.getElementById('dev-power');    if(dp) dp.textContent = (d.power_w || 0) + 'W';
-      const dt = document.getElementById('dev-temp');     if(dt) dt.textContent = (d.temp_c || 0) + '°C';
+      const du = document.getElementById('dev-gpu-util'); if(du) du.textContent = hw(d.gpu_util, '%');
+      const dm = document.getElementById('dev-mem-used'); if(dm) dm.textContent = hw(d.mem_used_gb, '') + ' / ' + hw(d.mem_total_gb, ' GB');
+      const dp = document.getElementById('dev-power');    if(dp) dp.textContent = hw(d.power_w, 'W');
+      const dt = document.getElementById('dev-temp');     if(dt) dt.textContent = hw(d.temp_c, '°C');
       const devClock = document.getElementById('dev-clock');
-      if(devClock) devClock.textContent = (d.clock_mhz || 0) + ' MHz';
+      if(devClock) devClock.textContent = hw(d.clock_mhz, ' MHz');
       const devThrottle = document.getElementById('dev-throttle');
       if(devThrottle) devThrottle.textContent = d.throttling ? d.throttle_reasons : 'None';
     } catch(e) {}
@@ -1945,8 +2014,10 @@ function showAnnotation(ann, x, y) {
   badge.style.background = ann.isReal ? 'rgba(16,185,129,.2)' : 'rgba(245,158,11,.15)';
   badge.style.color = ann.isReal ? '#10b981' : '#f59e0b';
   badge.style.border = ann.isReal ? '1px solid rgba(16,185,129,.3)' : '1px solid rgba(245,158,11,.3)';
-  title.textContent = ann.title;
-  body.textContent = ann.body;
+  // Rewritten through hwText() so the presenter narration names the silicon
+  // actually under it. There is one copy of this script, not one per vendor.
+  title.textContent = hwText(ann.title);
+  body.textContent = hwText(ann.body);
   const vw = window.innerWidth, vh = window.innerHeight;
   const tw = 320, th = 200;
   let tx = x + 16, ty = y + 16;
