@@ -33,10 +33,15 @@ echo ""
 echo "Upgrading pip..."
 pip install --upgrade pip --quiet
 
-# Install PyTorch with CUDA support
+# Install PyTorch for whichever accelerator this box actually has.
+# This was pinned to the cu130 index, which on an AMD box installs a torch that
+# cannot see the GPU -- backend/main.py uses device_map="auto" and fp16, so it
+# would have quietly fallen back to CPU and nothing would have said so.
 echo ""
-echo "Installing PyTorch with CUDA support..."
-pip install --pre torch torchvision torchaudio --index-url https://download.pytorch.org/whl/nightly/cu130
+echo "Installing PyTorch..."
+TORCH_INDEX="$(bash "$(dirname "${BASH_SOURCE[0]}")/../scripts/torch_index.sh")"
+echo "  wheel index: $TORCH_INDEX"
+pip install --pre torch torchvision torchaudio --index-url "$TORCH_INDEX" --timeout 60 --retries 10
 
 # Install backend dependencies
 echo ""

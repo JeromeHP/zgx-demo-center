@@ -25,13 +25,19 @@ source venv/bin/activate
 # Upgrade pip
 pip install --upgrade pip
 
-# Install PyTorch with CUDA support
+# Install PyTorch — CPU build, on purpose.
+#
+# This used to pull the multi-GB cu130 nightly. It was never used: the backend
+# passes device="cpu" to transformers.pipeline at both call sites (backend/
+# main.py:36 and :45), so every byte of that CUDA download was wasted on the
+# NVIDIA box and would have installed an unusable torch on an AMD one.
 echo ""
-echo "Installing PyTorch with CUDA support..."
-# --timeout 60 --retries 10: the cu130 nightly wheels are multi-GB and the CDN
-# can leave a socket half-open mid-download. Without a timeout pip blocks forever
-# (0% CPU, no progress, no error). A hard timeout trips a retry instead of hanging.
-pip install --pre torch torchvision torchaudio --index-url https://download.pytorch.org/whl/nightly/cu130 --timeout 60 --retries 10
+echo "Installing PyTorch (CPU build — this demo runs the model on CPU)..."
+# --timeout 60 --retries 10: the CDN can leave a socket half-open mid-download.
+# Without a timeout pip blocks forever (0% CPU, no progress, no error). A hard
+# timeout trips a retry instead of hanging.
+TORCH_INDEX="$(bash "$(dirname "${BASH_SOURCE[0]}")/../scripts/torch_index.sh" cpu)"
+pip install torch torchvision torchaudio --index-url "$TORCH_INDEX" --timeout 60 --retries 10
 
 # Install backend dependencies
 echo ""
