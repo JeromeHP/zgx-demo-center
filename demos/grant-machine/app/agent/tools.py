@@ -75,7 +75,11 @@ def _check_section(ctx: "ToolContext", section_id: str, *, allow_profile: bool =
         "detail": f"{section_id!r} is not a section in this run. Sections in scope: {allowed}",
     }
 _VAULT_EXTENSIONS = (".md", ".html", ".htm", ".pdf", ".csv")
-_CITATION_RE = re.compile(r"\[\[([A-Za-z0-9_\-]+)(?:#([A-Za-z0-9_\-]+))?\]\]")
+# Chunk ids are already `doc_id#cNNN`, so a model shown both a doc_id and a chunk_id
+# writes [[doc#doc#c000]] often enough to matter. The two-segment pattern did not
+# match that at all, which meant the citation was invisible -- and a draft whose
+# every citation was malformed passed verification with nothing to verify.
+_CITATION_RE = re.compile(r"\[\[([A-Za-z0-9_\-]+)(?:#([A-Za-z0-9_\-]+))?(?:#([A-Za-z0-9_\-]+))?\]\]")
 
 TOOL_SCHEMAS: list[dict[str, Any]] = [
     {
@@ -434,6 +438,12 @@ class ToolContext:
     merit_criteria: list[str] = field(default_factory=lambda: ["Intellectual Merit", "Broader Impacts"])
     section_titles: dict[str, str] = field(default_factory=dict)
     section_word_targets: dict[str, str] = field(default_factory=dict)
+    # True when the requirements came from a solicitation uploaded this session, so
+    # nothing about the shipped scenarios (partner letters, merit criteria) applies.
+    uploaded_solicitation: bool = False
+    # The partners whose support letters this scenario's vault holds, named in the
+    # quick-scope guidance so the agent checks THIS institution's letters.
+    partner_names: list[str] = field(default_factory=list)
     playbook: str = "proposal"  # "proposal" | "discovery"
     grants: Any = None          # app.discovery.GrantsGovClient
     web: Any = None             # app.discovery.WebResearch
@@ -739,6 +749,8 @@ def tool_verify_citations(ctx: ToolContext, args: dict[str, Any]) -> dict[str, A
         missing_docs=result.missing_docs,
         unsupported_claims=[asdict(u) for u in result.unsupported_claims],
         uncited_numbers=[asdict(u) for u in result.uncited_numbers],
+        malformed_citations=result.malformed_citations,
+        citation_count=result.citation_count,
     )
     ctx.state.citation_checks.setdefault(section_id, []).append(record)
     ctx.event_bus.emit(
@@ -749,15 +761,38 @@ def tool_verify_citations(ctx: ToolContext, args: dict[str, Any]) -> dict[str, A
             "passed": result.passed,
             "unsupported_claims": record.unsupported_claims,
             "uncited_numbers": record.uncited_numbers,
+            "malformed_citations": record.malformed_citations,
+            "citation_count": record.citation_count,
         },
     )
-    return {
+    out: dict[str, Any] = {
         "version": draft.version,
         "passed": result.passed,
         "missing_docs": result.missing_docs,
         "unsupported_claims": record.unsupported_claims,
         "uncited_numbers": record.uncited_numbers,
+        "citation_count": result.citation_count,
     }
+    # Say what is wrong in words. A bare `passed: false` on a draft whose citations all
+    # failed to parse reads as "the evidence is bad" and sends the model rewriting
+    # correct prose, when the fix is the bracket syntax.
+    if result.malformed_citations:
+        out["malformed_citations"] = result.malformed_citations
+        out["detail"] = (
+            f"{len(result.malformed_citations)} double-bracket marker(s) are not citations "
+            "this check can read: " + "; ".join(result.malformed_citations[:5]) + ". "
+            "[[...]] means a citation and nothing else: [[doc_id]] or [[doc_id#chunk_id]]. "
+            "If one of these is a placeholder for something you could not find, delete it and "
+            "say in plain prose what is missing, or flag_issue it -- a draft cannot go to a "
+            "funder with an unfilled placeholder in it."
+        )
+    elif result.citation_count == 0:
+        out["detail"] = (
+            "This draft contains no citations at all, so there is nothing to verify. Every "
+            "factual statement must carry a [[doc_id]] marker naming the vault document it "
+            "rests on."
+        )
+    return out
 
 
 def tool_update_compliance(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:

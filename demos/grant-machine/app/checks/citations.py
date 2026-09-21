@@ -12,7 +12,15 @@ from pathlib import Path
 from app.ingest.chunker import chunk_document
 from app.ingest.loaders import Document, load
 
-_CITATION_RE = re.compile(r"\[\[([A-Za-z0-9_\-]+)(?:#([A-Za-z0-9_\-]+))?\]\]")
+# Chunk ids are already `doc_id#cNNN`, so a model shown both a doc_id and a chunk_id
+# writes [[doc#doc#c000]] often enough to matter. The two-segment pattern did not
+# match that at all, which meant the citation was invisible -- and a draft whose
+# every citation was malformed passed verification with nothing to verify.
+# Any [[...]] marker at all, so one the citation pattern rejects can be reported
+# rather than silently skipped.
+_MALFORMED_RE = re.compile(r"\[\[[^\]]{0,200}\]\]")
+
+_CITATION_RE = re.compile(r"\[\[([A-Za-z0-9_\-]+)(?:#([A-Za-z0-9_\-]+))?(?:#([A-Za-z0-9_\-]+))?\]\]")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?!\[\[)(?=[A-Z\"'(0-9])")
 
 _MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
@@ -52,6 +60,11 @@ class CitationCheckResult:
     missing_docs: list[str] = field(default_factory=list)
     unsupported_claims: list[UnsupportedClaim] = field(default_factory=list)
     uncited_numbers: list[UncitedNumber] = field(default_factory=list)
+    # Bracketed markers the pattern could not parse. A draft whose every citation is
+    # malformed used to verify clean, because unparsed markers were invisible and the
+    # check had nothing left to object to.
+    malformed_citations: list[str] = field(default_factory=list)
+    citation_count: int = 0
 
 
 def _split_sentences(text: str) -> list[str]:
@@ -114,6 +127,29 @@ class _DocCache:
         return chunk_id in self._chunk_ids.get(doc_id, set())
 
 
+def _parse_citation(m: "re.Match[str]") -> Citation:
+    """One match -> a doc_id and, if given, the *canonical* chunk id.
+
+    The chunk ids the retriever hands the model are already `doc_id#cNNN`, so the two
+    ways a model naturally writes a chunk citation are `[[doc#c000]]` (splicing the
+    suffix on) and `[[doc#doc#c000]]` (pasting the whole chunk id after the doc id).
+    Both mean the same chunk. Neither used to resolve: the chunk id was taken as the
+    raw second segment and compared against `doc#cNNN`, so *every* chunk-level
+    citation was reported as a missing document -- the syntax the prompt asks for
+    could not pass. Rebuild the canonical id instead of trusting the segmentation.
+    """
+    doc_id = m.group(1)
+    second, third = m.group(2), m.group(3)
+    if third is not None:
+        # [[doc#doc#c000]] -- the middle segment is the doc id repeated.
+        suffix = third
+    elif second is not None:
+        suffix = second
+    else:
+        return Citation(doc_id=doc_id, chunk_id=None)
+    return Citation(doc_id=doc_id, chunk_id=f"{doc_id}#{suffix}")
+
+
 def verify_citations(
     draft_text: str,
     vault_dir: Path,
@@ -129,7 +165,7 @@ def verify_citations(
             missing_docs.append(ref)
 
     for sentence in _split_sentences(draft_text):
-        citations = [Citation(doc_id=m.group(1), chunk_id=m.group(2)) for m in _CITATION_RE.finditer(sentence)]
+        citations = [_parse_citation(m) for m in _CITATION_RE.finditer(sentence)]
 
         valid_citations: list[Citation] = []
         for c in citations:
@@ -138,7 +174,7 @@ def verify_citations(
                 _add_missing(c.doc_id)
                 continue
             if c.chunk_id is not None and not cache.has_chunk(c.doc_id, c.chunk_id):
-                _add_missing(f"{c.doc_id}#{c.chunk_id}")
+                _add_missing(c.chunk_id)
                 continue
             valid_citations.append(c)
 
@@ -160,9 +196,27 @@ def verify_citations(
                     UnsupportedClaim(sentence=sentence, number=n, citations=[c.doc_id for c in citations])
                 )
 
-    passed = not missing_docs and not unsupported_claims
+    # Anything in double brackets that did not parse as a citation.
+    malformed = [
+        m.group(0) for m in _MALFORMED_RE.finditer(draft_text)
+        if not _CITATION_RE.fullmatch(m.group(0))
+    ]
+    citation_count = len(_CITATION_RE.findall(draft_text))
+
+    # A draft with no parseable citations at all has not been verified -- it has been
+    # found to contain nothing verifiable, which is the opposite. This is the same
+    # shape of defect as an endpoint check that passes a server returning no reasoning:
+    # the check answered about an empty set and reported success.
+    passed = (
+        not missing_docs
+        and not unsupported_claims
+        and not malformed
+        and citation_count > 0
+    )
     return CitationCheckResult(
         passed=passed,
+        malformed_citations=malformed,
+        citation_count=citation_count,
         missing_docs=missing_docs,
         unsupported_claims=unsupported_claims,
         uncited_numbers=uncited_numbers,

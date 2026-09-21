@@ -78,6 +78,14 @@
       </select>
     </div>
 
+    <!-- Which institution the run is for. Story mode had no way to choose, so five of
+         the six scenarios could only be reached as Discover/Explore/Grade samples. -->
+    <div class="control-group" id="scenario-group">
+      <label for="scenario-select">Institution</label>
+      <select id="scenario-select"></select>
+      <div class="scenario-note" id="scenario-note"></div>
+    </div>
+
     <div class="control-group" id="scope-group">
       <label for="scope-select">Scope</label>
       <select id="scope-select">
@@ -225,7 +233,7 @@
 
     <div class="control-group scenario-card">
       <h2>Scenario</h2>
-      <p>Harrow Creek Community College (fictional) is applying to the real NSF ATE solicitation NSF 24-584, Track 2, due October 1, 2026.</p>
+      <p id="scenario-card-text">Harrow Creek Community College (fictional) is applying to the real NSF ATE solicitation NSF 24-584, Track 2, due October 1, 2026.</p>
     </div>
   </section>
 

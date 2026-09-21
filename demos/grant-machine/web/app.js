@@ -67,6 +67,8 @@ const state = {
   exploreSessionId: null,
   gradeSessionId: null,
   samples: [],
+  scenarios: [],
+  scenario: null,
   opportunities: [],
   egress: [],
   scope: "quick",
@@ -453,7 +455,21 @@ function connectEvents(runId) {
 
   es.addEventListener("citations_checked", (e) => {
     const data = JSON.parse(e.data);
-    appendStepCard("verify", "kind-tool", `Citations ${data.passed ? "OK" : "issues found"} (v${data.version})`);
+    // Say how many citations were actually checked. "Citations OK" over a draft where
+    // nothing parsed is what let a vacuous pass go unnoticed on screen.
+    const n = data.citation_count ?? 0;
+    const counted = `${n} citation${n === 1 ? "" : "s"}`;
+    let label;
+    if (data.passed) {
+      label = `Citations OK — ${counted} verified (v${data.version})`;
+    } else if ((data.malformed_citations || []).length) {
+      label = `Citation syntax not readable — ${data.malformed_citations.length} marker(s) (v${data.version})`;
+    } else if (n === 0) {
+      label = `No citations to verify (v${data.version})`;
+    } else {
+      label = `Citations — issues found in ${counted} (v${data.version})`;
+    }
+    appendStepCard("verify", data.passed ? "kind-tool" : "kind-issue", label);
   });
 
   es.addEventListener("metrics", (e) => applyMetrics(JSON.parse(e.data)));
@@ -616,6 +632,7 @@ async function startRun() {
     body: JSON.stringify({
       mode,
       scope,
+      scenario: state.scenario,
       show_thinking: state.showReasoning,
       // Discover reads the documents uploaded into this session, so the run has to be
       // told which session that is.
@@ -736,6 +753,7 @@ function init() {
     // Neither Discover nor Grade has sections to scope: one searches a catalogue,
     // the other reads whatever sections the submission actually has.
     $("#scope-group").hidden = ["replay", "discover", "grade"].includes(state.mode);
+    $("#scenario-group").hidden = state.mode === "replay";
     // Start's own click handler already dispatches to playReplay() vs startRun()
     // based on state.mode, so it stays visible in every mode.
     if (state.mode === "replay") loadReplayList();
@@ -752,6 +770,12 @@ function init() {
   $("#run-summary-overlay").addEventListener("click", (e) => {
     if (e.target.id === "run-summary-overlay") $("#run-summary-overlay").hidden = true;
   });
+
+  $("#scenario-select").addEventListener("change", (e) => {
+    state.scenario = e.target.value;
+    describeScenario();
+  });
+  loadScenarioList();
 
   $$(".btn-load-sample").forEach((b) => b.addEventListener("click", () => loadSample(b.dataset.mode)));
   $$(".btn-save-profile").forEach((b) => b.addEventListener("click", () => saveProfile(b.dataset.mode)));
@@ -1064,6 +1088,45 @@ const SESSION_KEY_BY_MODE = {
   discover: "discoverSessionId",
   grade: "gradeSessionId",
 };
+
+async function loadScenarioList() {
+  try {
+    const body = await (await fetch("/api/scenarios")).json();
+    state.scenarios = body.scenarios || [];
+    state.scenario = state.scenario || body.default;
+  } catch (e) {
+    return; // no endpoint: the picker stays hidden and the default scenario is used
+  }
+  const select = $("#scenario-select");
+  select.innerHTML = "";
+  for (const sc of state.scenarios) {
+    const opt = document.createElement("option");
+    opt.value = sc.id;
+    // A scenario with no requirements cannot be run, and silently offering it would
+    // just produce a confusing empty compliance matrix.
+    opt.textContent = sc.label + (sc.ready ? "" : " (not built)");
+    opt.disabled = !sc.ready;
+    opt.selected = sc.id === state.scenario;
+    select.appendChild(opt);
+  }
+  describeScenario();
+}
+
+function describeScenario() {
+  const sc = state.scenarios.find((x) => x.id === state.scenario);
+  if (!sc) return;
+  $("#scenario-note").textContent =
+    `${sc.type} · ${sc.documents} documents · ` +
+    (sc.solicitation_is_real ? "real solicitation" : "synthetic solicitation");
+  const card = $("#scenario-card-text");
+  if (card) {
+    card.textContent =
+      `${sc.label} (fictional) — ${sc.description}. ` +
+      (sc.solicitation_is_real
+        ? "Applying to a real, public solicitation."
+        : "Applying to a synthetic solicitation written for this scenario.");
+  }
+}
 
 async function loadSampleList() {
   let samples = [];

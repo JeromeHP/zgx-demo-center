@@ -37,7 +37,7 @@ is a config change (`llm.base_url`), not a code change.
 | `app/ingest/` | `loaders.py` (`.md`/`.html`/`.pdf`/`.csv` -> normalized `Document` with front matter and heading-aware sections), `chunker.py` (sliding-window chunks with stable `{doc_id}#c{NNN}` ids). |
 | `app/retrieval/bm25_index.py` | `rank-bm25` search over chunked vault text. No embedding model. |
 | `app/checks/budget.py` | Deterministic budget validation (`BUDGET_OVER_CAP`, `FRINGE_RATE_MISMATCH`, `INDIRECT_ON_EXCLUDED`, `YEAR_SUM_MISMATCH`, `DURATION_OVER_LIMIT`) -- parses the actual budget CSV and rate-agreement document text, not the seed file, so it's a genuine independent check on whatever the agent (or a human) puts in the vault. |
-| `app/checks/citations.py` | Verifies every `[[doc_id]]`/`[[doc_id#chunk]]` citation exists and every number near a citation appears in the cited document. |
+| `app/checks/citations.py` | Verifies every `[[doc_id]]`/`[[doc_id#chunk]]` citation exists and every number near a citation appears in the cited document. Reports `citation_count` and any `[[...]]` marker it could not parse, and fails a draft that has either — a check that passes because nothing parsed has verified nothing. |
 | `app/agent/state.py` | `RunState`: the compliance matrix, draft versions, reviews, citation checks, issues, tool-call counts. Persisted to `runtime/runs/<run_id>/state.json` after every tool result. |
 | `app/agent/tools.py` | The 10 tools the model can call, as strict JSON-Schema-validated functions, plus the harness guardrails (below). |
 | `app/agent/orchestrator.py` | The tool-calling loop: one LLM call per step, execute whatever tools come back, feed results back in, repeat until `finish` is accepted or `max_steps` is hit. |
@@ -103,9 +103,11 @@ These are what make the "the harness enforces the policy, not just the prompt" p
 7. **Grading cannot skip a requirement.** `finish` is refused while any requirement has no
    compliance ruling — a requirement nobody looked at reads as compliant to whoever receives the
    scorecard.
-8. **The institution's documents cannot leave.** Enforced in `app/egress.py` in three layers, and
+8. **A draft with nothing to verify does not pass.** `verify_citations` fails a section whose
+   `[[...]]` markers could not be parsed, and one with no citations at all.
+9. **The institution's documents cannot leave.** Enforced in `app/egress.py` in three layers, and
    audited whether allowed or refused.
-9. **History compaction**: once the estimated token count crosses 65% of `llm.context_tokens`,
+10. **History compaction**: once the estimated token count crosses 65% of `llm.context_tokens`,
    tool results older than the last 6 are replaced with a deterministic one-line summary (not
    LLM-generated) rather than dropped or left to blow the context window.
 

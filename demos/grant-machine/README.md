@@ -7,7 +7,7 @@ one model, entirely on-device:
 |---|---|
 | **Discover** | Upload your institution's documents. It writes a cited capability profile, searches the live federal funding catalogue, and returns a short reasoned list of opportunities you could pursue — with the eligibility concerns a human has to check. |
 | **Explore** | Upload *any* solicitation (PDF/HTML/Markdown). It extracts that document's requirements at runtime, keeping only the ones it can quote verbatim from your file, and works to those. |
-| **Story** | The built-in scenario: a fictional community college applying to the real NSF ATE solicitation. Searches a synthetic vault, runs deterministic budget checks, drafts cited sections, reviews and revises its own work. |
+| **Story** | A built-in scenario, picked from six institution types — community college, research institute, R1 university, Hispanic-Serving Institution, academic medical centre, rural consortium. Searches that institution's synthetic vault, runs deterministic budget checks, drafts cited sections, reviews and revises its own work. |
 | **Grade** | Upload a proposal you have already written. It scores every section as a panel would, rules on every requirement, and cross-checks your figures against your own records. |
 
 ## What leaves the device
@@ -33,11 +33,20 @@ tries.
 - It cannot mark a requirement met while the citations behind it carry unsupported
   claims (writing), or without naming the section that satisfies it (grading).
 
-The scenario for Story mode is *Harrow Creek Community College* (fictional) applying to
-the real NSF Advanced Technological Education solicitation (NSF 24-584), Track 2. All
-institutional documents, people and figures in `data/vault/` are synthetic; the
-solicitation text is the real, public NSF 24-584 (U.S. Government work, public domain).
-See `DATA_SOURCES.md` for where every file under `data/` came from.
+The default scenario for Story mode is *Harrow Creek Community College* (fictional)
+applying to the real NSF Advanced Technological Education solicitation (NSF 24-584),
+Track 2. All institutional documents, people and figures in `data/vault/` are
+synthetic; the solicitation text is the real, public NSF 24-584 (U.S. Government work,
+public domain).
+
+The five other scenarios under `data/scenarios/` are fictional on both sides: a
+generated institution *and* a generated solicitation matched to it, each labelled
+synthetic in its own front matter, because a clinical trial drafted against a
+technician-education call is incoherent. Each carries its own extracted requirements and
+its own section names, so an academic medical centre writes *Specific Aims* rather than
+*Results from Prior NSF Support*. The real solicitations this repo ships stay where they
+earn their keep: as Explore and Grade samples. See `DATA_SOURCES.md` for where every
+file under `data/` came from.
 
 ## 60-second quickstart
 

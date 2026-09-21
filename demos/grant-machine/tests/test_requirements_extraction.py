@@ -245,3 +245,29 @@ def test_non_dict_entries_are_discarded_not_fatal():
     kept, discarded = validate(["a string", 42, None], "body", "H")
     assert kept == [] and discarded == 3
     assert dedupe(["a string", {"category": "budget", "text": "x"}]) == [{"category": "budget", "text": "x"}]
+
+
+# -- a failure that used to be indistinguishable from success -------------------------
+# propose_sections swallowed every exception into "one generic section", so a build run
+# against an unreachable model server committed exactly what a successful one would.
+
+
+class _DeadClient:
+    def chat(self, *a, **kw):
+        raise RuntimeError("Connection error.")
+
+
+def test_section_proposal_falls_back_at_runtime():
+    from app.ingest.requirements import propose_sections
+
+    sections = propose_sections(_DeadClient(), {"requirements": []})
+    assert [s["id"] for s in sections] == ["project_narrative"]
+
+
+def test_section_proposal_is_strict_for_build_scripts():
+    import pytest
+
+    from app.ingest.requirements import propose_sections
+
+    with pytest.raises(RuntimeError):
+        propose_sections(_DeadClient(), {"requirements": []}, strict=True)

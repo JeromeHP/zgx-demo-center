@@ -29,12 +29,15 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
+import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+
+logger = logging.getLogger(__name__)
 
 CATEGORIES = [
     "project_description",
@@ -281,7 +284,7 @@ Rules:
 
 
 def propose_sections(
-    client: Any, requirements_doc: dict[str, Any], *, max_sections: int = 6
+    client: Any, requirements_doc: dict[str, Any], *, max_sections: int = 6, strict: bool = False
 ) -> list[dict[str, str]]:
     """Ask the model what narrative sections this solicitation calls for.
 
@@ -301,7 +304,14 @@ def propose_sections(
         result = client.chat("extractor", [{"role": "user", "content": prompt}], json_mode=True)
         data = json.loads(result.content)
         sections = data.get("sections") or []
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        # A run must not die because section naming failed -- but this used to fall
+        # back to one generic section without a word anywhere, and an unreachable
+        # model server produced exactly the same committed output as a successful
+        # call. `strict` is for build scripts, which have no reason to accept that.
+        if strict:
+            raise
+        logger.warning("section proposal failed (%s); falling back to a single generic section", exc)
         sections = []
 
     cleaned: list[dict[str, str]] = []

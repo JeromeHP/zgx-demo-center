@@ -45,6 +45,8 @@ class CitationCheckRecord:
     missing_docs: list[str] = field(default_factory=list)
     unsupported_claims: list[dict[str, Any]] = field(default_factory=list)
     uncited_numbers: list[dict[str, Any]] = field(default_factory=list)
+    malformed_citations: list[str] = field(default_factory=list)
+    citation_count: int = 0
 
 
 @dataclass
@@ -83,7 +85,10 @@ class ProposedOpportunity:
 @dataclass
 class RunState:
     run_id: str
-    mode: str = "story"  # "story" | "explore" | "replay"
+    mode: str = "story"  # "story" | "explore" | "discover" | "grade" | "replay"
+    # Which institution this run was for, so a packet rendered after the fact names the
+    # right solicitation rather than the default one.
+    scenario: str = ""
     scope: str = "quick"
     requirements: list[dict[str, Any]] = field(default_factory=list)
     compliance: dict[str, ComplianceEntry] = field(default_factory=dict)
@@ -128,6 +133,7 @@ class RunState:
         return {
             "run_id": self.run_id,
             "mode": self.mode,
+            "scenario": self.scenario,
             "scope": self.scope,
             "requirements": self.requirements,
             "compliance": {k: asdict(v) for k, v in self.compliance.items()},
@@ -156,6 +162,7 @@ class RunState:
         state = cls(
             run_id=data.get("run_id", ""),
             mode=data.get("mode", "story"),
+            scenario=data.get("scenario", ""),
             scope=data.get("scope", "quick"),
             requirements=data.get("requirements") or [],
         )

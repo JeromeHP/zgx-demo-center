@@ -469,3 +469,5 @@ img { max-width: 100%; }
   border-radius: 4px; padding: 4px 6px; resize: vertical;
 }
 .profile-form .btn-save-profile { margin-top: 9px; }
+#scenario-select { width: 100%; }
+.scenario-note { font-size: 0.75rem; color: var(--text-dim); margin-top: 4px; }

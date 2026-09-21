@@ -26,11 +26,38 @@ Rules:
 # open-ended full-vault exploration (which was the dominant cost driver in
 # early live e2e runs -- see PROGRESS.md Phase 10). "full" keeps the broader,
 # thorough sweep it's meant to demonstrate.
-QUICK_SCOPE_GUIDANCE = """4. Check each employer collaboration letter directly: search for and read the Kessler Fluid Systems letter, the
-   Tri-County Packaging letter, and the Northgate Precision Castings letter. Flag any with flag_issue that are
-   outdated or reference a different project than this one.
+_QUICK_SCOPE_TEMPLATE = """4. Check each partner collaboration letter directly: {letters} Flag any with flag_issue that
+   are outdated or reference a different project than this one.
 5. Update the compliance matrix (update_compliance) only for requirements tied to the section(s) in scope and to
    the budget check's findings. Do not attempt to review every requirement in a quick-scope run."""
+
+_GENERIC_LETTERS = (
+    "search the vault for the collaboration or support letters this institution's partners have provided, and read "
+    "each one."
+)
+
+
+def quick_scope_guidance(partner_names: list[str] | None = None) -> str:
+    """Quick scope, named to THIS scenario's partners.
+
+    This used to name Harrow Creek's three employers as string constants, which was
+    fine while Harrow Creek was the only scenario and wrong the moment there were six:
+    an Ashgrove run was told to go and find letters from a fluid-systems company and a
+    packaging cooperative, found nothing, and filed three fabricated "missing partner
+    letter" issues against an academic medical centre. A prompt that names documents
+    from another institution does not just waste steps -- it puts inventions in the
+    scorecard, which is the one thing this demo claims it does not do.
+    """
+    names = [n for n in (partner_names or []) if n]
+    if not names:
+        return _QUICK_SCOPE_TEMPLATE.format(letters=_GENERIC_LETTERS)
+    listed = ", ".join(f"the {n} letter" for n in names[:-1])
+    listed = f"{listed}, and the {names[-1]} letter." if listed else f"the {names[-1]} letter."
+    return _QUICK_SCOPE_TEMPLATE.format(letters=f"search for and read {listed}")
+
+
+# Kept as a module constant for the default scenario-less case.
+QUICK_SCOPE_GUIDANCE = quick_scope_guidance()
 
 FULL_SCOPE_GUIDANCE = """4. Review collaboration letters and prior-award materials broadly for problems (outdated, wrong project,
    overstated outcomes) and flag them with flag_issue.

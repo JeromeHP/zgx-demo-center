@@ -11,7 +11,7 @@ from app.agent.prompts import (
     FULL_SCOPE_GUIDANCE,
     GRADE_TASK_BRIEF,
     INTAKE_SCOPE_GUIDANCE,
-    QUICK_SCOPE_GUIDANCE,
+    quick_scope_guidance,
     discovery_prompt,
     grade_prompt,
     orchestrator_prompt,
@@ -148,13 +148,18 @@ def run_orchestrator(
             track_name=solicitation_info.get("track_name", ""),
             scope_name=scope_name,
             sections=", ".join(sections),
-            # The quick/full guidance names Harrow Creek's specific employer letters,
-            # which do not exist under an uploaded solicitation -- it would send the
-            # agent hunting for documents that are not there.
+            # Under an uploaded solicitation there are no known partner letters to
+            # name, so the quick/full guidance would send the agent hunting for
+            # documents that are not there. Otherwise the quick guidance names the
+            # letters of THIS scenario's partners -- see quick_scope_guidance().
             letters_and_compliance_guidance=(
                 INTAKE_SCOPE_GUIDANCE
-                if ctx.section_titles
-                else (QUICK_SCOPE_GUIDANCE if scope_name == "quick" else FULL_SCOPE_GUIDANCE)
+                if ctx.uploaded_solicitation
+                else (
+                    quick_scope_guidance(ctx.partner_names)
+                    if scope_name == "quick"
+                    else FULL_SCOPE_GUIDANCE
+                )
             ),
         )
         brief = task_brief(scope_name=scope_name, sections=", ".join(sections))

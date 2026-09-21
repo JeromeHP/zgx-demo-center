@@ -192,3 +192,41 @@ def test_upload_accepts_valid_file_and_reset_wipes_it(app_env):
     reset_resp = client.post("/api/reset")
     assert reset_resp.status_code == 200
     assert not (repo_root / "runtime" / "sessions").exists()
+
+
+# -- scenario leakage into the prompt -------------------------------------------------
+# A live Ashgrove run filed three fabricated "missing partner letter" issues against an
+# academic medical centre, because the quick-scope guidance named Harrow Creek's
+# industrial employers as string constants. The agent went looking for a fluid-systems
+# company in a hospital's vault, found nothing, and wrote that down as a finding.
+
+
+def test_quick_guidance_names_this_scenarios_partners():
+    from app.agent.prompts import quick_scope_guidance
+
+    text = quick_scope_guidance(["Wrenfield Regional Hospital", "Calloway Valley Health"])
+    assert "Wrenfield Regional Hospital" in text
+    assert "Calloway Valley Health" in text
+    assert "Kessler" not in text
+
+
+def test_quick_guidance_is_generic_when_no_partners_are_known():
+    from app.agent.prompts import quick_scope_guidance
+
+    text = quick_scope_guidance([])
+    assert "Kessler" not in text and "Northgate" not in text
+    assert "search the vault" in text
+
+
+def test_no_scenario_inherits_another_scenarios_partner_names():
+    """Every shipped scenario names its own partners, and nobody else's."""
+    import app.main as main
+
+    seen = {}
+    for sid in main._scenario_registry():
+        seen[sid] = set(main._partner_names(main._scenario_or_default(sid)))
+        assert seen[sid], f"{sid} declares no partners"
+    for sid, names in seen.items():
+        for other, other_names in seen.items():
+            if other != sid:
+                assert not (names & other_names), f"{sid} and {other} share partner names"

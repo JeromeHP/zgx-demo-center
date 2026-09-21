@@ -1474,3 +1474,66 @@ Creek and Calderwick byte-identical.
 built-in NSF ATE requirements, which produces real but irrelevant findings for a clinical trial
 or a coastal-science proposal ("missing required ATE partnerships"). Pair a Grade sample with a
 solicitation sample to fix it. Worth making the UI nudge toward that pairing.
+
+## Phase 20 — the scenario picker, and three bugs it uncovered
+
+The six scenarios were reachable from Explore, Discover and Grade, and **not from Story** —
+the one mode built around them. Story read `data/vault/` and NSF 24-584 unconditionally. A
+scenario needs both halves: an institution *and* something to apply to, and drafting a clinical
+trial against a technician-education solicitation is incoherent.
+
+`scripts/build_scenario_solicitation.py` gives each generated scenario its own synthetic
+solicitation, written from its seed and labelled synthetic in its own front matter, with
+requirements extracted at build time and committed (85–93 each). Harrow Creek keeps the real,
+hand-curated NSF 24-584 it was built around. `GET /api/scenarios` lists them; `scenario` is
+threaded through run creation, vault resolution, requirements, tracks, institution name, the
+packet and `RunState`, and the UI grew a picker.
+
+The first live Ashgrove run then found three things, in ascending order of seriousness.
+
+### 1. `verify_citations` was the third vacuous-pass gate
+
+The draft cited `[[aumc-institute-profile-2026#aumc-institute-profile-2026#c000]]` — the model
+was shown both a `doc_id` and a `chunk_id`, and a chunk id already contains its doc id. The
+two-segment citation pattern did not match that at all, so the run recorded `citations: []`
+**and the check passed**, because with nothing parsed there was nothing left to object to.
+
+A pass over an empty set is not a pass. `verify_citations` now reports `citation_count` and
+`malformed_citations`, and fails a draft that has either an unreadable `[[...]]` marker or no
+citations at all. The UI step card names the count for the same reason: "Citations OK" over
+nothing verified is invisible from the room.
+
+That is **the third gate in this project that printed a pass while checking nothing** — after
+the E3 endpoint check and `license_audit.sh`. The practice that catches them is the same one
+each time: verify a new gate by making it fail.
+
+### 2. Chunk-level citations had never worked
+
+Following the doubled form back: `[[doc#c000]]` — the exact syntax the prompt asks for — was
+parsed as chunk id `c000` and compared against the real chunk ids, which are `doc#c000`. So
+*every* precise citation the agent made was reported as a missing document, and only whole-doc
+citations could ever pass. The citation is now rebuilt into canonical form before lookup, and
+all three forms resolve.
+
+### 3. The quick-scope prompt named another institution's partners
+
+`QUICK_SCOPE_GUIDANCE` hardcoded Harrow Creek's three industrial employers. So a quick Ashgrove
+run — an academic medical centre — was told to go and read the Kessler Fluid Systems letter,
+searched a hospital's vault, found nothing, and filed **three fabricated "missing partner
+letter" issues** into the scorecard. Not wasted steps: inventions, in the one artifact this
+demo claims contains none.
+
+Quick guidance is now built from the scenario's own seed (`employers` or `collaborators`), with
+a generic fallback, and a test asserts no scenario can inherit another's partner names.
+
+Story sections are also scenario-derived now: `propose_sections` runs at build time and is
+committed, so Ashgrove drafts *Specific Aims* rather than *Results from Prior NSF Support*.
+And `propose_sections` no longer swallows a dead endpoint into a silent generic fallback —
+build scripts pass `strict=True`, because a build against an unreachable model server used to
+commit exactly what a successful one did.
+
+### State
+
+Six scenarios, selectable in every mode. 243 tests. Verified live end to end: an Ashgrove Story
+run failed citation verification on v1 (a `[[NEEDS INPUT: ...]]` placeholder the old gate could
+not see), revised, and passed v2 with 16 verified citations.

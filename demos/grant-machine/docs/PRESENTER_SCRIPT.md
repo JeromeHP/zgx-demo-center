@@ -40,6 +40,18 @@ The timings below apply to either -- a Nano live run, or the replay's pacing.
    local compute matters."
 9. **4:45 Download packet (PDF).** A real document, not a screenshot.
 
+**If they ask "does this only work for community colleges?"** — change the Scenario picker
+and run it again. Six institutions ship: Harrow Creek (community college), Calderwick
+(research institute), Vantcross (R1), Tierra Sandoval (Hispanic-Serving Institution),
+Ashgrove (academic medical centre) and Sable Creek (rural consortium). Each has its own
+vault, its own solicitation, its own requirements and its own section names — Ashgrove
+drafts *Specific Aims*, Harrow Creek drafts *Results from Prior NSF Support*. Beat 7
+changes with the scenario: every one has its own documented shortfall to report honestly.
+
+Only Harrow Creek applies to a real solicitation (NSF 24-584). The other five apply to
+generated ones, labelled synthetic in their own front matter — say so if asked. The real
+announcements are in Explore and Grade, where "nobody configured this for NIH" is the point.
+
 ## The other three modes
 
 Story is the scripted one. These are what a research office actually asks for, and each is a
