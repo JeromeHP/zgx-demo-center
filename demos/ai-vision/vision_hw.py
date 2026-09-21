@@ -1,90 +1,44 @@
-"""GPU telemetry for the AI Vision demo.
+"""GPU telemetry — thin adapter over the shared vendor-neutral poller.
 
-nvidia-smi for clock/power/temp/util (pynvml returns N/A for util on GB10).
-pynvml only for memory queries — but on GB10 the unified-memory pool often
-reports used=0, so we expose what we get and let the UI handle the case.
+This file used to be a ~95-line NVIDIA-only poller, duplicated verbatim between
+ai-vision and ew-spectrum-duel (its own docstring said so, and said to fix bugs
+in both places). Both hardcoded nvidia-smi, so on an AMD box they reported
+nothing while the UI kept its labels -- which reads to an audience as broken
+telemetry rather than an unsupported vendor.
+
+The implementation now lives in demos/zgx_gpu_telemetry.py, with nvidia-smi and
+rocm-smi backends. The old docstring justified the duplication by saying
+make_bundle.sh archives each demo independently; it does not -- it runs a single
+`git archive` of the whole repo HEAD, so the shared module travels with them.
+
+The public surface is unchanged: GpuPoller().start() / .get().
 """
-import subprocess
-import threading
-import time
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 try:
-    import pynvml
-    pynvml.nvmlInit()
-    _NVML_OK = True
-except Exception:
-    _NVML_OK = False
+    from zgx_gpu_telemetry import EMPTY, GpuPoller, read  # noqa: F401
+except Exception:  # pragma: no cover - the demo must still start
+    import threading
 
+    EMPTY = {
+        "clock_mhz": None, "power_w": None, "temp_c": None, "util_pct": None,
+        "mem_used_gb": None, "mem_total_gb": None,
+        "available": False, "vendor": "unknown", "source": "none",
+    }
 
-class GpuPoller(threading.Thread):
-    _CMD = [
-        "nvidia-smi",
-        "--query-gpu=clocks.current.graphics,power.draw,temperature.gpu,utilization.gpu",
-        "--format=csv,noheader,nounits",
-    ]
+    def read(nvml_handle=None):
+        return dict(EMPTY)
 
-    def __init__(self, interval_s=1.0):
-        super().__init__(daemon=True, name="gpu-poll")
-        self._interval = interval_s
-        self._lock = threading.Lock()
-        self._data = {
-            "clock_mhz": 0,
-            "power_w": 0.0,
-            "temp_c": 0,
-            "util_pct": None,
-            "mem_used_gb": None,
-            "mem_total_gb": None,
-            "available": False,
-        }
+    class GpuPoller(threading.Thread):
+        def __init__(self, interval_s=1.0):
+            super().__init__(daemon=True, name="gpu-telemetry-stub")
 
-    def run(self):
-        try:
-            r = subprocess.run(self._CMD, capture_output=True, timeout=3)
-            if r.returncode != 0:
-                print("  [hw] nvidia-smi non-zero exit — telemetry will stay empty", flush=True)
-        except FileNotFoundError:
-            print("  [hw] nvidia-smi not found — telemetry disabled", flush=True)
-            return
+        def run(self):
+            pass
 
-        nvml_handle = None
-        if _NVML_OK:
-            try:
-                nvml_handle = pynvml.nvmlDeviceGetHandleByIndex(0)
-            except Exception:
-                nvml_handle = None
-
-        while True:
-            try:
-                r = subprocess.run(self._CMD, capture_output=True, text=True, timeout=3)
-                if r.returncode == 0:
-                    parts = [p.strip() for p in r.stdout.strip().split(",")]
-                    if len(parts) >= 4:
-                        clock = int(parts[0]) if parts[0].lstrip("-").isdigit() else 0
-                        power = float(parts[1]) if parts[1].replace(".","").lstrip("-").isdigit() else 0.0
-                        temp  = int(parts[2]) if parts[2].lstrip("-").isdigit() else 0
-                        util  = int(parts[3]) if parts[3].lstrip("-").isdigit() else None
-                        mem_used = mem_total = None
-                        if nvml_handle is not None:
-                            try:
-                                mi = pynvml.nvmlDeviceGetMemoryInfo(nvml_handle)
-                                mem_used = round(mi.used / 1024**3, 1)
-                                mem_total = round(mi.total / 1024**3, 1)
-                            except Exception:
-                                pass
-                        with self._lock:
-                            self._data = {
-                                "clock_mhz": clock,
-                                "power_w": round(power, 1),
-                                "temp_c": temp,
-                                "util_pct": util,
-                                "mem_used_gb": mem_used,
-                                "mem_total_gb": mem_total,
-                                "available": True,
-                            }
-            except Exception:
-                pass
-            time.sleep(self._interval)
-
-    def get(self):
-        with self._lock:
-            return dict(self._data)
+        def get(self):
+            return dict(EMPTY)

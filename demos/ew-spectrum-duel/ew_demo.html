@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Spectrum Duel — HP ZGX Nano</title>
+<title>Spectrum Duel</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -337,7 +337,7 @@ body.big .st-vv{font-size:14px}
 
   <div class="sidebot">
     <div class="panel" style="flex:0 0 auto">
-      <div class="ph"><span class="ph-t">GB10</span><span class="ph-s">live silicon</span></div>
+      <div class="ph"><span class="ph-t" id="ph-accel">—</span><span class="ph-s">live silicon</span></div>
       <div class="hud" data-ann="gpu">
         <div class="st-box"><div class="st-l">CLOCK</div><div class="st-vv" id="gClk">—</div></div>
         <div class="st-box"><div class="st-l">POWER</div><div class="st-vv" id="gPwr">—</div></div>
@@ -738,9 +738,11 @@ function render(d){
 
   /* GPU */
   const hw=d.hw||{};
-  document.getElementById('gClk').textContent=(hw.clock_mhz||0)+'MHz';
-  document.getElementById('gPwr').textContent=(hw.power_w!=null?hw.power_w.toFixed(0):'—')+'W';
-  document.getElementById('gTmp').textContent=(hw.temp_c||0)+'°C';
+  // `||0` here turned an unreadable value into "0MHz"/"0°C" -- readings an
+  // audience believes. The power line already did this correctly; the other two now match.
+  document.getElementById('gClk').textContent=(hw.clock_mhz!=null?hw.clock_mhz+'MHz':'—');
+  document.getElementById('gPwr').textContent=(hw.power_w!=null?hw.power_w.toFixed(0)+'W':'—');
+  document.getElementById('gTmp').textContent=(hw.temp_c!=null?hw.temp_c+'°C':'—');
   document.getElementById('gLat').textContent=(c.latency_ms!=null?c.latency_ms.toFixed(2):'—')+'ms';
 
   /* brief */
@@ -844,7 +846,7 @@ const ANN={
   map:['Tactical picture','Engagement geometry. Jammer range drives its received power — a distant emitter is both weaker and genuinely harder to identify.',0],
   miss:['The instructive failure','When the network misreads a threat it picks the wrong countermeasure and the link drops. That is frozen here with the actual tile it got wrong, its second-choice answer, and whether the sensing window was settled or still straddling a technique change.',1],
   brief:['EW officer brief','Written by llama3.1:70b running locally through Ollama, streamed token by token. One call is shared by every open browser, so a second window does not reload 42 GB of weights.',1],
-  gpu:['GB10 telemetry','Read from nvidia-smi and pynvml on this box. Clock, power draw and die temperature are the real silicon.',1],
+  gpu:['GPU telemetry','Read from the GPU driver on this box. Clock, power draw and die temperature are the real silicon.',1],
   controls:['Operator overrides','These force the jammer for 20 s; the pills show what is currently forced. "Hold" freezes the jammer where it is so you can talk over one picture. Everything else is the two agents deciding for themselves — the demo runs unattended without anyone touching this.',0]
 };
 document.getElementById('bigBtn').onclick=function(){
@@ -880,6 +882,28 @@ document.addEventListener('mousemove',e=>{
   window.addEventListener('keydown',function(e){
     if(e.key==='Escape'){ window.parent.postMessage({type:'demo-shell-return'},'*'); }
   });
+})();
+</script>
+
+<!-- Hardware identity from the Demo Center's /sysinfo. The header used to read
+     a hardcoded "GB10"; on an AMD stand that named the wrong silicon next to
+     telemetry that was genuinely being read from the AMD driver. -->
+<script>
+(function () {
+  fetch('http://' + location.hostname + ':8086/sysinfo')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (hw) {
+      if (!hw) return;
+      var el = document.getElementById('ph-accel');
+      if (el && hw.accelerator && hw.accelerator !== 'unknown') {
+        // Short form for the narrow header chip: prefer the gfx target, else the
+        // last two words of the marketing name.
+        el.textContent = hw.gfx_target || hw.accelerator.split(/\s+/).slice(-2).join(' ');
+        el.title = hw.accelerator;
+      }
+      if (hw.device_label) document.title = 'Spectrum Duel — ' + hw.device_label;
+    })
+    .catch(function () { /* launcher down: the chip keeps its neutral dash */ });
 })();
 </script>
 </body>
