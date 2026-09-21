@@ -86,7 +86,10 @@ uploads:
   allowed_extensions: [".pdf", ".html", ".htm", ".md", ".txt"]
 
 demo:
-  device_label: "HP ZBook Ultra G1a (dev)"   # shown in header and replay banner
+  # Shown in the header, the replay banner and the PDF packet. Deliberately
+  # names no machine: the Demo Center launcher overrides it with detected
+  # hardware, and a wrong machine name in a generated packet outlives the demo.
+  device_label: "this AI Station"
   human_baseline_minutes:        # null = UI shows "not configured"; set only with a defensible source
     compliance_matrix: null
     budget_review: null

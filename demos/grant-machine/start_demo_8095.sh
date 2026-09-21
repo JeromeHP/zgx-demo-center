@@ -47,7 +47,21 @@ export GM_SERVER__PORT=8095
 # reached via the egress guard's configured-endpoint allowance — the query terms are
 # validated before they get here exactly as they are for any other destination.
 export GM_EGRESS__SEARXNG_URL="http://127.0.0.1:8096"
-export GM_DEMO__DEVICE_LABEL="HP ZGX Nano"
+# The device label shows in the UI header, the replay banner AND the generated
+# PDF packet (app/packet.py:463,485) -- a packet handed to a grants director is a
+# durable artifact, so naming the wrong machine there is worse than cosmetic.
+# It used to be the literal string "HP ZGX Nano", which meant an AMD box would
+# have to be remembered and hand-edited before every show. Ask the Demo Center's
+# detector instead, and fall back to the literal only if it is unavailable (this
+# demo is also runnable standalone, outside the Demo Center checkout).
+DETECT="$(dirname "$DEMO_DIR")/zgx_hardware.py"
+if [ -f "$DETECT" ]; then
+  GM_DEMO__DEVICE_LABEL="$("$PY" -c "
+import json,sys; sys.path.insert(0,'$(dirname "$DEMO_DIR")')
+import zgx_hardware; print(zgx_hardware.detect()['device_label'])" 2>/dev/null)"
+fi
+export GM_DEMO__DEVICE_LABEL="${GM_DEMO__DEVICE_LABEL:-this AI Station}"
+echo "  device label: $GM_DEMO__DEVICE_LABEL"
 
 cd "$DEMO_DIR"
 nohup "$PY" -m app.main > "$LOG_DIR/grant_machine_demo.log" 2>&1 &
