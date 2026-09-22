@@ -36,6 +36,9 @@ import websockets
 # rather than a hardcoded pynvml path, so this demo reports real numbers on an
 # AMD box instead of silently showing NVIDIA-shaped defaults.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from zgx_metrics import TokenLedger  # noqa: E402
+
+LEDGER = TokenLedger()
 try:
     from zgx_gpu_telemetry import read as read_gpu
     TELEMETRY_OK = True
@@ -328,6 +331,14 @@ async def run_inference(sensor: str, reading: str, context: str, prompt: str,
                                 first_token = False
                             yield token
                         if chunk.get("done"):
+                            # The final chunk carries Ollama's real counts --
+                            # prompt_eval_count, eval_count and eval_duration --
+                            # and this loop used to `break` straight past them.
+                            # The UI then displayed a client-side chars/4 guess
+                            # as "tokens processed locally", which is a
+                            # plausible invented number of exactly the kind this
+                            # project keeps removing. Record the real one.
+                            LEDGER.record(chunk, fallback_text="", wall_s=time.time() - t0)
                             break
             session["incident_count"] += 1
         except Exception as e:
@@ -341,6 +352,12 @@ async def serve_html():
     if HTML_FILE.exists():
         return HTMLResponse(content=HTML_FILE.read_text(), status_code=200)
     return HTMLResponse("<h1>pipeline_pulse_v6.html not found</h1>", status_code=404)
+
+@app.get("/api/metrics")
+async def api_metrics():
+    """Session token totals for the shared chrome — real counts from Ollama."""
+    return LEDGER.snapshot()
+
 
 @app.get("/api/status")
 async def api_status():

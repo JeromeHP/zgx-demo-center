@@ -472,6 +472,42 @@ async def health(settings: Settings = Depends(get_settings_dep)) -> dict[str, st
     }
 
 
+@app.get("/api/metrics")
+def api_metrics() -> dict[str, Any]:
+    """Session tokens for the shared Demo Center chrome (demos/ui/README.md).
+
+    Reads the most recent `metrics` event off the active run's bus rather than
+    keeping a second tally. This app already instruments tokens properly -- it
+    is the reference implementation the shared ledger was modelled on -- and a
+    parallel counter would be one more thing to drift.
+
+    Between runs there is no active bus, so this reports the last run's totals
+    if one is still in memory, and zeroes otherwise. The chrome hides its token
+    panel entirely when this 404s or returns no total.
+    """
+    run_id = run_manager.get_active_id()
+    run = run_manager.get(run_id) if run_id else None
+    latest = None
+    if run is not None:
+        for ev in reversed(run.event_bus.events()):
+            if ev.type == "metrics":
+                latest = ev.data
+                break
+    if not latest:
+        return {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
+                "requests": 0, "tps": None, "estimated": False}
+    prompt = latest.get("prompt_tokens", 0) or 0
+    completion = latest.get("completion_tokens", 0) or 0
+    return {
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "total_tokens": prompt + completion,
+        "requests": latest.get("llm_calls", 0) or 0,
+        "tps": latest.get("decode_tps_recent"),
+        "estimated": bool(latest.get("tokens_estimated")),
+    }
+
+
 @app.get("/api/config/public")
 def config_public(settings: Settings = Depends(get_settings_dep)) -> dict[str, Any]:
     baselines = settings.demo.human_baseline_minutes

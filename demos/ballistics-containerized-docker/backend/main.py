@@ -52,6 +52,18 @@ async def root():
 
 
 # ── Health ───────────────────────────────────────────────────────────────────
+@app.get("/api/metrics")
+async def api_metrics():
+    """Session token totals for the shared chrome.
+
+    The counts are recorded inside ollama_client, so this module only exposes
+    them. Caught by scripts/audit_ui_standard.sh: the client was counting and
+    nothing was serving the result, so the chrome's token panel stayed hidden.
+    """
+    from ollama_client import LEDGER
+    return LEDGER.snapshot()
+
+
 @app.get("/api/health")
 async def health():
     ollama_status = await ollama_health()

@@ -56,10 +56,13 @@ def normalize(raw: dict | None, *, fallback_text: str = "", wall_s: float | None
 
     # Ollama's own decode duration, in nanoseconds — a true rate.
     eval_ns = raw.get("eval_duration")
-    if completion and isinstance(eval_ns, (int, float)) and eval_ns > 0:
-        tps = completion / (eval_ns / 1e9)
-    elif completion and wall_s and wall_s > 0:
-        tps = completion / wall_s
+    try:
+        if completion and isinstance(eval_ns, (int, float)) and eval_ns > 0:
+            tps = completion / (eval_ns / 1e9)
+        elif completion and wall_s and wall_s > 0:
+            tps = completion / wall_s
+    except (TypeError, ValueError, ZeroDivisionError):
+        tps = None
 
     if prompt is None and completion is None:
         completion = _estimate_tokens(fallback_text)
@@ -68,8 +71,18 @@ def normalize(raw: dict | None, *, fallback_text: str = "", wall_s: float | None
         if completion and wall_s and wall_s > 0:
             tps = completion / wall_s
 
-    prompt = int(prompt or 0)
-    completion = int(completion or 0)
+    # Coerced defensively: a server that returns a non-numeric count would
+    # otherwise raise ValueError out of int(), from inside the request path of
+    # whichever demo made the call. Token accounting must never be able to fail
+    # a request -- it is a readout, not part of the work.
+    def _int(v):
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return 0
+
+    prompt = _int(prompt)
+    completion = _int(completion)
     return {
         "prompt": prompt,
         "completion": completion,

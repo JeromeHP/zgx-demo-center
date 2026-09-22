@@ -25,6 +25,11 @@ from vision_engine import VisionEngine, SCENARIOS, COCO
 from vision_hw import GpuPoller
 from vision_frontend import HTML
 
+from zgx_metrics import TokenLedger  # noqa: E402
+
+LEDGER = TokenLedger()
+
+
 PORT = int(os.environ.get("VISION_PORT", "8094"))
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.1:70b")
@@ -133,6 +138,12 @@ async def api_scenario_switch(scenario_id: str):
         return JSONResponse({"ok": False, "error": "unknown scenario"}, status_code=404)
     await _switch_scenario_coalesced(scenario_id)
     return JSONResponse({"ok": True, "scenario": scenario_id})
+
+
+@app.get("/api/metrics")
+async def api_metrics():
+    """Session token totals for the shared chrome."""
+    return LEDGER.snapshot()
 
 
 @app.get("/api/status")
@@ -323,6 +334,12 @@ async def api_alert(req: Request):
                             if tok:
                                 yield f"event: token\ndata: {json.dumps({'text': tok})}\n\n"
                             if chunk.get("done"):
+                                # Ollama's real counts ride on this chunk and
+                                # were being returned past. This demo's LLM only
+                                # fires on an alert, so the meter sits at "—"
+                                # between incidents -- which is honest, and far
+                                # better than a running estimate.
+                                LEDGER.record(chunk, fallback_text="")
                                 yield f"event: done\ndata: {json.dumps({'stream_id': stream_id})}\n\n"
                                 return
             except Exception as e:

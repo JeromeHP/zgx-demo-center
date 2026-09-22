@@ -1179,13 +1179,20 @@ async function processQueue() {
             }
             fullText += ev.text;
             if (briefEl) briefEl.textContent = fullText;
-            // Estimate tokens: ~4 chars per token
-            const newTokens = Math.round(ev.text.length / 4) || 1;
-            sessionTokens += newTokens;
-            const totalEl = document.getElementById('token-total');
-            const subEl = document.getElementById('token-sub');
-            if (totalEl) totalEl.textContent = sessionTokens.toLocaleString();
-            if (subEl) subEl.textContent = sessionTokens.toLocaleString() + ' tokens · not sent to cloud';
+            // The real count now comes from /api/metrics, which reads Ollama's
+            // own prompt_eval_count/eval_count off the final stream chunk. This
+            // used to be Math.round(text.length / 4) -- a guess, displayed as
+            // "tokens processed locally" and captioned as if it were measured.
+            // The server's figure is authoritative, so this only refreshes it.
+            fetch('/api/metrics').then(r => r.ok ? r.json() : null).then(m => {
+              if (!m) return;
+              sessionTokens = m.total_tokens;
+              const totalEl = document.getElementById('token-total');
+              const subEl = document.getElementById('token-sub');
+              const approx = m.estimated ? '\u2248' : '';
+              if (totalEl) totalEl.textContent = approx + sessionTokens.toLocaleString();
+              if (subEl) subEl.textContent = approx + sessionTokens.toLocaleString() + ' tokens · not sent to cloud';
+            }).catch(() => {});
           }
           if (ev.type === 'done') {
             sessionIncidents++;

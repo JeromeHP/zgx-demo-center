@@ -39,6 +39,11 @@ import ew_engine as E
 from ew_infer import Classifier
 from ew_hw import GpuPoller
 
+from zgx_metrics import TokenLedger  # noqa: E402
+
+LEDGER = TokenLedger()
+
+
 HERE = Path(__file__).resolve().parent
 HTML_FILE = HERE / "ew_demo.html"
 PORT = int(os.environ.get("EW_PORT", 8089))
@@ -669,6 +674,7 @@ async def brief_task():
                             BRIEF["text"] += tok
                             BRIEF["seq"] += 1
                         if chunk.get("done"):
+                            LEDGER.record(chunk, fallback_text="")
                             break
             BRIEF["online"] = True
         except Exception:
@@ -765,6 +771,12 @@ async def index():
         return HTMLResponse("<h1>ew_demo.html not found</h1>", status_code=404)
     return HTMLResponse(HTML_FILE.read_text(),
                         headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/metrics")
+async def api_metrics():
+    """Session token totals for the shared chrome."""
+    return LEDGER.snapshot()
 
 
 @app.get("/api/status")
