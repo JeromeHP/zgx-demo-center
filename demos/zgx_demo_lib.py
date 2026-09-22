@@ -193,8 +193,17 @@ async def check_files_and_model(
         key = p[2:] if p.startswith("~/") else p
         checks[key] = ok
 
-    model_ok = await check_ollama_model(ollama_model)
-    checks[f"ollama_{ollama_model}"] = model_ok
+    # An empty model name means "this demo needs no Ollama model" -- not
+    # "match anything". check_ollama_model("") would return True for any loaded
+    # model via startswith(""), and False whenever Ollama is merely down, so a
+    # demo that never touches Ollama (maritime on the CUDA stack serves its
+    # checkpoint from vLLM in-container) would report Needs Setup because an
+    # unrelated service was stopped.
+    if ollama_model:
+        model_ok = await check_ollama_model(ollama_model)
+        checks[f"ollama_{ollama_model}"] = model_ok
+    else:
+        model_ok = True
 
     if path is not None:
         path_str = str(Path(path).expanduser())

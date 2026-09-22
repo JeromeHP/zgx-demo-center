@@ -477,6 +477,11 @@ async def health_check():
 
     external = os.environ.get("INFERENCE_BACKEND", "vllm") == "external"
     return {
+        # A marker the container healthcheck greps for. Under network_mode:
+        # host this app shares port 8000 with the pharmacy and pii demos, so a
+        # bare `curl -f /api/health` can succeed against THEIR health endpoint
+        # and report this container healthy while its own bind failed.
+        "service": "maritime-surveillance",
         "status": "healthy" if backend_healthy else "degraded",
         "vllm_server": "ready" if backend_healthy else "not ready",
         "model": VLLM_MODEL,

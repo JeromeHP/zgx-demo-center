@@ -15,6 +15,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    # Pinned so the two stacks cannot clobber each other. Without an explicit
+    # image:, both resolve to fed-navy-containerized-docker-navy-demo:latest,
+    # and `up` (which launch_cmd runs without --build) silently reuses whatever
+    # image happens to hold that tag -- so a CUDA image could serve the AMD
+    # stack, or the base build step could overwrite a good slim image.
+    image: fed-navy-navy-demo:cuda
+    # Build when the tag is absent locally instead of trying to PULL it.
+    # Pinning image: without this turns `up` (launch_cmd passes no --build)
+    # into a registry pull for a tag that only ever exists locally, which
+    # fails -- so pinning the tag would have broken the working NVIDIA box.
+    pull_policy: build
     container_name: maritime-surveillance-demo
     ports:
       - "8000:8000"
@@ -48,7 +59,10 @@ services:
     restart: "no"
     stop_grace_period: 30s
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      # Greps for this service's own marker. A bare `curl -f` on port 8000 is
+      # not proof of life for THIS container: pharmacy and pii use the same
+      # port, and under host networking a passing probe could be theirs.
+      test: ["CMD-SHELL", "curl -fs http://localhost:8000/api/health | grep -q maritime-surveillance"]
       interval: 30s
       timeout: 10s
       retries: 5

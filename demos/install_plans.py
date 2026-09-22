@@ -42,6 +42,21 @@ INSTALL_PLANS = {
         "health_url": "http://localhost:8000/api/health",
         "teardown_strategy": {"type": "docker_compose"},
         "discovery": {"type": "docker_container", "patterns": ["maritime", "navy"]},
+        # Explicit, because the fallback in /status is actively wrong here: it
+        # checks `any(models_dir.iterdir())`, and the compose bind mount
+        # (./models:/models:ro) makes Docker CREATE an empty models/ directory
+        # on first launch. On AMD -- where the FP8 checkpoint is deliberately
+        # never downloaded -- that empty directory pinned the card at
+        # "Needs Setup" permanently, no matter how many times it was installed.
+        "readiness_check": {
+            "files": [
+                "~/demos/Fed-Navy-containerized-docker/backend/main.py",
+                "~/demos/Fed-Navy-containerized-docker/models/Qwen3-VL-8B-Instruct-FP8",
+            ],
+            # vLLM serves the checkpoint in-container; nothing is pulled into Ollama.
+            "ollama_model": "",
+            "path": "~/demos/Fed-Navy-containerized-docker",
+        },
         # Runs anywhere. The default stack is nvcr.io/nvidia/vllm serving an
         # FP8 checkpoint, which is NVIDIA-only twice over (NGC image, and no
         # FP8 path on gfx1151). On other profiles start.sh selects
@@ -57,7 +72,15 @@ INSTALL_PLANS = {
                  "cmd": "ollama pull qwen2.5vl:7b"},
                 {"label": "Building Docker container (slim image, external endpoint)",
                  "cmd": "cd {dir} && docker compose -f docker-compose.yml -f docker-compose.amd.yml build"},
-            ]},
+            ],
+            # No FP8 checkpoint on this path -- the vision model lives in host
+            # Ollama instead, so that is what readiness must actually check.
+            "readiness_check": {
+                "files": ["~/demos/Fed-Navy-containerized-docker/backend/main.py"],
+                "ollama_model": "qwen2.5vl:7b",
+                "path": "~/demos/Fed-Navy-containerized-docker",
+            },
+            },
         },
     },
     "medical": {

@@ -28,6 +28,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.external
+    image: fed-navy-navy-demo:external
+    # Build when the tag is absent locally instead of trying to PULL it.
+    # Pinning image: without this turns `up` (launch_cmd passes no --build)
+    # into a registry pull for a tag that only ever exists locally, which
+    # fails -- so pinning the tag would have broken the working NVIDIA box.
+    pull_policy: build
     # Host networking, because the endpoint we now talk to is host Ollama.
     #
     # The base file maps ports instead, which is correct for the NVIDIA stack --
@@ -60,3 +66,8 @@ services:
       resources:
         reservations:
           devices: !reset []
+    healthcheck:
+      # 180s of vLLM model-load budget in the base file buys nothing here --
+      # nothing loads a model in this container. A shorter start_period means
+      # the launcher can distinguish healthy from dead in seconds, not minutes.
+      start_period: 20s
