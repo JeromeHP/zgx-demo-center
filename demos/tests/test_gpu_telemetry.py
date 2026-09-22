@@ -95,7 +95,7 @@ def test_poller_recovers_instead_of_giving_up(monkeypatch):
     import zgx_gpu_telemetry
     calls = {"n": 0}
 
-    def flaky(handle=None):
+    def flaky(handle=None, include_system=False):
         calls["n"] += 1
         return dict(tel.EMPTY) if calls["n"] == 1 else {**tel.EMPTY, "available": True}
 
@@ -108,3 +108,37 @@ def test_poller_recovers_instead_of_giving_up(monkeypatch):
             break
         __import__("time").sleep(0.01)
     assert p.get()["available"] is True, "poller never recovered after a failed first probe"
+
+
+def test_poller_survives_a_read_that_raises(monkeypatch):
+    """An unhandled exception in the poll loop kills the thread and freezes
+    every meter at its last value, with nothing saying the feed is dead."""
+    import zgx_gpu_telemetry
+    state = {"boom": True}
+
+    def sometimes(handle=None, include_system=False):
+        if state["boom"]:
+            raise RuntimeError("driver wedged")
+        return {**tel.EMPTY, "available": True}
+
+    monkeypatch.setattr(zgx_gpu_telemetry, "read", sometimes)
+    p = tel.GpuPoller(interval_s=0.01)
+    p.start()
+    import time as _t
+    _t.sleep(0.1)
+    assert p.get()["available"] is False      # survived, reporting nothing
+    state["boom"] = False
+    deadline = _t.monotonic() + 2
+    while _t.monotonic() < deadline and not p.get()["available"]:
+        _t.sleep(0.01)
+    assert p.get()["available"] is True, "poller thread died on the exception"
+
+
+def test_read_carries_cpu_and_ram_when_asked(monkeypatch):
+    """CPU/RAM used to exist only in pipeline-pulse, so every other demo's
+    hardware panel could show a GPU and nothing else."""
+    monkeypatch.setattr(tel, "_run", lambda cmd, timeout=4: NVIDIA_CSV)
+    plain = tel.read()
+    assert "cpu_pct" not in plain
+    full = tel.read(include_system=True)
+    assert {"cpu_pct", "ram_used_gb", "ram_pct"} <= set(full)

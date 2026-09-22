@@ -11,8 +11,10 @@ the same dict. Same rules as zgx_hardware: it never raises, and a field it
 cannot read is None rather than 0 -- because 0 W and 0 degrees are values an
 audience will believe, and "--" is not.
 
-STDLIB ONLY, so the demos can import it without adding a dependency. pynvml is
-used opportunistically for memory when present, never required.
+STDLIB ONLY for the GPU path, so the demos can import it without adding a
+dependency. pynvml (GPU memory) and psutil (CPU/RAM) are used opportunistically
+when present and never required -- exactly as pipeline-pulse already guarded
+them before this module absorbed its CPU/RAM block.
 
     from zgx_gpu_telemetry import GpuPoller
     poller = GpuPoller(); poller.start()
@@ -138,12 +140,40 @@ def _read_amd():
     return data
 
 
-def read(nvml_handle=None) -> dict:
+def read_system() -> dict:
+    """CPU and RAM. Optional: psutil is not a hard dependency of this module.
+
+    Moved here from pipeline-pulse (_poll_sys_once), which was the only CPU/RAM
+    implementation in the tree -- so every other demo's hardware panel could
+    show a GPU and nothing else. Same guarded-import shape it always had.
+    """
+    out = {"cpu_pct": None, "ram_used_gb": None, "ram_pct": None}
+    try:
+        import psutil
+    except Exception:
+        return out
+    try:
+        out["cpu_pct"] = round(psutil.cpu_percent(interval=None), 1)
+        vm = psutil.virtual_memory()
+        out["ram_used_gb"] = round(vm.used / (1024 ** 3), 1)
+        out["ram_pct"] = round(vm.percent, 1)
+    except Exception:
+        pass
+    return out
+
+
+def read(nvml_handle=None, include_system: bool = False) -> dict:
     """One telemetry sample. Always returns a dict; never raises."""
     try:
-        return _read_nvidia(nvml_handle) or _read_amd() or dict(EMPTY)
+        sample = _read_nvidia(nvml_handle) or _read_amd() or dict(EMPTY)
     except Exception:
-        return dict(EMPTY)
+        sample = dict(EMPTY)
+    if include_system:
+        try:
+            sample.update(read_system())
+        except Exception:
+            sample.update({"cpu_pct": None, "ram_used_gb": None, "ram_pct": None})
+    return sample
 
 
 class GpuPoller(threading.Thread):
@@ -168,8 +198,24 @@ class GpuPoller(threading.Thread):
             self._nvml_handle = None
 
     def run(self):
+        # psutil.cpu_percent(interval=None) returns 0.0 on its very first call
+        # (it has no previous sample to diff against), so prime it once rather
+        # than publishing a fabricated 0% as the opening reading.
+        try:
+            import psutil
+            psutil.cpu_percent(interval=None)
+        except Exception:
+            pass
         while True:
-            sample = read(self._nvml_handle)
+            # read() is defensive, but this loop must survive even a read() that
+            # raises -- an unhandled exception here kills the thread and freezes
+            # every meter in the Demo Center at its last value, with nothing
+            # saying the feed died. Found when a test stub with the wrong
+            # signature silently killed the poller instead of failing loudly.
+            try:
+                sample = read(self._nvml_handle, include_system=True)
+            except Exception:
+                sample = dict(EMPTY)
             with self._lock:
                 self._data = sample
             time.sleep(self._interval)

@@ -61,6 +61,11 @@ OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "medical-mixtral")
 
 logger.info(f"Using Ollama at {OLLAMA_BASE}, model: {OLLAMA_MODEL}")
 
+# Session token accounting for the shared ZGX chrome (see demos/ui/README.md).
+from zgx_metrics import TokenLedger  # noqa: E402
+
+LEDGER = TokenLedger()
+
 
 def ollama_generate(prompt: str, max_tokens: int = 512) -> str:
     """Call Ollama API for inference."""
@@ -82,7 +87,14 @@ def ollama_generate(prompt: str, max_tokens: int = 512) -> str:
         timeout=120.0,
     )
     response.raise_for_status()
-    return response.json()["response"].strip()
+    data = response.json()
+    # Record the tokens Ollama reports. This used to be
+    #     return response.json()["response"].strip()
+    # which discarded prompt_eval_count, eval_count and eval_duration at the
+    # return statement -- the whole dict was right there and thrown away, so
+    # this demo could never say how many tokens it had processed locally.
+    LEDGER.record(data, fallback_text=data.get("response", ""))
+    return (data.get("response") or "").strip()
 
 
 # ── RAG warm-up ──────────────────────────────────────────────────────────────
@@ -303,6 +315,12 @@ Be thorough but concise. [/INST]"""
     except Exception as e:
         logger.error(f"Error: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/metrics")
+async def api_metrics():
+    """Session token totals for the shared chrome. Hidden if absent."""
+    return LEDGER.snapshot()
+
 
 @app.get("/api/health")
 async def health_check():

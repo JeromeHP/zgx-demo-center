@@ -10,6 +10,7 @@ and intelligence report generation in a single model.
 """
 
 import os
+import time
 import io
 import base64
 import random
@@ -25,6 +26,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 import pillow_avif  # noqa: F401 — registers AVIF decode support with Pillow
 import httpx
+
+# Session token accounting for the shared ZGX chrome (demos/ui/README.md).
+from zgx_metrics import TokenLedger  # noqa: E402
+
+LEDGER = TokenLedger()
+
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -117,6 +124,12 @@ http_client = httpx.AsyncClient(timeout=120.0)
 async def query_vlm(image_b64: str, prompt: str, max_tokens: int = 512) -> tuple:
     """Send an image + prompt to Qwen3-VL via vLLM's OpenAI-compatible API.
     Returns (content_text, usage_dict)."""
+    # Wall time for the call. The OpenAI-compatible shape carries no decode
+    # duration (Ollama only reports eval_duration on its native /api/generate),
+    # so without this the tok/s meter has nothing to divide by and reads "—"
+    # forever. Wall time is the weaker number -- it includes prompt processing
+    # -- but it is a real measurement rather than an absent one.
+    _t0 = time.monotonic()
     try:
         response = await http_client.post(
             f"{VLLM_BASE_URL}/chat/completions",
@@ -148,6 +161,11 @@ async def query_vlm(image_b64: str, prompt: str, max_tokens: int = 512) -> tuple
         data = response.json()
         content = data["choices"][0]["message"]["content"].strip()
         usage = data.get("usage", {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0})
+        # Session accounting for the shared chrome. Recorded inside query_vlm so
+        # BOTH callers are counted -- the analysis pass and the threat
+        # justification -- rather than at each call site, where a future third
+        # caller would silently go uncounted.
+        LEDGER.record(data, fallback_text=content or "", wall_s=time.monotonic() - _t0)
         return content, usage
     except Exception as e:
         logger.error(f"vLLM query failed: {e}")
@@ -449,6 +467,12 @@ async def root():
     if index_path.exists():
         return HTMLResponse(content=index_path.read_text())
     return HTMLResponse(content="<h1>Maritime Surveillance Intelligence Generator</h1><p>index.html not found</p>")
+
+
+@app.get("/api/metrics")
+async def api_metrics():
+    """Session token totals for the shared chrome."""
+    return LEDGER.snapshot()
 
 
 @app.get("/api/health")

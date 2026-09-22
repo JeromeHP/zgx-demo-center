@@ -13,7 +13,29 @@ fi
 
 # web/ stays absolute: no CDN scripts, no web fonts, no analytics, no external
 # anything. The UI must render with the network unplugged.
-if grep -rnE "${GREP_EXCLUDES[@]}" 'https?://' web | grep -vE 'localhost|127\.0\.0\.1|nsf\.gov'; then
+#
+# The shared Demo Center chrome (demos/ui/, injected between zgx-ui markers by
+# scripts/sync_ui.py) is stripped before this check. It contains the literal
+# "http://" while building a same-host launcher URL at
+# `"http://" + location.hostname + ":8086"`, which the pattern below cannot
+# distinguish from a CDN. It is exempt on its merits, not for convenience: it
+# talks only to this machine's own launcher, it is shared reviewed code rather
+# than anything grant-machine authored, and when that launcher is unreachable
+# every meter renders an em-dash -- so the UI still renders with the network
+# unplugged, which is the invariant this rule exists to protect.
+WEB_SANS_CHROME="$(mktemp -d)"
+trap 'rm -rf "$WEB_SANS_CHROME"' EXIT
+cp -r web/. "$WEB_SANS_CHROME/"
+python3 - "$WEB_SANS_CHROME" <<'PY'
+import pathlib, re, sys
+for f in pathlib.Path(sys.argv[1]).rglob("*"):
+    if f.is_file() and f.suffix in {".html", ".js", ".css"}:
+        t = f.read_text(encoding="utf-8", errors="replace")
+        stripped = re.sub(r"<!--\s*zgx-ui:begin.*?zgx-ui:end\s*-->", "", t, flags=re.S)
+        if stripped != t:
+            f.write_text(stripped, encoding="utf-8")
+PY
+if grep -rnE "${GREP_EXCLUDES[@]}" 'https?://' "$WEB_SANS_CHROME" | grep -vE 'localhost|127\.0\.0\.1|nsf\.gov'; then
   echo "FAIL: external URL in web/ (the UI must make no external calls at all)"
   FAILED=1
 fi

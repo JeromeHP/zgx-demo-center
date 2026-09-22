@@ -44,6 +44,12 @@ from pydantic import BaseModel
 
 from backend.ollama_client import generate, health as ollama_health
 
+# Session token accounting for the shared ZGX chrome (demos/ui/README.md).
+from zgx_metrics import TokenLedger  # noqa: E402
+
+LEDGER = TokenLedger()
+
+
 app = FastAPI(title="PII Masking Demo — Slim")
 
 # Second model name for "fine-tuned" side — defaults to same model with enhanced prompt
@@ -143,6 +149,12 @@ Do not include category labels, keys, explanations, or any text outside the JSON
 If no PII is found, respond with []."""
 
 
+@app.get("/api/metrics")
+async def api_metrics():
+    """Session token totals for the shared chrome."""
+    return LEDGER.snapshot()
+
+
 @app.get("/api/health")
 async def health():
     ollama_status = await ollama_health()
@@ -214,7 +226,14 @@ Identify any personal information and replace it with [REDACTED]."""
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             r = await client.post(f"{OLLAMA_HOST}/api/generate", json=payload)
             r.raise_for_status()
-            return r.json(), time.monotonic() - t0
+            data = r.json()
+            elapsed = time.monotonic() - t0
+            # Counted here, at the choke point, so no call site can forget.
+            # These counts were already being read into base_token_usage /
+            # finetuned_token_usage further down and then never displayed
+            # anywhere -- the frontend has no reference to token_usage at all.
+            LEDGER.record(data, fallback_text=data.get("response", ""), wall_s=elapsed)
+            return data, elapsed
 
     try:
         base_result, base_elapsed = await call_model(OLLAMA_MODEL_BASE, base_prompt)

@@ -27,6 +27,7 @@ from zgx_demo_lib import (
     check_files_and_model,
 )
 from install_plans import INSTALL_PLANS
+import zgx_gpu_telemetry
 import zgx_hardware
 
 app = FastAPI()
@@ -935,6 +936,52 @@ def _detect_versions() -> dict:
         except (OSError, subprocess.SubprocessError):
             out[key] = "unknown"
     return out
+
+
+# ── Live hardware telemetry ────────────────────────────────────────────────
+# Distinct from /sysinfo, which is cached identity that cannot change without a
+# reboot. This one moves, so it has its own poller.
+#
+# It is served from HERE, on the host, because the browser is what reads it.
+# ballistics, pii, pharmacy and maritime's AMD stack are python:3.12-slim
+# containers with no nvidia-smi, no rocm-smi and no /dev/kfd; maritime's NVIDIA
+# stack is on bridge networking and cannot even reach this port. The browser can
+# always reach both the demo and the launcher, so every awkward case disappears.
+_TELEMETRY_POLLER = None
+
+
+def _telemetry_poller():
+    global _TELEMETRY_POLLER
+    if _TELEMETRY_POLLER is None:
+        _TELEMETRY_POLLER = zgx_gpu_telemetry.GpuPoller(interval_s=1.0)
+        _TELEMETRY_POLLER.start()
+    return _TELEMETRY_POLLER
+
+
+@app.get("/telemetry")
+async def telemetry():
+    """Live GPU + CPU/RAM. Never 500s; an unreadable field is null, never 0."""
+    sample = dict(_telemetry_poller().get())
+
+    # Unified-memory parts (GB10, Strix Halo) report no separate VRAM figure, so
+    # the GPU memory fields come back null. Fall back to system RAM and SAY that
+    # is what happened -- the alternative is a dash on a machine whose memory is
+    # perfectly well known.
+    if not sample.get("mem_total_gb"):
+        try:
+            with open("/proc/meminfo", encoding="utf-8") as fh:
+                for line in fh:
+                    if line.startswith("MemTotal:"):
+                        sample["mem_total_gb"] = round(int(line.split()[1]) / (1024 ** 2), 1)
+                        sample["mem_source"] = "system (unified)"
+                        break
+        except (OSError, ValueError, IndexError):
+            pass
+        if sample.get("ram_used_gb") is not None and sample.get("mem_used_gb") is None:
+            sample["mem_used_gb"] = sample["ram_used_gb"]
+    else:
+        sample["mem_source"] = sample.get("source", "driver")
+    return sample
 
 
 @app.get("/sysinfo")

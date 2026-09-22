@@ -10,6 +10,15 @@ Ollama API reference: https://github.com/ollama/ollama/blob/main/docs/api.md
 import os
 import httpx
 
+# Session token accounting for the shared ZGX chrome (demos/ui/README.md).
+# Recorded HERE, in the client, rather than at each call site: grant-machine
+# counts by convention (three separate add_usage/note_llm_call pairs that every
+# new call site must remember), and a call that forgets is silently uncounted.
+from zgx_metrics import TokenLedger  # noqa: E402
+
+LEDGER = TokenLedger()
+
+
 OLLAMA_HOST  = os.getenv("OLLAMA_HOST",  "http://host-gateway:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5vl:7b")
 
@@ -39,7 +48,9 @@ async def generate(prompt: str, image_b64: str | None = None) -> dict:
         resp = client.post(f"{OLLAMA_HOST}/api/generate", json=payload)
         resp = await resp
         resp.raise_for_status()
-        return resp.json()
+        data = resp.json()
+        LEDGER.record(data, fallback_text=data.get("response", ""))
+        return data
 
 
 async def chat(messages: list[dict], image_b64: str | None = None) -> dict:
@@ -64,7 +75,9 @@ async def chat(messages: list[dict], image_b64: str | None = None) -> dict:
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
         resp = await client.post(f"{OLLAMA_HOST}/api/chat", json=payload)
         resp.raise_for_status()
-        return resp.json()
+        data = resp.json()
+        LEDGER.record(data, fallback_text=(data.get("message") or {}).get("content", ""))
+        return data
 
 
 async def health() -> dict:

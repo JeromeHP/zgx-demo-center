@@ -62,3 +62,7 @@ assets/yolov8s-onnx.tar.gz
 document-translate-env/
 nohup.out
 zgx-demo-center-chrome/
+
+# Local artifact: a root-owned chroma index moved aside during a merge so git
+# could write the committed one. Never belongs in the repo.
+**/ddi_chromadb/.stale-rootowned-index-backup/
