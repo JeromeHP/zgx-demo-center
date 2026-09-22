@@ -132,6 +132,11 @@ async def get_status(demo_id: str):
     if not plan:
         return {"installed": False, "error": "Unknown demo"}
 
+    # Resolve profile overrides here too, not just in /install. Without this the
+    # AMD vision readiness check still demanded ~/yolov8s.trt -- a file Phase 4b
+    # deliberately never builds on ROCm -- so the card read "Needs Setup"
+    # forever, and re-installing could not possibly clear it.
+    plan = resolve_plan(plan)
     rc = plan.get("readiness_check")
     if rc:
         return await check_files_and_model(

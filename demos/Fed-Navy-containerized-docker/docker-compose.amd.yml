@@ -28,6 +28,21 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.external
+    # Host networking, because the endpoint we now talk to is host Ollama.
+    #
+    # The base file maps ports instead, which is correct for the NVIDIA stack --
+    # there, vLLM runs INSIDE this container and VLLM_BASE_URL resolves to the
+    # container's own localhost. Pointing that same setting at host Ollama
+    # without changing the network silently gives you the container's localhost,
+    # where nothing is listening: the entrypoint sits in its reachability probe
+    # and every request afterwards fails.
+    #
+    # This is exactly what the pharmacy, pii and ballistics demos already do,
+    # and for the same reason. `ports` must be cleared because Compose rejects
+    # port bindings alongside network_mode: host (the app still serves :8000,
+    # directly on the host).
+    network_mode: host
+    ports: !reset []
     environment:
       # Left over from the base file and meaningless without the NVIDIA
       # container toolkit. Cleared so nothing reads as an NVIDIA requirement.

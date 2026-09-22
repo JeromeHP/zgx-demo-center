@@ -453,19 +453,36 @@ async def root():
 
 @app.get("/api/health")
 async def health_check():
-    """Health check endpoint — also verifies vLLM is responsive."""
-    vllm_healthy = False
+    """Health check — verifies the inference endpoint is actually serving.
+
+    This probed `{base}/health`, which only vLLM serves. Pointed at host Ollama
+    (the non-CUDA path) it got a 404 and reported "degraded / not ready" for a
+    server that was up and answering, because it was asking the wrong question.
+
+    `{base}/models` is the OpenAI-compatible listing, which vLLM AND Ollama both
+    serve, so it works for either backend. The reported engine and model came
+    from two hardcoded strings that named vLLM and the FP8 checkpoint whatever
+    was really running; they are read from configuration now.
+    """
+    backend_healthy = False
+    served = None
     try:
-        resp = await http_client.get(f"{VLLM_BASE_URL.replace('/v1', '')}/health", timeout=5.0)
-        vllm_healthy = resp.status_code == 200
+        resp = await http_client.get(f"{VLLM_BASE_URL.rstrip('/')}/models", timeout=5.0)
+        backend_healthy = resp.status_code == 200
+        if backend_healthy:
+            data = resp.json().get("data") or []
+            served = [m.get("id") for m in data if m.get("id")]
     except Exception:
         pass
 
+    external = os.environ.get("INFERENCE_BACKEND", "vllm") == "external"
     return {
-        "status": "healthy" if vllm_healthy else "degraded",
-        "vllm_server": "ready" if vllm_healthy else "not ready",
-        "model": "Qwen3-VL-8B-Instruct",
-        "inference_engine": "vLLM",
+        "status": "healthy" if backend_healthy else "degraded",
+        "vllm_server": "ready" if backend_healthy else "not ready",
+        "model": VLLM_MODEL,
+        "inference_engine": "external OpenAI-compatible endpoint" if external else "vLLM",
+        "endpoint": VLLM_BASE_URL,
+        "models_served": served,
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
 

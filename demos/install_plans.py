@@ -319,12 +319,39 @@ INSTALL_PLANS = {
         # CUDA context are available, else ONNX Runtime against the same
         # ~/yolov8s.onnx the engine is built from. The UI names the live tier.
         "profiles": {
-            "amd-rocm": {"steps": [
-                {"label": "Installing vision deps into zgx env (opencv-headless, numpy, onnxruntime-rocm)",
-                 "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 opencv-python-headless==4.13.0.92 numpy==2.4.6 && $HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 onnxruntime-rocm || $HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 onnxruntime"},
-                {"label": "Verifying vision imports + ONNX Runtime providers",
-                 "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import cv2, numpy, onnxruntime as ort; print(\"vision imports OK — cv2\", cv2.__version__, \"| providers\", ort.get_available_providers())'"},
-            ]},
+            "amd-rocm": {
+                "steps": [
+                    # Split from one chained command. It was written as
+                    #   A && B || C
+                    # which, if A (opencv+numpy) failed, still ran C -- leaving the
+                    # env with onnxruntime but no cv2, and vision_demo.py dying on
+                    # `import cv2` with the pip failure long since scrolled away.
+                    # Two steps, so a failure is attributable to the right one.
+                    {"label": "Installing vision deps into zgx env (opencv-headless, numpy)",
+                     "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 opencv-python-headless==4.13.0.92 numpy==2.4.6"},
+                    # onnxruntime-rocm is published on AMD's index, not PyPI, so the
+                    # fallback to the CPU build is the expected path on a stock pip.
+                    # The demo labels the live provider in its header either way.
+                    {"label": "Installing ONNX Runtime (ROCm build if available, else CPU)",
+                     "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 onnxruntime-rocm "
+                            "|| $HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 onnxruntime"},
+                    {"label": "Verifying vision imports + ONNX Runtime providers",
+                     "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import cv2, numpy, onnxruntime as ort; print(\"vision imports OK — cv2\", cv2.__version__, \"| providers\", ort.get_available_providers())'"},
+                ],
+                # ~/yolov8s.trt is never built on ROCm (install.py Phase 4b skips
+                # it deliberately); the ONNX it would have been built from is what
+                # actually runs. Requiring the .trt here pinned the card at
+                # "Needs Setup" no matter how many times it was installed.
+                "readiness_check": {
+                    "files": [
+                        "~/yolov8s.onnx",
+                        "~/zgx_videos/video1.mp4",
+                        "~/demos/ai-vision/vision_demo.py",
+                    ],
+                    "ollama_model": "llama3.1:70b",
+                    "path": "~/demos/ai-vision",
+                },
+            },
         },
         "readiness_check": {
             "files": [
