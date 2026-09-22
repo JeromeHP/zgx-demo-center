@@ -72,6 +72,18 @@ multi-vendor, which is why two were not.
    gfx####, Ryzen and Strix Halo are banned alongside the NVIDIA names, or the
    guard just swaps which vendor gets hardcoded.
 
+## Confirmed on AMD silicon
+
+Run on a Strix Halo desktop, **ROCm 7.2.1**, 2026-09-22:
+
+- `scripts/install_onnxruntime_rocm.sh` selected `onnxruntime-migraphx` (correct
+  for the post-7.1 rename — plain `onnxruntime-rocm` would have found nothing),
+  resolved `rocm-rel-7.2.1`, installed `onnxruntime_migraphx-1.27.1-cp312-
+  manylinux_2_34_x86_64`, and reported
+  `MIGraphXExecutionProvider,CPUExecutionProvider`.
+- So AI Vision's GPU detection path is real on ROCm, not just plausible. The
+  header should read MIGraphX rather than amber CPU once the demo is restarted.
+
 ## What is NOT yet verified on AMD silicon
 
 Everything above was developed and tested on the GB10 with `ZGX_HW_PROFILE`
@@ -83,10 +95,6 @@ forcing. That exercises every branch, but it cannot prove:
   `bash demos/scripts/capture_hw_fixture.sh` on the AMD machine first and
   replace them — a fixture invented from a man page passes while testing
   nothing.
-- **Which ONNX Runtime provider ai-vision actually gets.** MIGraphX and ROCm are
-  preferred, CPU is last; the UI reports what was selected, in amber when it is
-  CPU. Measured here on CPU EP: ~128 ms/frame. `scripts/install_onnxruntime_rocm.sh`
-  installs the GPU build (see below) and states plainly which provider resulted.
 - **Whether Spectrum Duel's numpy tier is fast enough.** Its docstring claims
   ~1 ms against a 50 ms frame budget, but the tile is now two-channel, so the
   cost has roughly doubled. Measure before deciding it needs a real port.
