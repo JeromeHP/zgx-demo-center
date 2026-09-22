@@ -27,7 +27,12 @@ services:
       # until someone happened to rebuild -- and nothing anywhere said why.
       - ./frontend:/app/frontend:ro
       - ./backend:/app/backend:ro
-      - ./ddi_chromadb:/app/ddi_chromadb
+      # READ-ONLY, and at a seed path. Chroma writes to its sqlite on open,
+      # so mounting this read-write over the tracked index meant merely running
+      # the demo dirtied five committed files and broke the operator's next
+      # `git pull`. backend/rag_ddi.py copies this into a writable
+      # container-local directory on first use.
+      - ./ddi_chromadb:/app/ddi_chromadb_seed:ro
     environment:
       - OLLAMA_BASE_URL=http://localhost:11434
       - OLLAMA_MODEL=medical-mixtral

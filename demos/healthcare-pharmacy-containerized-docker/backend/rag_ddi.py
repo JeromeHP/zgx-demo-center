@@ -4,12 +4,23 @@ Queries a ChromaDB vector store of DDI records using Ollama nomic-embed-text.
 """
 
 import os
+import pathlib
 import requests
 
 _client = None
 _collection = None
 
+# The committed index is mounted READ-ONLY as a seed, and the database the
+# demo actually opens is a container-local copy of it.
+#
+# ddi_chromadb/ used to be bind-mounted read-write straight over the tracked
+# files. ChromaDB writes to its sqlite on open -- WAL, metadata -- so simply
+# RUNNING the demo dirtied five committed files, and the next `git pull` on
+# that machine aborted with "local changes would be overwritten". Every
+# operator hit it, and the fix each time was to discard changes they had not
+# knowingly made.
 DB_PATH = os.environ.get("DDI_DB_PATH", "/app/ddi_chromadb")
+SEED_PATH = os.environ.get("DDI_DB_SEED", "/app/ddi_chromadb_seed")
 COLLECTION_NAME = "ddi_interactions"
 OLLAMA_EMBED_URL = "http://localhost:11434/api/embeddings"
 EMBED_MODEL = "nomic-embed-text"
@@ -22,11 +33,40 @@ EMBED_KEEP_ALIVE = -1
 EMBED_RETRIES = 1
 
 
+def _seed_db_if_needed() -> None:
+    """Copy the read-only seed into the writable working directory, once.
+
+    Idempotent and best-effort: if the working copy already has content we
+    leave it alone, and if there is no seed (a native run against a local
+    path) this does nothing at all.
+    """
+    import shutil
+    work = pathlib.Path(DB_PATH)
+    seed = pathlib.Path(SEED_PATH)
+    try:
+        if work.is_dir() and any(work.iterdir()):
+            return
+        if not seed.is_dir() or not any(seed.iterdir()):
+            return
+        work.mkdir(parents=True, exist_ok=True)
+        for item in seed.iterdir():
+            target = work / item.name
+            if item.is_dir():
+                shutil.copytree(item, target, dirs_exist_ok=True)
+            else:
+                shutil.copy2(item, target)
+    except OSError:
+        # A failed seed is not fatal here -- PersistentClient will raise a much
+        # clearer error about the missing collection than a copy traceback would.
+        pass
+
+
 def _get_collection():
     global _client, _collection
     if _collection is not None:
         return _collection
     import chromadb
+    _seed_db_if_needed()
     _client = chromadb.PersistentClient(path=DB_PATH)
     _collection = _client.get_collection(COLLECTION_NAME)
     return _collection

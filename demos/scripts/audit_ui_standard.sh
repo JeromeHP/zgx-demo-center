@@ -105,6 +105,39 @@ else
   pass "containerised demos mount their frontend and import the ledger safely"
 fi
 
+# 6. No compose file bind-mounts a git-TRACKED directory read-write.
+#
+#    healthcare-pharmacy mounted its committed ChromaDB index read-write.
+#    Chroma writes to sqlite on open, so merely RUNNING the demo dirtied five
+#    tracked files and the operator's next `git pull` aborted with "local
+#    changes would be overwritten" -- changes they never knowingly made. A
+#    tracked directory is shipped data; if a demo needs to write to it, it
+#    needs a copy, not the original.
+rw=""
+for f in $(find . -name "docker-compose*.yml" -not -path "./node_modules/*" 2>/dev/null); do
+  d="$(dirname "$f")"
+  # Bind mounts of the form  - ./thing:/somewhere   with no :ro suffix.
+  while IFS= read -r mount; do
+    host="${mount%%:*}"; host="${host#*- }"
+    case "$mount" in *":ro"*) continue ;; esac
+    case "$host" in ./*) ;; *) continue ;; esac
+    path="$d/${host#./}"
+    [ -d "$path" ] || continue
+    if git -C . ls-files --error-unmatch "$path" >/dev/null 2>&1 \
+       || [ -n "$(git -C . ls-files "$path" 2>/dev/null)" ]; then
+      rw="$rw$f: ${host} is git-tracked and mounted read-write\n"
+    fi
+  done <<EOT
+$(grep -E "^\s+- \./[^:]+:" "$f" 2>/dev/null)
+EOT
+done
+if [ -n "$rw" ]; then
+  printf "%b" "$rw" | sed 's/^/    /'
+  fail "a tracked directory is mounted read-write — running the demo will dirty the repo"
+else
+  pass "no tracked directory is mounted read-write"
+fi
+
 echo
 if [ "$FAILED" -ne 0 ]; then echo "zgx-ui standard: FAILED"; exit 1; fi
 echo "zgx-ui standard: PASS"
