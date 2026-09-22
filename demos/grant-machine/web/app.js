@@ -180,10 +180,10 @@ function formatElapsed(seconds) {
 function applyMetrics(data) {
   $("#meter-elapsed-value").textContent = formatElapsed(data.elapsed_s || 0);
 
-  const totalTokens = (data.prompt_tokens || 0) + (data.completion_tokens || 0);
-  const approx = data.tokens_estimated ? "≈" : "";
-  $("#meter-tokens-value").textContent = `${approx}${totalTokens.toLocaleString()}`;
-  $("#meter-tps-value").textContent = data.decode_tps_recent ? data.decode_tps_recent.toFixed(1) : "—";
+  // Tokens and tok/s are rendered by the shared Demo Center chrome now; these
+  // two meters were removed from index.html to stop two token counters sitting
+  // one above the other with different totals. The metrics event still carries
+  // the numbers -- /api/metrics reads them for the chrome.
 
   const cost = data.cost_equivalent;
   if (cost && cost.configured) {

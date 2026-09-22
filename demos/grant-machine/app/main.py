@@ -93,6 +93,16 @@ class RunManager:
     def get(self, run_id: str) -> ActiveRun | None:
         return self._all.get(run_id)
 
+    def all_runs(self) -> list["ActiveRun"]:
+        """Every run this process has started, finished or not.
+
+        Used by /api/metrics to total tokens across the whole session: the
+        shared chrome's counter is meant to answer "how many tokens has this
+        machine processed", which must not reset to zero the moment a run ends.
+        """
+        with self._lock:
+            return list(self._all.values())
+
     def get_active_id(self) -> str | None:
         with self._lock:
             return self._active.run_id if self._active else None
@@ -476,35 +486,45 @@ async def health(settings: Settings = Depends(get_settings_dep)) -> dict[str, st
 def api_metrics() -> dict[str, Any]:
     """Session tokens for the shared Demo Center chrome (demos/ui/README.md).
 
-    Reads the most recent `metrics` event off the active run's bus rather than
-    keeping a second tally. This app already instruments tokens properly -- it
-    is the reference implementation the shared ledger was modelled on -- and a
-    parallel counter would be one more thing to drift.
+    Totals the latest `metrics` event from EVERY run this process has seen, not
+    just the active one. The first version read only the active run's bus, so
+    the counter climbed during a run and dropped back to zero the instant it
+    finished -- which is precisely when a presenter turns round to point at it.
+    A session counter that resets when the work completes is worse than none.
 
-    Between runs there is no active bus, so this reports the last run's totals
-    if one is still in memory, and zeroes otherwise. The chrome hides its token
-    panel entirely when this 404s or returns no total.
+    Still no second tally: this app instruments tokens properly already (it is
+    what the shared ledger was modelled on), so this reads the numbers it
+    publishes rather than counting them again.
     """
-    run_id = run_manager.get_active_id()
-    run = run_manager.get(run_id) if run_id else None
-    latest = None
-    if run is not None:
-        for ev in reversed(run.event_bus.events()):
+    prompt = completion = calls = 0
+    estimated = False
+    tps = None
+    active_id = run_manager.get_active_id()
+
+    for run in run_manager.all_runs():
+        latest = None
+        for ev in reversed(run.event_bus.events):   # a property, not a method
             if ev.type == "metrics":
                 latest = ev.data
                 break
-    if not latest:
-        return {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
-                "requests": 0, "tps": None, "estimated": False}
-    prompt = latest.get("prompt_tokens", 0) or 0
-    completion = latest.get("completion_tokens", 0) or 0
+        if not latest:
+            continue
+        prompt += latest.get("prompt_tokens", 0) or 0
+        completion += latest.get("completion_tokens", 0) or 0
+        calls += latest.get("llm_calls", 0) or 0
+        estimated = estimated or bool(latest.get("tokens_estimated"))
+        # Rate is a live figure, so only the run currently producing tokens has
+        # a meaningful one; a finished run's last rate is history, not status.
+        if run.run_id == active_id:
+            tps = latest.get("decode_tps_recent")
+
     return {
         "prompt_tokens": prompt,
         "completion_tokens": completion,
         "total_tokens": prompt + completion,
-        "requests": latest.get("llm_calls", 0) or 0,
-        "tps": latest.get("decode_tps_recent"),
-        "estimated": bool(latest.get("tokens_estimated")),
+        "requests": calls,
+        "tps": tps,
+        "estimated": estimated,
     }
 
 

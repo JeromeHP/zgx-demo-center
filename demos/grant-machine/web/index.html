@@ -30,11 +30,11 @@
       <span class="meter-value" id="meter-elapsed-value">&mdash;</span>
       <span class="meter-sub">Human est. <span id="meter-baseline-value">&mdash;</span></span>
     </div>
-    <div class="meter" id="meter-tokens">
-      <span class="meter-label">Tokens</span>
-      <span class="meter-value" id="meter-tokens-value">&mdash;</span>
-      <span class="meter-sub"><span id="meter-tps-value">&mdash;</span> tok/s</span>
-    </div>
+    <!-- The Tokens meter moved to the shared Demo Center chrome (demos/ui/),
+         which now carries tokens and tok/s for every demo in the suite. Keeping
+         a second one here stacked two token counters directly above each other,
+         showing different numbers -- the chrome's session total and this run's.
+         Agent and Cloud equiv. stay: nothing else in the suite has them. -->
     <div class="meter" id="meter-cost" title="Not configured in config/default.yaml">
       <span class="meter-label">Cloud equiv.</span>
       <span class="meter-value" id="meter-cost-value">&mdash;</span>
