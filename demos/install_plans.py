@@ -363,8 +363,26 @@ INSTALL_PLANS = {
         # produces an agent that never shows its reasoning and whose drafter/reviewer
         # profiles think when they must not.
         "steps": [
-            {"label": "Installing Grant Machine deps into zgx env (markdownify, pydantic, reportlab)",
-             "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 'markdownify>=1.2.3' 'pydantic>=2.13.5' 'reportlab>=4.0'"},
+            # Installs the FULL runtime dependency set from pyproject.toml, not a
+            # delta against what happened to be in the env.
+            #
+            # This used to install only markdownify + pydantic + reportlab, on the
+            # reasoning that "the env already carries 13 of its 14 pyproject deps".
+            # That was true of the ZGX Nano, whose zgx env had been populated by its
+            # factory image and the other demos -- and false of every fresh machine,
+            # because install.py Phase 2 builds that env from demos/requirements.txt,
+            # which is four packages (fastapi, uvicorn, httpx, huggingface_hub).
+            #
+            # The result on a clean box was a demo that installed "successfully" and
+            # then died on launch with ModuleNotFoundError: No module named
+            # 'sse_starlette'. pip skips what is already satisfied, so listing
+            # everything costs nothing on a machine that already has them.
+            {"label": "Installing Grant Machine deps into zgx env (full runtime set)",
+             "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 "
+                    "'beautifulsoup4>=4.15.0' 'fastapi>=0.141.1' 'httpx>=0.28.1' 'jsonschema>=4.26.0' "
+                    "'markdownify>=1.2.3' 'openai>=2.29.0' 'psutil>=7.2.2' 'pydantic>=2.13.5' "
+                    "'pypdf>=6.19.0' 'reportlab>=4.0' 'python-multipart>=0.0.32' 'pyyaml>=6.0.3' "
+                    "'rank-bm25>=0.2.2' 'sse-starlette>=3.4.11' 'uvicorn[standard]>=0.53.0'"},
             {"label": "Verifying Grant Machine imports",
              "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import fastapi, uvicorn, httpx, openai, pydantic, pypdf, rank_bm25, sse_starlette, markdownify, bs4, jsonschema, psutil, yaml, reportlab; print(\"grant imports OK — openai\", openai.__version__, \"| pydantic\", pydantic.VERSION, \"| reportlab\", reportlab.Version)'"},
             # Optional, and deliberately best-effort: SearXNG powers Discover's general
@@ -374,7 +392,11 @@ INSTALL_PLANS = {
             # no account, nothing routed through a commercial search provider. It is a
             # long-lived side service like Ollama, so teardown does not stop it.
             {"label": "Starting SearXNG for web research (optional — Discover works without it)",
-             "cmd": "bash {dir}/scripts/start_searxng.sh"},
+             "cmd": "bash {dir}/scripts/start_searxng.sh",
+             # Genuinely best-effort: without it search_web reports itself
+             # unavailable and the federal catalogue search carries the run.
+             # Flagged so the installer does not fail the demo over it.
+             "optional": True},
             {"label": "Verifying Ollama endpoint contract (tool calls, streaming, thinking — E1-E12)",
              "cmd": "cd {dir} && GM_LLM__THINKING_CONTROL=reasoning_effort $HOME/miniforge3/envs/zgx/bin/python3 scripts/endpoint_check.py --base-url http://127.0.0.1:11434/v1 --model qwen3.6:35b --reps 1 --label nano-ollama-install"},
         ],

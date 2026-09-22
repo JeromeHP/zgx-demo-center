@@ -94,6 +94,37 @@ def plan_is_supported(plan: dict) -> bool:
     return not needs or zgx_hardware.detect()["profile"] in needs
 
 
+@app.get("/demos")
+async def demos():
+    """The installable demos for THIS machine, in install order.
+
+    The launcher's "Install All" hardcoded six ids and silently omitted five --
+    grant, vision, spectrum, pipeline and ballistics -- so pressing it produced
+    a Demo Center where those were never installed, with nothing saying so.
+    That list was also blind to hardware, and on an AMD box would have tried the
+    NVIDIA-only demos.
+
+    Order matters and is preserved from INSTALL_PLANS: vision pip-installs the
+    TensorRT wheel that spectrum and install.py's Phase 4b engine build depend on.
+    (See KNOWN-ISSUES.md on the demo/port tables being maintained by hand in
+    several places; this is the endpoint that entry asks for.)
+    """
+    profile = zgx_hardware.detect()["profile"]
+    out = []
+    for demo_id, plan in INSTALL_PLANS.items():
+        needs = (plan.get("requires") or {}).get("profiles")
+        out.append({
+            "id": demo_id,
+            "name": plan.get("name", demo_id),
+            "port": plan.get("port"),
+            "path": plan.get("port_path", "/"),
+            "supported": not needs or profile in needs,
+            "requires": needs or [],
+            "steps": len(resolve_plan(plan).get("steps", [])),
+        })
+    return {"profile": profile, "demos": out}
+
+
 @app.get("/status/{demo_id}")
 async def get_status(demo_id: str):
     """Check if a demo is already installed."""
@@ -194,7 +225,8 @@ async def install_demo(demo_id: str):
                 yield sse_event({"type": "output",
                                  "line": f"ERROR: step exited with code {step_rc} — {label}"})
 
-            yield sse_event({"type": "step_done", "step": i, "label": label, "exit_code": step_rc})
+            yield sse_event({"type": "step_done", "step": i, "label": label,
+                             "exit_code": step_rc, "optional": bool(step.get("optional"))})
 
         if "note" in plan:
             yield sse_event({"type": "note", "msg": plan["note"]})

@@ -917,7 +917,25 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 async function installAll() {
-  const ids = ['maritime','pharmacy','pii','medical','construction','translation'];
+  // This list was hardcoded to six ids and silently omitted five — grant,
+  // vision, spectrum, pipeline and ballistics — so "Install All" produced a
+  // Demo Center where those were simply never installed, with nothing saying
+  // so. It was also blind to hardware. Ask the server, which filters by the
+  // detected accelerator and preserves install order (vision must precede
+  // spectrum: it installs the TensorRT wheel spectrum depends on).
+  let ids = ['maritime','pharmacy','pii','medical','construction','translation'];
+  try {
+    const body = await (await fetch(API + '/demos')).json();
+    const usable = body.demos.filter(d => d.supported).map(d => d.id);
+    if (usable.length) ids = usable;
+    const blocked = body.demos.filter(d => !d.supported);
+    if (blocked.length) {
+      console.warn('Not installable on this hardware (' + body.profile + '):',
+                   blocked.map(d => d.id + ' needs ' + d.requires.join('/')).join(', '));
+    }
+  } catch (e) {
+    console.warn('Could not fetch /demos; falling back to the built-in list', e);
+  }
   const btn = document.getElementById('btnInstallAll');
   btn.className = 'btn btn-installing';
   btn.textContent = 'Installing all...';

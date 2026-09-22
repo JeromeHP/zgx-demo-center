@@ -912,10 +912,12 @@ INSTALL_STREAM_READ_TIMEOUT_S = 600  # per-read socket timeout — guards a stal
 def _run_web_install(demo_id: str) -> str:
     """Drive GET /install/{demo_id} (SSE), parse events, print concise progress.
 
-    Returns one of: 'ok' (completed), 'failed' (error event / stream problem).
+    Returns one of: 'ok' (completed), 'failed' (error event, stream problem, or
+    any required step exiting non-zero).
     """
     url = f"http://localhost:{INSTALL_API_PORT}/install/{demo_id}"
     saw_complete = False
+    step_failed = False
     try:
         with urllib.request.urlopen(url, timeout=INSTALL_STREAM_READ_TIMEOUT_S) as resp:
             for raw in resp:  # iterate the SSE stream line by line
@@ -935,7 +937,22 @@ def _run_web_install(demo_id: str) -> str:
                 elif etype == "step_skip":
                     print(f"    ↷ {ev.get('label', '')}: {ev.get('msg', 'skipped')}", flush=True)
                 elif etype == "step_done":
-                    print(f"    ✓ {ev.get('label', '')}", flush=True)
+                    # Honour the exit code. This printed "✓ {label}" no matter what
+                    # the step returned, so Grant Machine's "Verifying imports" step
+                    # could die with ModuleNotFoundError and the installer still
+                    # reported a tick -- the demo then failed at launch instead, far
+                    # from the cause. The verify step exists precisely to catch that
+                    # and its result was being thrown away.
+                    rc = ev.get("exit_code", 0) or 0
+                    if rc == 0:
+                        print(f"    ✓ {ev.get('label', '')}", flush=True)
+                    elif ev.get("optional"):
+                        log_warn(f"  [{demo_id}] optional step failed (rc={rc}): "
+                                 f"{ev.get('label', '')}")
+                    else:
+                        log_error(f"  [{demo_id}] step FAILED (rc={rc}): "
+                                  f"{ev.get('label', '')}")
+                        step_failed = True
                 elif etype == "output":
                     # Fix 3: stream the underlying tool's stdout/stderr through to
                     # the installer's output — docker build steps, model-download
@@ -956,6 +973,11 @@ def _run_web_install(demo_id: str) -> str:
                     return "failed"
     except (urllib.error.URLError, OSError, ValueError) as e:
         log_error(f"  [{demo_id}] stream failed: {e}")
+        return "failed"
+    if step_failed:
+        # The stream reached "complete", but a required step exited non-zero.
+        # Reporting ok here is what let a demo install "successfully" and then
+        # fail at launch, with the real cause scrolled far off-screen.
         return "failed"
     return "ok" if saw_complete else "failed"
 
