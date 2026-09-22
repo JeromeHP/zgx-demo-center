@@ -2,9 +2,16 @@
 # HP ZGX Demo Center — host prerequisites installer (run with sudo, ONCE).
 #
 # Installs the system-level prereqs install.sh does NOT: Docker Engine + Compose,
-# the NVIDIA Container Toolkit, Ollama, Chromium, and WM helpers (wmctrl,
-# xdotool). Enables the Docker/Ollama daemons and adds the invoking user to the
-# docker and ollama groups. Idempotent and arm64-aware (the ZGX Nano is ARM64).
+# GPU container access, Ollama, Chromium, and WM helpers (wmctrl, xdotool).
+# Enables the Docker/Ollama daemons and adds the invoking user to the docker and
+# ollama groups. Idempotent, and both arm64- and amd64-aware.
+#
+# GPU container access is vendor-specific and detected, not assumed:
+#   NVIDIA (nvidia-smi present) — installs the NVIDIA Container Toolkit and
+#                                 wires the nvidia runtime into Docker.
+#   AMD    (/dev/kfd present)   — installs NO toolkit (ROCm has none); adds the
+#                                 user to the render + video groups instead.
+#   neither                     — skips GPU setup; Ollama-backed demos still work.
 #
 # HARD STOP: does NOT run install.sh, and a REBOOT is required afterward (group
 # membership only takes effect on a fresh login). Reboot, then run:
@@ -31,10 +38,39 @@ if [[ -z "$TARGET_USER" || "$TARGET_USER" == "root" ]]; then
     TARGET_USER=""
 fi
 
-ARCH="$(dpkg --print-architecture)"   # arm64 on the ZGX Nano
+ARCH="$(dpkg --print-architecture)"   # arm64 on the ZGX Nano, amd64 on Strix Halo
 # shellcheck disable=SC1091
 . /etc/os-release                      # provides $VERSION_CODENAME, $PRETTY_NAME
 log "Architecture: ${ARCH} | OS: ${PRETTY_NAME:-unknown}"
+
+# ── Accelerator detection ─────────────────────────────────────────────────────
+# This script used to install the NVIDIA Container Toolkit unconditionally and
+# then run `nvidia-ctk runtime configure` with no guard. Under `set -e` that
+# aborted the whole run on an AMD box -- and on x86_64 it was worse than an
+# abort: NVIDIA's apt repo HAS amd64 packages, so the toolkit installed fine and
+# then wired a `nvidia` runtime into /etc/docker/daemon.json that does not
+# exist, leaving Docker misconfigured rather than obviously broken.
+#
+# Deliberately detected in plain bash rather than via demos/zgx_hardware.py:
+# this is the earliest bootstrap step, runs as root before any dependency is
+# installed, and must not acquire a Python requirement. The two checks match
+# that module's -- nvidia-smi for CUDA, /dev/kfd for ROCm. /dev/kfd and NOT
+# /dev/dri, because an NVIDIA box exposes /dev/dri/renderD128 too.
+ACCEL="none"
+if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
+    ACCEL="nvidia"
+elif [[ -e /dev/kfd ]]; then
+    ACCEL="amd"
+fi
+if [[ -n "${ZGX_HW_PROFILE:-}" ]]; then
+    case "$ZGX_HW_PROFILE" in
+        nvidia-cuda) ACCEL="nvidia" ;;
+        amd-rocm)    ACCEL="amd" ;;
+        cpu-only)    ACCEL="none" ;;
+    esac
+    warn "Accelerator forced to '${ACCEL}' by ZGX_HW_PROFILE=${ZGX_HW_PROFILE}"
+fi
+log "Accelerator: ${ACCEL}"
 
 printf '%s=== HP ZGX Demo Center — host prerequisites ===%s\n' "$BOLD" "$RESET"
 
@@ -70,8 +106,50 @@ else
     mark_installed "Docker Engine + Compose"
 fi
 
-# ── 2. NVIDIA Container Toolkit (NVIDIA apt repo) ─────────────────────────────
-if command -v nvidia-ctk >/dev/null 2>&1; then
+# ── 2. GPU container access ───────────────────────────────────────────────────
+# NVIDIA and AMD do this completely differently, which is why one unconditional
+# branch could never have covered both:
+#   NVIDIA — the NVIDIA Container Toolkit + `nvidia-ctk runtime configure`
+#   AMD    — no toolkit at all; containers get `--device /dev/kfd --device
+#            /dev/dri` and the invoking user must be in the render+video groups
+if [[ "$ACCEL" == "amd" ]]; then
+    log "AMD/ROCm detected — skipping the NVIDIA Container Toolkit (not applicable)"
+    ok "ROCm needs no container toolkit; containers use /dev/kfd + /dev/dri directly"
+    mark_present "GPU container access (ROCm device nodes)"
+
+    # Without render+video the device nodes exist but cannot be opened, and the
+    # failure surfaces much later as a bare permission error inside a container.
+    if [[ -n "$TARGET_USER" ]]; then
+        for grp in render video; do
+            if ! getent group "$grp" >/dev/null 2>&1; then
+                warn "group '$grp' does not exist on this system — skipping"
+                continue
+            fi
+            if id -nG "$TARGET_USER" 2>/dev/null | tr ' ' '\n' | grep -qx "$grp"; then
+                ok "User '$TARGET_USER' already in the '$grp' group"
+            else
+                log "Adding user '$TARGET_USER' to the '$grp' group (ROCm device access)"
+                usermod -aG "$grp" "$TARGET_USER"
+                ok "Added '$TARGET_USER' to '$grp' (takes effect after reboot/re-login)"
+                REBOOT_REQUIRED="yes"
+            fi
+        done
+    fi
+
+    if command -v rocminfo >/dev/null 2>&1; then
+        ok "ROCm userspace present ($(rocminfo 2>/dev/null | grep -m1 'Marketing Name' | cut -d: -f2- | xargs || echo 'device listed'))"
+    else
+        warn "rocminfo not found — install ROCm for this distro before running install.sh."
+        warn "  Ubuntu: follow AMD's amdgpu-install instructions for your kernel."
+        warn "  The Ollama-backed demos work without it; ai-vision's GPU provider does not."
+    fi
+
+elif [[ "$ACCEL" == "none" ]]; then
+    warn "No accelerator detected — skipping GPU container setup entirely."
+    warn "  The Ollama-backed demos still install and run (on CPU); the"
+    warn "  accelerator-bound ones will be skipped by install.py with a reason."
+
+elif command -v nvidia-ctk >/dev/null 2>&1; then
     ok "NVIDIA Container Toolkit already present ($(nvidia-ctk --version 2>/dev/null | head -1 | awk '{print $NF}'))"
     mark_present "NVIDIA Container Toolkit"
 else
@@ -93,10 +171,17 @@ fi
 
 # Always (re)configure + restart — idempotent. Ensures the nvidia runtime is
 # wired into /etc/docker/daemon.json even when the toolkit was already present.
-log "Configuring Docker to use the NVIDIA runtime"
-nvidia-ctk runtime configure --runtime=docker
-systemctl restart docker 2>/dev/null || true
-ok "NVIDIA runtime configured in Docker"
+#
+# Guarded on ACCEL: this call had no guard at all, so under `set -e` it aborted
+# the entire script on any box without nvidia-ctk, and on an x86_64 AMD box
+# (where the toolkit installs happily from NVIDIA's amd64 repo) it would have
+# written a runtime into daemon.json that cannot exist there.
+if [[ "$ACCEL" == "nvidia" ]]; then
+    log "Configuring Docker to use the NVIDIA runtime"
+    nvidia-ctk runtime configure --runtime=docker
+    systemctl restart docker 2>/dev/null || true
+    ok "NVIDIA runtime configured in Docker"
+fi
 
 # ── 2b. Ollama (official installer) ───────────────────────────────────────────
 # Provisioned here (not mid-install) so the local LLM runtime is ready before
