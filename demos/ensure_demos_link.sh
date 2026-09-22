@@ -131,12 +131,77 @@ ensure_demos_link() {
 
     # Case D: a real directory (or file) that isn't ours. Never remove it —
     # it may be someone's partially-unzipped bundle or unrelated work.
+    #
+    # This used to print one suggestion -- mv it to .bak and symlink -- framed
+    # as "if it is an old install you no longer need". That framing asserted
+    # something it had not checked, and the suggestion can be expensive: the
+    # per-demo models live INSIDE this tree ({dir}/models, see install_plans.py
+    # -- maritime 11GB, pharmacy 28GB, pii 20GB, medical 4GB), so moving it
+    # aside orphans up to ~63GB of downloads that Phase 6 then re-fetches.
+    #
+    # A real directory at ~/demos is also a SUPPORTED layout, not a mistake:
+    # make_bundle.sh ships a zip that unpacks in $HOME to exactly this, and
+    # Case A above treats it as canonical. So inspect it and say what it is.
     if [[ -d "$link" ]]; then
         _dl_err "~/demos is an existing directory, not a link to this checkout."
         _dl_err "    ~/demos  = $link"
         _dl_err "    this one = $repo_demos"
-        _dl_err "Refusing to touch it. If it is an old install you no longer need:"
-        _dl_err "  mv '$link' '${link}.bak' && ln -s '$repo_demos' '$link'"
+
+        # Is it a checkout of this same project?
+        _dl_other_kind="unknown"
+        if [[ -e "$link/.git" ]] || git -C "$link" rev-parse --git-dir >/dev/null 2>&1; then
+            _dl_other_kind="git"
+        elif [[ -f "$link/install.sh" && -f "$link/install_plans.py" ]]; then
+            _dl_other_kind="bundle"
+        fi
+
+        # How much model data would a naive move orphan?
+        _dl_model_gb=0
+        if command -v du >/dev/null 2>&1; then
+            # Summed in MiB then converted: `du -sBG` rounds EACH path up to a
+            # whole GB, which over-reported 3GiB of data as 5GB. A warning about
+            # losing data has to be a number you can trust.
+            _dl_model_gb="$(du -sm 2>/dev/null $link/*/models 2>/dev/null \
+                            | awk '{t+=$1} END {printf "%d", (t/1024)+0.5}')"
+            [[ -z "$_dl_model_gb" ]] && _dl_model_gb=0
+        fi
+
+        case "$_dl_other_kind" in
+          git)
+            _dl_err ""
+            _dl_err "That directory is itself a git checkout of this project"
+            _dl_err "  branch: $(git -C "$link" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+            _dl_err "  commit: $(git -C "$link" log --oneline -1 2>/dev/null || echo '?')"
+            _dl_err ""
+            _dl_err "It is already the canonical layout (see Case A), so the simplest"
+            _dl_err "fix is to use it instead of this copy — no moving, nothing re-downloaded:"
+            _dl_err "  cd '$link' && git pull && ./install.sh"
+            ;;
+          bundle)
+            _dl_err ""
+            _dl_err "That looks like an unpacked delivery bundle (install.sh present, no git)."
+            _dl_err "That IS a supported layout — install.sh can be run from it directly:"
+            _dl_err "  cd '$link' && ./install.sh"
+            ;;
+          *)
+            _dl_err ""
+            _dl_err "Could not tell what that directory is (no .git, no install.sh)."
+            _dl_err "Look before moving it."
+            ;;
+        esac
+
+        if [[ "${_dl_model_gb:-0}" -gt 0 ]]; then
+            _dl_err ""
+            _dl_warn "It holds roughly ${_dl_model_gb}GB of downloaded models under */models."
+            _dl_warn "Moving it aside orphans those; the installer would re-download them."
+            _dl_warn "To switch to this checkout AND keep them:"
+            _dl_warn "  for d in '$link'/*/models; do mv \"\$d\" '$repo_demos'/\$(basename \$(dirname \"\$d\"))/; done"
+            _dl_warn "  mv '$link' '${link}.bak' && ln -s '$repo_demos' '$link'"
+        else
+            _dl_err ""
+            _dl_err "If you do want to switch to this checkout (no models found to preserve):"
+            _dl_err "  mv '$link' '${link}.bak' && ln -s '$repo_demos' '$link'"
+        fi
     else
         _dl_err "~/demos exists and is a file, not a directory or link. Remove or"
         _dl_err "rename it, then run again."
