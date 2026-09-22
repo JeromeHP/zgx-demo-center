@@ -61,8 +61,16 @@ dd if=/dev/zero of="$TMP/d2/demos/pharmacy-x/models/blob" bs=1M count=1100 statu
 out="$(run "$TMP/d2" "$TMP/d2/co/demos")"
 grep -qE "holds roughly [0-9]+GB of downloaded models" <<<"$out" \
   && pass "D2: names the GB at risk" || fail "D2: did not warn about model data"
-grep -q "keep them" <<<"$out" \
-  && pass "D2: offers a model-preserving path" || fail "D2: only offered the destructive move"
+grep -q "adopt_models.sh" <<<"$out" \
+  && pass "D2: points at adopt_models.sh, not a raw mv one-liner" \
+  || fail "D2: only offered the destructive move"
+# The dry run must be offered before --apply, or the first thing a reader
+# copy-pastes is the irreversible one.
+if [[ "$(grep -n 'adopt_models.sh' <<<"$out" | head -1 | grep -c -- '--apply')" == "0" ]]; then
+  pass "D2: the dry-run invocation is listed first"
+else
+  fail "D2: --apply appears before the dry run"
+fi
 # The number must be believable: 1100MiB is ~1GB, not 2+.
 if grep -qE "holds roughly 1GB" <<<"$out"; then
   pass "D2: size is accurate (not rounded up per-path)"
