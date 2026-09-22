@@ -329,12 +329,19 @@ INSTALL_PLANS = {
                     # Two steps, so a failure is attributable to the right one.
                     {"label": "Installing vision deps into zgx env (opencv-headless, numpy)",
                      "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 opencv-python-headless==4.13.0.92 numpy==2.4.6"},
-                    # onnxruntime-rocm is published on AMD's index, not PyPI, so the
-                    # fallback to the CPU build is the expected path on a stock pip.
-                    # The demo labels the live provider in its header either way.
-                    {"label": "Installing ONNX Runtime (ROCm build if available, else CPU)",
-                     "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 onnxruntime-rocm "
-                            "|| $HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 onnxruntime"},
+                    # The GPU-accelerated ONNX Runtime, from AMD's own wheel index.
+                    #
+                    # This was `pip install onnxruntime-rocm || pip install
+                    # onnxruntime`, which on a stock pip always took the second
+                    # branch: AMD does not publish to PyPI. The demo then ran
+                    # detection on CPU while everything reported success.
+                    #
+                    # The script picks the index matching the installed ROCm and the
+                    # right package for that line -- they rename at 7.1 -- and then
+                    # checks what onnxruntime ACTUALLY reports, because a wheel can
+                    # install cleanly and still leave you on CPU.
+                    {"label": "Installing ONNX Runtime for ROCm (GPU detection provider)",
+                     "cmd": "bash {dir}/../scripts/install_onnxruntime_rocm.sh"},
                     {"label": "Verifying vision imports + ONNX Runtime providers",
                      "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import cv2, numpy, onnxruntime as ort; print(\"vision imports OK — cv2\", cv2.__version__, \"| providers\", ort.get_available_providers())'"},
                 ],

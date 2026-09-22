@@ -85,7 +85,8 @@ forcing. That exercises every branch, but it cannot prove:
   nothing.
 - **Which ONNX Runtime provider ai-vision actually gets.** MIGraphX and ROCm are
   preferred, CPU is last; the UI reports what was selected, in amber when it is
-  CPU. Measured here on CPU EP: ~128 ms/frame.
+  CPU. Measured here on CPU EP: ~128 ms/frame. `scripts/install_onnxruntime_rocm.sh`
+  installs the GPU build (see below) and states plainly which provider resulted.
 - **Whether Spectrum Duel's numpy tier is fast enough.** Its docstring claims
   ~1 ms against a 50 ms frame budget, but the tile is now two-channel, so the
   cost has roughly doubled. Measure before deciding it needs a real port.
@@ -95,3 +96,37 @@ forcing. That exercises every branch, but it cannot prove:
   a laptop APU under WSL2 with llama.cpp and a 64 GB cap, so a native-Linux
   desktop with current ROCm should do better — but **measure before promising a
   live run on a slide.**
+
+
+## The ROCm ONNX Runtime (AI Vision's GPU detection path)
+
+AMD does **not** publish these wheels to PyPI, so `pip install onnxruntime-rocm`
+on a stock pip quietly installs nothing of the sort and leaves you on CPU. They
+live in per-release flat directories under `repo.radeon.com`, consumed with
+`pip -f`.
+
+`scripts/install_onnxruntime_rocm.sh` handles this. Three facts it encodes, all
+verified against the live index rather than documentation:
+
+| ROCm | Package | Provider |
+|---|---|---|
+| ≤ 7.0.x | `onnxruntime-rocm` | `ROCMExecutionProvider` |
+| ≥ 7.1 | `onnxruntime-migraphx` | `MIGraphXExecutionProvider` |
+
+- **The package renames at 7.1.** A plain `onnxruntime-rocm` against a 7.2 index
+  finds nothing.
+- **Not every point release ships a wheel.** `rocm-rel-7.1.1` has neither
+  package, so an exact-version URL has to degrade to the `X.Y` line.
+- **Wheels are cp310/cp312, x86_64 only.** The `zgx` env is Python 3.12, which
+  matches.
+
+It then checks `onnxruntime.get_available_providers()`, because **pip succeeding
+proves nothing** — a wheel can install cleanly and still leave `CPUExecutionProvider`
+as the only option. A CPU-only outcome prints a loud warning and explains the
+three usual causes; `ZGX_REQUIRE_ROCM_EP=1` makes it a hard failure instead.
+
+Run it on its own at any time:
+
+```bash
+bash demos/scripts/install_onnxruntime_rocm.sh
+```
