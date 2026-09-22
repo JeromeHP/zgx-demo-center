@@ -1734,14 +1734,23 @@ function showAPINotice(){
   document.querySelectorAll('.btn-install').forEach(b=>{ b.disabled=true; b.title='Start run_demos.sh to activate'; });
 }
 
+// Demos whose badge has been painted from a CONCLUSIVE status at least once.
+const lastStatusPainted = new Set();
+
 async function checkAllStatuses(){
   await Promise.all(DEMO_IDS.map(async (id) => {
     try {
       const r = await fetch(`${API}/status/${id}`);
       const d = await r.json();
+      // An inconclusive model check must not repaint the card. The server now
+      // reports model_state, and "unknown" means Ollama could not be asked --
+      // not that anything is missing. Repainting on that is what made cards
+      // flash "Needs Setup" and then revert a second later.
+      if (d.model_state === 'unknown' && lastStatusPainted.has(id)) return;
       if (d.installed && d.model_ok) markInstalled(id);
       else if (d.installed) markBadge(id, 'ib-partial', 'Model Missing');
       else markNotInstalled(id);
+      if (d.model_state !== 'unknown') lastStatusPainted.add(id);
     } catch {}
   }));
 }

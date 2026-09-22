@@ -60,7 +60,10 @@ async def api_metrics():
     them. Caught by scripts/audit_ui_standard.sh: the client was counting and
     nothing was serving the result, so the chrome's token panel stayed hidden.
     """
-    from ollama_client import LEDGER
+    try:
+        from ollama_client import LEDGER
+    except ImportError:
+        from backend.ollama_client import LEDGER
     return LEDGER.snapshot()
 
 

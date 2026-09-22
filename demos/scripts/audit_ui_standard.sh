@@ -79,6 +79,32 @@ else
   pass "every LLM demo serves /api/metrics"
 fi
 
+# 5. A containerised demo's frontend must be bind-mounted, and its ledger
+#    import must survive both launch styles.
+#
+#    Two ways the chrome silently failed to appear, both found in the field:
+#    the frontend was baked into the image so it did not update until someone
+#    happened to rebuild, and `from zgx_metrics import ...` crash-looped under
+#    `uvicorn backend.main:app` (which puts /app on sys.path, not /app/backend)
+#    while working fine under `python3 backend/main.py`. Neither said why.
+CONTAINERISED="pii-demo-containerized-docker healthcare-pharmacy-containerized-docker \
+ballistics-containerized-docker Fed-Navy-containerized-docker"
+prob=""
+for d in $CONTAINERISED; do
+  grep -q "./frontend:/app/frontend" "$d/docker-compose.yml" 2>/dev/null \
+    || prob="$prob$d: frontend not bind-mounted\n"
+  if grep -rqs "from zgx_metrics import" "$d/backend" 2>/dev/null \
+     && ! grep -rqs "from backend.zgx_metrics import" "$d/backend" 2>/dev/null; then
+    prob="$prob$d: zgx_metrics import has no package-style fallback\n"
+  fi
+done
+if [ -n "$prob" ]; then
+  printf "%b" "$prob" | sed 's/^/    /'
+  fail "a containerised demo can silently lose the chrome"
+else
+  pass "containerised demos mount their frontend and import the ledger safely"
+fi
+
 echo
 if [ "$FAILED" -ne 0 ]; then echo "zgx-ui standard: FAILED"; exit 1; fi
 echo "zgx-ui standard: PASS"

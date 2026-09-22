@@ -62,7 +62,16 @@ OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "medical-mixtral")
 logger.info(f"Using Ollama at {OLLAMA_BASE}, model: {OLLAMA_MODEL}")
 
 # Session token accounting for the shared ZGX chrome (see demos/ui/README.md).
-from zgx_metrics import TokenLedger  # noqa: E402
+try:  # noqa: E402
+    from zgx_metrics import TokenLedger
+except ImportError:  # pragma: no cover - depends on how the container launches
+    # Two launch styles in this suite put a different directory on sys.path:
+    #   python3 backend/main.py      -> /app/backend  (plain import works)
+    #   uvicorn backend.main:app     -> /app          (backend is a package)
+    # pii and ballistics use the second and crash-looped on ModuleNotFoundError
+    # until this fallback existed. Covering both is cheaper than making every
+    # demo agree on a launch style.
+    from backend.zgx_metrics import TokenLedger
 
 LEDGER = TokenLedger()
 

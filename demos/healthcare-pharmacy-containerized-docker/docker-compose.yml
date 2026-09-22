@@ -21,6 +21,11 @@ services:
     container_name: healthcare-drug-interaction-demo
     network_mode: host
     volumes:
+      # Frontend bind-mounted read-only so UI changes take effect on a
+      # container restart instead of an image rebuild. Without this the shared
+      # ZGX chrome (scripts/sync_ui.py) silently did not appear on this demo
+      # until someone happened to rebuild -- and nothing anywhere said why.
+      - ./frontend:/app/frontend:ro
       - ./backend:/app/backend:ro
       - ./ddi_chromadb:/app/ddi_chromadb
     environment:

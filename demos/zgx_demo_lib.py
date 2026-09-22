@@ -114,22 +114,51 @@ async def stream_command(cmd: str, cwd, new_session: bool = False,
     yield CommandExit(proc.returncode or 0)
 
 
-async def check_ollama_model(model_tag: str) -> bool:
-    """Return True if Ollama is reachable AND has the named model loaded."""
+# Last DEFINITIVE answer per model tag, so a momentary Ollama stall does not
+# erase what we already knew. {tag: (present: bool, monotonic_ts: float)}
+_OLLAMA_CACHE: dict[str, tuple[bool, float]] = {}
+_OLLAMA_CACHE_TTL_S = 120.0
+
+# 2.0s was too tight. /api/tags is served by the same process that is cold-
+# loading a 42GB model or saturated mid-inference, and it routinely takes
+# longer than that under exactly the conditions a demo is being used.
+_OLLAMA_TIMEOUT_S = 6.0
+
+
+async def check_ollama_model(model_tag: str) -> bool | None:
+    """True if Ollama has the model, False if it definitively does not,
+    None if we could not find out.
+
+    The tri-state is the point. This used to return False for all three cases,
+    so a single slow /api/tags made a demo look uninstalled: the launcher polls
+    /status, `installed` is computed as files_ok AND model_ok, and one timeout
+    flipped a perfectly good demo's card to "Needs Setup" until the next poll
+    flipped it back. That flicker was Ollama being busy, not a missing model.
+    """
+    import time as _time
+
     import httpx
     try:
-        async with httpx.AsyncClient(timeout=2.0) as client:
+        async with httpx.AsyncClient(timeout=_OLLAMA_TIMEOUT_S) as client:
             resp = await client.get("http://localhost:11434/api/tags")
             if resp.status_code != 200:
-                return False
+                return None          # reachable but not answering properly
             data = resp.json()
+            present = False
             for m in data.get("models", []) or []:
                 name = m.get("name", "")
                 if name == model_tag or name.startswith(model_tag):
-                    return True
-            return False
+                    present = True
+                    break
+            _OLLAMA_CACHE[model_tag] = (present, _time.monotonic())
+            return present
     except Exception:
-        return False
+        cached = _OLLAMA_CACHE.get(model_tag)
+        if cached and (_time.monotonic() - cached[1]) < _OLLAMA_CACHE_TTL_S:
+            # We asked recently and got a real answer; a timeout now is not
+            # evidence that the answer changed.
+            return cached[0]
+        return None
 
 
 async def check_port_alive(port: int, timeout: float = 1.0) -> bool:
@@ -199,8 +228,18 @@ async def check_files_and_model(
     # demo that never touches Ollama (maritime on the CUDA stack serves its
     # checkpoint from vLLM in-container) would report Needs Setup because an
     # unrelated service was stopped.
+    model_state = "not_required"
     if ollama_model:
-        model_ok = await check_ollama_model(ollama_model)
+        present = await check_ollama_model(ollama_model)
+        if present is None:
+            # Could not determine. Absence of evidence is not evidence of
+            # absence: report unknown and leave `installed` alone, rather than
+            # downgrading a working demo because Ollama was busy for a moment.
+            model_ok = True
+            model_state = "unknown"
+        else:
+            model_ok = present
+            model_state = "present" if present else "absent"
         checks[f"ollama_{ollama_model}"] = model_ok
     else:
         model_ok = True
@@ -215,6 +254,9 @@ async def check_files_and_model(
     return {
         "installed": files_ok and model_ok,
         "model_ok": model_ok,
+        # "present" | "absent" | "unknown" | "not_required". The launcher uses
+        # this to avoid repainting a card on an inconclusive check.
+        "model_state": model_state,
         "files_ok": files_ok,
         "checks": checks,
         "path": path_str,

@@ -224,3 +224,62 @@ def test_an_empty_ollama_model_means_no_requirement():
     assert res["model_ok"] is True
     assert not any(k.startswith("ollama_") for k in res["checks"]), \
         "an empty model name still produced an Ollama check"
+
+
+# ── status flapping ─────────────────────────────────────────────────────────
+
+def test_an_unreachable_ollama_does_not_uninstall_a_demo():
+    """Cards flashed "Needs Setup" and reverted a second later.
+
+    check_ollama_model returned False for three different situations -- model
+    absent, Ollama slow past a 2s timeout, Ollama down -- and /status computes
+    installed as files_ok AND model_ok. So one slow /api/tags, which is routine
+    while Ollama cold-loads a 42GB model or is saturated mid-inference, flipped
+    a working demo's card to uninstalled until the next poll flipped it back.
+    """
+    import asyncio
+
+    import httpx
+
+    import zgx_demo_lib
+
+    async def scenario():
+        # A real answer first, so the cache holds something definitive.
+        await zgx_demo_lib.check_files_and_model(["/etc/hostname"], "qwen2.5vl:7b", None)
+
+        class Stalled:
+            def __init__(self, *a, **k): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): return False
+            async def get(self, *a, **k): raise httpx.ConnectTimeout("busy")
+
+        real = httpx.AsyncClient
+        httpx.AsyncClient = Stalled
+        try:
+            cached = await zgx_demo_lib.check_files_and_model(["/etc/hostname"], "qwen2.5vl:7b", None)
+            cold = await zgx_demo_lib.check_files_and_model(["/etc/hostname"], "never-seen:1b", None)
+        finally:
+            httpx.AsyncClient = real
+        return cached, cold
+
+    cached, cold = asyncio.run(scenario())
+    assert cached["installed"] is True, "a stalled Ollama uninstalled a demo we had already verified"
+    assert cold["installed"] is True, "no evidence either way must not mean 'not installed'"
+    assert cold["model_state"] == "unknown"
+
+
+def test_a_genuinely_absent_model_is_still_reported():
+    """The fix must not blind the check -- absent is still absent."""
+    import asyncio
+
+    import zgx_demo_lib
+    res = asyncio.run(zgx_demo_lib.check_files_and_model(
+        ["/etc/hostname"], "definitely-not-a-real-model:999b", None))
+    assert res["model_state"] == "absent"
+    assert res["installed"] is False
+
+
+def test_the_launcher_does_not_repaint_on_an_unknown_check():
+    launcher = (ROOT / "zgx-demo-launcher.html").read_text(encoding="utf-8")
+    assert "model_state === 'unknown'" in launcher, \
+        "the launcher still repaints cards on an inconclusive status check"
