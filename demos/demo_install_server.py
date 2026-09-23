@@ -6,6 +6,7 @@ Provides SSE-streamed install endpoints for each demo.
 """
 
 import asyncio
+import os
 import json
 import shutil
 import subprocess
@@ -62,7 +63,7 @@ _load_persisted_times()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1|100\.\d+\.\d+\.\d+|[A-Za-z0-9-]+|[A-Za-z0-9-]+\.tail33c034\.ts\.net)(:\d+)?$",
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -1003,4 +1004,4 @@ async def sysinfo(refresh: int = 0):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8086, log_level="info")
+    uvicorn.run(app, host=os.environ.get("ZGX_BIND", "127.0.0.1"), port=8086, log_level="info")

@@ -78,7 +78,7 @@ fi
 
 # Start HTML file server on 8085
 cd "$DEMO_DIR"
-"$PYTHON_BIN" -m http.server $DEMO_PORT > "$LOG_HTML" 2>&1 &
+"$PYTHON_BIN" -m http.server $DEMO_PORT --bind ${ZGX_BIND:-127.0.0.1} > "$LOG_HTML" 2>&1 &
 HTML_PID=$!
 sleep 0.8
 
