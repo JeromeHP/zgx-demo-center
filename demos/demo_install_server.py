@@ -1004,4 +1004,4 @@ async def sysinfo(refresh: int = 0):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host=os.environ.get("ZGX_BIND", "127.0.0.1"), port=8086, log_level="info")
+    uvicorn.run(app, host=os.environ.get("ZGX_BIND", "0.0.0.0"), port=8086, log_level="info")
