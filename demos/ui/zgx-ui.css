@@ -73,7 +73,7 @@
 
 .zgx-device { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; max-width: 210px; }
 .zgx-device-label { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
-.zgx-device-sub { font-size: 10px; color: var(--zgx-bar-dim); white-space: nowrap; }
+.zgx-device-sub { font-size: 10px; color: var(--zgx-bar-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
 
 /* The chrome is fixed, so the page is pushed down by exactly its height. */
 body.zgx-chromed { padding-top: var(--zgx-bar-h) !important; }

@@ -185,8 +185,12 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (hw) {
         if (!hw) return;
-        document.getElementById("zgx-device-label").textContent = hw.device_label || DASH;
-        document.getElementById("zgx-device-sub").textContent =
+        var label = document.getElementById("zgx-device-label");
+        var sub = document.getElementById("zgx-device-sub");
+        label.textContent = label.title = hw.device_label || DASH;
+        // AMD names run long ("AMD Radeon 8060S Graphics (gfx1151)"); the CSS
+        // ellipsizes both lines and the title keeps the full text on hover.
+        sub.textContent = sub.title =
           [hw.accelerator !== "unknown" ? hw.accelerator : null, hw.arch].filter(Boolean).join(" · ");
       })
       .catch(function () {

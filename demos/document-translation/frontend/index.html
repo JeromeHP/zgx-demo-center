@@ -607,7 +607,7 @@
 
 .zgx-device { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; max-width: 210px; }
 .zgx-device-label { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
-.zgx-device-sub { font-size: 10px; color: var(--zgx-bar-dim); white-space: nowrap; }
+.zgx-device-sub { font-size: 10px; color: var(--zgx-bar-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
 
 /* The chrome is fixed, so the page is pushed down by exactly its height. */
 body.zgx-chromed { padding-top: var(--zgx-bar-h) !important; }
@@ -830,8 +830,12 @@ body.zgx-chromed-foot { padding-bottom: 26px !important; }
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (hw) {
         if (!hw) return;
-        document.getElementById("zgx-device-label").textContent = hw.device_label || DASH;
-        document.getElementById("zgx-device-sub").textContent =
+        var label = document.getElementById("zgx-device-label");
+        var sub = document.getElementById("zgx-device-sub");
+        label.textContent = label.title = hw.device_label || DASH;
+        // AMD names run long ("AMD Radeon 8060S Graphics (gfx1151)"); the CSS
+        // ellipsizes both lines and the title keeps the full text on hover.
+        sub.textContent = sub.title =
           [hw.accelerator !== "unknown" ? hw.accelerator : null, hw.arch].filter(Boolean).join(" · ");
       })
       .catch(function () {
