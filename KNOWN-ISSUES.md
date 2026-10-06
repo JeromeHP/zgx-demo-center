@@ -38,6 +38,27 @@ after some future change.
 
 ## Open
 
+### Vehicle Inspection reports scuffs on clean cars with glossy or dark paint
+- **Severity:** degrades-demo
+- **Area:** vehicle
+- **Found:** 2026-10-06
+- **Symptom:** a showroom-clean photo comes back MINOR ("light scuffs on the front bumper,
+  minor paint transfer") or MODERATE, with a TOUCH_UP or BODY_SHOP_HOLD disposition. A
+  customer's own photo of a new car is the most likely place to see it on stage.
+- **Cause:** the model reads reflections in glossy, dark or busy paint as surface damage. The
+  prompt's `SEVERITY ASSIGNMENT RULES` push every ambiguous finding upward ("do not
+  downgrade"), which is correct for real damage and makes this worse. With `mistral-small3.2`
+  at temperature 0, 4 of 14 clean candidates read MINOR or MODERATE consistently (a black
+  Grand Cherokee, a white C5 Aircross, a DS 7, an Astra). With `qwen3-vl:8b` it was 5 of 14,
+  one of them MAJOR.
+- **Workaround:** use the bundled clean samples, which were chosen because they read clean on
+  two consecutive runs. If a live photo is flagged, show the report's observations: the model
+  names exactly what it thinks it saw, which is a credible talking point about human review.
+- **Fix:** not scheduled. Candidates: a prompt rule that reflections and glare are not damage,
+  and that a finding must be visible as a change in panel shape or paint texture; or a
+  confidence field that sends low-confidence MINOR findings to "inspector review" instead of
+  TOUCH_UP.
+
 ### Running a native demo's start script before the Demo Center creates `~/demos` breaks the stack
 - **Severity:** latent
 - **Area:** install
@@ -133,14 +154,19 @@ after some future change.
 ### The port map is maintained by hand in three places
 - **Severity:** latent
 - **Area:** launcher
-- **Symptom:** none today — all three copies agree.
+- **Symptom:** none today — all three copies agree. (They did not until 2026-10-06: the
+  `DEMOS` entries for construction and translation still said `port:8080`, so their
+  Details buttons read "Launch — :8080" while opening 8091/8092.)
 - **Found:** 2026-09-04
 - **Cause:** `zgx-demo-launcher.html` holds `PORT_CONFLICTS` / `PORT_PATHS` /
   `HEALTH_CHECK_PATHS` near the top and a second copy of port+path per card in the
-  `DEMOS` array further down; `install_plans.py` holds a third. Nothing enforces
-  agreement, so changing a port in one place silently breaks either readiness polling or
-  the URL the Launch button opens.
-- **Workaround:** when changing any port, grep the whole repo for the old number.
+  `DEMOS` array further down; `install_plans.py` holds a third, and `RUNBOOK.md`'s table a
+  fourth. Changing a port in one place silently breaks either readiness polling or the URL
+  the Launch button opens.
+- **Workaround:** `tests/test_port_map.py` now fails when any copy disagrees with
+  `install_plans.py`, when two demos claim a port outside the declared :8000 group, or when
+  a demo lands on 8085/8086/8096/11434. Run it after touching any port. Grep the whole repo
+  for the old number as well — prose and comments are not covered.
 - **Fix:** serve one map from the install API and have the launcher read it at load.
 
 ### `/running` only probes a demo's primary port

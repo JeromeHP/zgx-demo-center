@@ -86,6 +86,8 @@ Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher
 | 8088 | Pipeline Pulse (native, no Docker) | `pipeline-pulse/` |
 | 8089 | Spectrum Duel (native, no Docker) | `ew-spectrum-duel/` |
 | 8094 | AI Vision (native, no Docker) | `ai-vision/` |
+| 8095 | Grant Machine (native, no Docker) | `grant-machine/` |
+| 8097 | Port-of-Entry Vehicle Inspection | `automotive-vehicle-inspection/` |
 | 8000 | Maritime, Pharmacy, or PII (one at a time — they share the port by design) | their subdirs |
 | 8093 | NAWSCL Aircraft Classification | `ballistics-containerized-docker/` |
 | 8090 | Robotic Medical Triage | `Robotic-medical-AI-assistant/` |
@@ -106,6 +108,7 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 | Clinical Drug Interaction | Docker, Ollama | 8000 | Mixtral-8x7B with RAG over a 302K-record DDI database (ChromaDB). |
 | PII Detection & Masking | Docker, Ollama | 8000 | Side-by-side base Qwen2.5-32B vs. fine-tuned Qwen2.5-32B PII detector (~19GB base + ~20GB fine-tuned). Also supports Word/PDF upload with a downloadable redacted document. |
 | NAWSCL Aircraft Classification | Docker, Ollama | 8093 | Aircraft classification (manned/unmanned) for range safety via qwen2.5vl:7b. |
+| Port-of-Entry Vehicle Inspection | Docker, Ollama | 8097 | Finished-vehicle damage triage at a RoRo port of entry via mistral-small3.2 (24B): severity tier, affected panels and a terminal disposition (release / touch-up / body shop / carrier claim / reject). Branded for Stellantis. |
 | Construction Safety | Docker, voice-enabled | 8091 | OSHA Q&A with offline fallback for job-site use. |
 | Document Translation | Python venv, NLLB-200 | 8092 | 54 language pairs, fully on-device. |
 | Robotic Medical Triage | Docker, vLLM + Whisper + Piper | 8090 | Voice triage. Requires a Pollen Robotics Reachy Mini on the same network. |
@@ -126,13 +129,14 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 
 ## Credits
 
-Curtis Burkhalter authored the original versions of Maritime, Pharmacy, PII, Ballistics, Construction, Translation, and Robotic Triage. The versions vendored in this repo include modifications for ZGX Nano / GB10 compatibility:
+Curtis Burkhalter authored the original versions of Maritime, Pharmacy, PII, Ballistics, Construction, Translation, Robotic Triage, and Vehicle Inspection. The versions vendored in this repo include modifications for ZGX Nano / GB10 compatibility:
 
 - Pharmacy: ported from llama-cpp-python (broken on SM 12.1) to Ollama, with a 302K-row DDI ChromaDB
 - PII: ported from llama-cpp-python (broken on SM 12.1) to Ollama, with a size-matched base-vs-finetuned comparison and Word/PDF upload + redacted-document download
 - Ballistics: vendored from `Fed-air-ballistics-identification-containerized`, ported to a thin Ollama client (same pattern as Pharmacy and PII)
 - Construction: port remapped from 8080 to 8091 to avoid launcher conflicts
 - Translation: port remapped from 8080 to 8092 for the same reason
+- Vehicle Inspection: vendored from `automotive-vehicle-inspection-demo` @ `61f7c46`, ported from in-container vLLM to a thin host-Ollama client (same pattern as Ballistics), port remapped from 8095 (Grant Machine's) to 8097, rebranded from Mercedes-Benz to Stellantis
 - All Docker demos: dynamic-IP detection so they bind to whichever interface the Nano is currently using
 
 Pipeline Pulse, AI Vision and Spectrum Duel are native (non-Docker) demos developed in this repo.

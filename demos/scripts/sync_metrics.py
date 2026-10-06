@@ -27,6 +27,7 @@ TARGETS = [
     "pii-demo-containerized-docker/backend/zgx_metrics.py",
     "healthcare-pharmacy-containerized-docker/backend/zgx_metrics.py",
     "Fed-Navy-containerized-docker/backend/zgx_metrics.py",
+    "automotive-vehicle-inspection/backend/zgx_metrics.py",
 ]
 
 HEADER = (

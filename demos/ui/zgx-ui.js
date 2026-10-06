@@ -188,7 +188,7 @@
         var label = document.getElementById("zgx-device-label");
         var sub = document.getElementById("zgx-device-sub");
         label.textContent = label.title = hw.device_label || DASH;
-        // AMD names run long ("AMD Radeon 8060S Graphics (gfx1151)"); the CSS
+        // Some vendors' device names run long (marketing name plus arch id); the CSS
         // ellipsizes both lines and the title keeps the full text on hover.
         sub.textContent = sub.title =
           [hw.accelerator !== "unknown" ? hw.accelerator : null, hw.arch].filter(Boolean).join(" · ");

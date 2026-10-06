@@ -487,4 +487,33 @@ INSTALL_PLANS = {
             "path": "~/demos/grant-machine",
         },
     },
+    "vehicle": {
+        "name": "Port-of-Entry Vehicle Inspection",
+        "dir": "automotive-vehicle-inspection",
+        # Thin client over host Ollama, the ballistics shape. Upstream ran vLLM
+        # in an nvcr.io container against an FP8 checkpoint and published :8095;
+        # that image is NVIDIA-only, a second vLLM cannot share the GB10 with
+        # Maritime's, and 8095 is Grant Machine. No GPU in the container, so no
+        # profile overrides and no `requires`: it runs on every profile.
+        "steps": [
+            {"label": "Pulling vision model (~15GB — mistral-small3.2, 24B)", "cmd": "ollama pull mistral-small3.2"},
+            {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
+        ],
+        "launch_cmd": "cd {dir} && bash ./start.sh -d",
+        # 8097: next free slot after SearXNG (8096). One port only -- inference
+        # is host Ollama on 11434, so there are no extra_ports to free.
+        "port": 8097,
+        "port_path": "/",
+        "health_url": "http://localhost:8097/api/health",
+        "teardown_strategy": {"type": "docker_compose"},
+        "discovery": {"type": "docker_container", "patterns": ["vehicle-inspection"]},
+        "readiness_check": {
+            "files": [
+                "~/demos/automotive-vehicle-inspection/backend/main.py",
+                "~/demos/automotive-vehicle-inspection/frontend/index.html",
+            ],
+            "ollama_model": "mistral-small3.2",
+            "path": "~/demos/automotive-vehicle-inspection",
+        },
+    },
 }

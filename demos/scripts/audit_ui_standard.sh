@@ -65,7 +65,8 @@ fi
 #    whether the numbers reach the chrome.
 LLM_DEMOS="ballistics-containerized-docker pii-demo-containerized-docker \
 healthcare-pharmacy-containerized-docker Fed-Navy-containerized-docker \
-ai-vision ew-spectrum-duel pipeline-pulse grant-machine"
+ai-vision ew-spectrum-duel pipeline-pulse grant-machine \
+automotive-vehicle-inspection"
 missing=""
 for d in $LLM_DEMOS; do
   if ! grep -rqs '"/api/metrics"' "$d" --include=*.py; then
@@ -88,7 +89,8 @@ fi
 #    `uvicorn backend.main:app` (which puts /app on sys.path, not /app/backend)
 #    while working fine under `python3 backend/main.py`. Neither said why.
 CONTAINERISED="pii-demo-containerized-docker healthcare-pharmacy-containerized-docker \
-ballistics-containerized-docker Fed-Navy-containerized-docker"
+ballistics-containerized-docker Fed-Navy-containerized-docker \
+automotive-vehicle-inspection"
 prob=""
 for d in $CONTAINERISED; do
   grep -q "./frontend:/app/frontend" "$d/docker-compose.yml" 2>/dev/null \

@@ -17,7 +17,7 @@
 #
 # THE DOCKER EXCEPTION
 #   ufw does NOT filter Docker's published ports: dockerd DNATs them in the nat
-#   table, ahead of ufw's INPUT rules. Three demos use `network_mode: host` and
+#   table, ahead of ufw's INPUT rules. Four demos use `network_mode: host` and
 #   are covered by ufw normally, but Fed-Navy (maritime) publishes "8000:8000",
 #   so it needs a rule in Docker's own DOCKER-USER chain. That chain is flushed
 #   on every dockerd restart, hence the systemd unit that re-applies it.

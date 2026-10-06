@@ -118,6 +118,7 @@ and back-end ports ride whichever host you open the launcher on.
 | vision       | 8094         | /                       | YOLOv8s TRT                            |
 | grant        | 8095         | /                       | Grant Machine — Ollama qwen3.6:35b     |
 | searxng      | 8096         | /search                 | loopback only; optional, Discover web search |
+| vehicle      | 8097         | /                       | Vehicle Inspection — Ollama mistral-small3.2 |
 | maritime     | 8000         | /                       | shares 8000                            |
 | pharmacy     | 8000         | /                       | shares 8000                            |
 | pii          | 8000 (+8083) | /app/                   | shares 8000                            |
