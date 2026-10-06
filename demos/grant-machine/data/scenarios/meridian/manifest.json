@@ -8,7 +8,7 @@
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
       "doc_id": "cics-prior-outcomes-data",
@@ -18,7 +18,7 @@
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
       "doc_id": "cics-institute-profile-2026",
@@ -28,7 +28,7 @@
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
       "doc_id": "cics-strategic-priorities-2026-2031",
@@ -38,7 +38,7 @@
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
       "doc_id": "cics-bio-sarkissian",
@@ -48,7 +48,7 @@
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "c89784cdfcb3e19823f1f89452359d967b5a99c4883b6805783639109e45f844"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
       "doc_id": "cics-bio-weyland",
@@ -58,7 +58,7 @@
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
       "doc_id": "cics-facilities-instrumentation",
@@ -68,7 +68,7 @@
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
       "doc_id": "cics-prior-award-final-report-2025",
@@ -78,7 +78,7 @@
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "b0fe3d58ece56e74190ed44d6781edb2de163ee9e8da997b83695a909b5a33df"
     },
     {
       "doc_id": "cics-data-management-plan",
@@ -88,7 +88,7 @@
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
       "doc_id": "cics-compliance-summary-2026",
@@ -98,7 +98,7 @@
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
       "doc_id": "cics-rate-agreement-fy2026",
@@ -108,37 +108,37 @@
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
       "doc_id": "cics-letter-rowan-2026",
       "path": "data/scenarios/meridian/cics-letter-rowan-2026.md",
       "title": "Letter of Collaboration \u2014 Rowan Tidal Observatory",
       "doc_type": "md",
-      "date": "2026-09-19",
+      "date": "2026-08-05",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
       "doc_id": "cics-letter-quillon-2026",
       "path": "data/scenarios/meridian/cics-letter-quillon-2026.md",
       "title": "Letter of Collaboration \u2014 Quillon County Emergency Management",
       "doc_type": "md",
-      "date": "2026-09-19",
+      "date": "2026-08-18",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     },
     {
-      "doc_id": "cics-letter-vanlee-2021",
-      "path": "data/scenarios/meridian/cics-letter-vanlee-2021.md",
-      "title": "Letter of Support \u2014 Vanlee Marine Supply (2021)",
+      "doc_id": "cics-proposal-document-checklist-2026",
+      "path": "data/scenarios/meridian/cics-proposal-document-checklist-2026.md",
+      "title": "CFFUE Submission Checklist (Research Administration, September 2026)",
       "doc_type": "md",
       "date": "2026-09-19",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420"
+      "seed_sha256": "d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120"
     }
   ]
 }

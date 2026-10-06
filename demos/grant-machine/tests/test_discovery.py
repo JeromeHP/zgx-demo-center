@@ -292,3 +292,52 @@ def test_detail_lookup_rejects_a_non_numeric_id(tmp_path, corpus):
     ctx, _ = _ctx(tmp_path, corpus, lambda r: httpx.Response(200, json={}))
     out = execute_tool(ctx, "get_opportunity", {"opportunity_id": "../../etc/passwd"})
     assert out["error"] == "invalid_opportunity_id"
+
+
+# -- the funding report's fields --------------------------------------------------
+
+DETAIL_PAYLOAD = {
+    "errorcode": 0,
+    "data": {
+        "opportunityNumber": "PD-20-144Y", "opportunityTitle": "Foundational Research in Robotics",
+        "docType": "synopsis", "cfdas": [],
+        "synopsis": {"agencyName": "National Science Foundation", "agencyCode": "NSF",
+                     "responseDate": "", "synopsisDesc": "Robotics research.", "awardCeiling": "750000",
+                     "costSharing": False, "applicantTypes": [],
+                     "fundingDescLinkUrl": "http://www.nsf.gov/publications/pub_summ.jsp?ods_key=nsf20000"},
+    },
+}
+
+
+def _catalogue(request):
+    return httpx.Response(200, json=DETAIL_PAYLOAD if "fetchOpportunity" in str(request.url) else SEARCH_PAYLOAD)
+
+
+def test_a_proposal_carries_what_the_report_needs(tmp_path, corpus):
+    """Why it fits, what it would serve, and where a person goes to check it."""
+    ctx, events = _ctx(tmp_path, corpus, _catalogue)
+    execute_tool(ctx, "search_grants", {"terms": ["robotics"]})
+    execute_tool(ctx, "get_opportunity", {"opportunity_id": "324369"})
+    execute_tool(ctx, "propose_opportunity", {
+        "opportunity_id": "324369",
+        "fit_rationale": "Matches the robotics programme [[inst-profile]].",
+        "confidence": "high",
+        "aligned_with": ["robotics technician pathway", "  "],
+    })
+    p = ctx.state.proposals[0]
+    assert p.aligned_with == ["robotics technician pathway"]
+    assert p.url == "https://grants.gov/search-results-detail/324369"
+    # The agency's full announcement, upgraded to https.
+    assert p.announcement_url == "https://www.nsf.gov/publications/pub_summ.jsp?ods_key=nsf20000"
+    assert p.award_ceiling == "750000" and p.cost_sharing is False
+    emitted = dict(events.emitted)["opportunity_proposed"]
+    assert emitted["announcement_url"] and emitted["aligned_with"]
+
+
+def test_a_later_search_does_not_erase_the_detail(tmp_path, corpus):
+    ctx, _ = _ctx(tmp_path, corpus, _catalogue)
+    # The guard only lets an id out once the catalogue has returned it: search first.
+    execute_tool(ctx, "search_grants", {"terms": ["robotics"]})
+    execute_tool(ctx, "get_opportunity", {"opportunity_id": "324369"})
+    execute_tool(ctx, "search_grants", {"terms": ["robotics"]})  # thin synopsis of the same id
+    assert ctx.state.opportunities_seen["324369"]["announcement_url"].startswith("https://www.nsf.gov/")

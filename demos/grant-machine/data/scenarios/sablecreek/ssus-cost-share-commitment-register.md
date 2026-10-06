@@ -5,63 +5,42 @@ doc_type: md
 date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: fc83c04a9c4cb8a28fdc7f1dac8a65c84226a837aab4a3543d8628f8edc012b0
+seed_sha256: 7d9981293c97085141c474296487cb2841330da8fd0e74742d170279455a55c2
 ---
-## Cost Share Commitment Register
+## Institutional Cost Share Commitment Overview
 
-**Project:** Shared Sensing Infrastructure for Working Lands Across the System (SSI)
-**Lead Institution:** Sablecreek State University System
-**Date:** September 21, 2026
-**Prepared By:** Delphine Okonkwo-Barr, System Director of Sponsored Programs
+The Sablecreek State University System (Sablecreek System) is pleased to present a voluntary institutional cost share commitment of $250,000 over the four-year project period for the proposed initiative, *Shared Sensing Infrastructure for Working Lands Across the System* (SSI). This contribution is offered to strengthen the overall proposal and demonstrate the system’s deep institutional investment in advancing research infrastructure across our service area. The total committed amount of $250,000 equates to an annual commitment of $62,500, allocated evenly across fiscal years 1 through 4.
 
-### Executive Summary
+This cost share reflects the collective will of the System Office and its four member campuses to support the strategic goals of the EPSCoR Collaborations for Optimizing Research Ecosystems (E-CORE) program. By providing these resources, Sablecreek System underscores its commitment to fostering collaborative research environments that leverage shared facilities and interdisciplinary expertise. The funds are intended to offset indirect costs, support key personnel time, and enhance the sustainability of the proposed sensing infrastructure beyond the duration of federal funding.
 
-This register documents the institutional cost share commitments for the proposed project, *Shared Sensing Infrastructure for Working Lands Across the System* (SSI). The Sablecreek State University System (hereinafter "the System") recognizes the critical importance of leveraging internal resources to support this initiative. However, due to ongoing fiscal planning cycles and administrative review processes across its four member campuses, the total cost share has not yet been fully secured.
+## Status of Campus Commitments
 
-The System confirms that **$125,000** is currently committed by signed campus commitment documents. The remaining balance required to meet the projected $250,000 institutional contribution is **PENDING campus approval**. This document provides a transparent breakdown of confirmed versus pending contributions by campus to ensure compliance with federal reporting standards and to accurately reflect the current state of institutional support.
+The total institutional cost share is composed of contributions from both the System Office and individual member campuses. As of the date of this submission, September 21, 2026, the status of these commitments is divided into confirmed signed agreements and pending approvals.
 
-### Confirmed Commitments
+### Confirmed Commitments ($125,000)
 
-The following campuses have executed formal letters of commitment or signed agreements that bind their respective institutions to provide specific financial or in-kind resources for the SSI project. These commitments are irrevocable until the conclusion of the award period, subject to standard federal audit provisions.
+Half of the total cost share commitment has been formally secured through signed letters of commitment from participating campuses. These documented pledges confirm a total of $125,000 in institutional support. The specific confirmed contributions are as follows:
 
-**1. Sablecreek State University — Harlow Bend**
-*   **Status:** CONFIRMED
-*   **Commitment Amount:** $75,000
-*   **Basis:** Signed Letter of Commitment (Document ID: `ssus-letter-harlow-2026`, dated August 7, 2026).
-*   **Details:** Harlow Bend commits to providing laboratory space, equipment maintenance staff, and direct cash contributions toward sensor calibration. This commitment is fully documented and countersigned by the Campus Provost.
+*   **Sablecreek State University — Harlow Bend:** This campus has provided a signed letter of commitment dated August 7, 2026, confirming its portion of the cost share. The letter explicitly references project SSI and affirms the campus’s readiness to allocate resources toward shared infrastructure goals.
+*   **Sablecreek State Polytechnic — Grier Falls:** Similarly, this campus has executed a signed commitment letter dated August 15, 2026. Dr. Marlowe Sandoval-Teague, Campus Research Lead at Grier Falls, and institutional signatories have verified the pledge to contribute toward the annual $62,500 target.
 
-**2. Sablecreek State Polytechnic — Grier Falls**
-*   **Status:** CONFIRMED
-*   **Commitment Amount:** $50,000
-*   **Basis:** Signed Letter of Commitment (Document ID: `ssus-letter-grier-2026`, dated August 15, 2026).
-*   **Details:** Grier Falls commits to providing specialized sensing instrumentation, technical personnel time from the Engineering Department, and computational resources. This commitment is fully documented and countersigned by the Campus Dean of Research.
+These confirmed documents are attached to the proposal package as `ssus-letter-harlow-2026` and `ssus-letter-grier-2026`, respectively. They serve as binding evidence of institutional support from two major components of the system.
 
-**Total Confirmed Institutional Cost Share: $125,000**
+### Pending Commitments ($125,000)
 
-### Pending Commitments
+The remaining $125,000 of the total cost share is currently pending final approval by the respective campus administrations. While not yet signed into formal commitment letters, these pledges are backed by strong internal consensus and preliminary approvals from key administrative bodies. The pending contributions include:
 
-The following campuses have expressed interest in participating but have not yet finalized their financial or administrative commitments for the SSI project. These amounts are projected based on preliminary budget discussions but remain subject to final approval by each respective campus’s governing board or fiscal authority.
+*   **Sablecreek State University — Pellamy:** Preliminary approval has been granted by the Pellamy campus administration. Final documentation is expected to be executed in the coming weeks prior to the project start date of September 1, 2027.
+*   **Sablecreek Community and Technical College — Ondrak:** The Ondrak campus leadership has expressed full support for the initiative. Internal budgetary allocations have been identified, and final signature is pending routine administrative processing.
 
-**3. Sablecreek State University — Pellamy**
-*   **Status:** PENDING
-*   **Projected Commitment Amount:** $75,000
-*   **Basis:** Preliminary internal budget allocation; no current letter of commitment for SSI exists.
-*   **Details:** While Pellamy provided a letter of support in 2021 for the prior award (*Statewide Research Infrastructure for Precision Agriculture*), that document is outdated and does not reference the SSI project. The campus administration is currently reviewing its capacity to contribute facilities and personnel. A formal commitment will be submitted upon approval of the FY2027 budget cycle.
+The System Office, under the direction of Chancellor Dr. Ingrid Velásquez-Moor and System Vice Chancellor for Research Dr. Augustin Rieckhoff, is actively facilitating the execution of these remaining agreements to ensure all commitments are fully documented before the project commencement.
 
-**4. Sablecreek Community and Technical College — Ondrak**
-*   **Status:** PENDING
-*   **Projected Commitment Amount:** $50,000
-*   **Basis:** Verbal expression of interest; no current letter of commitment for SSI exists.
-*   **Details:** Ondrak has indicated willingness to provide extension services personnel and minor equipment contributions. However, due to the college’s smaller administrative scale, its contribution requires a distinct approval process separate from the university campuses. This commitment is contingent on the successful negotiation of subaward terms with the System Office.
+## Strategic Value of Cost Share
 
-**Total Pending Institutional Cost Share: $125,000**
+This voluntary cost share is designed to enhance the resilience and impact of the SSI project. By contributing $250,000, Sablecreek System aligns its institutional priorities with the national goals of the NSF EPSCoR Research Infrastructure Improvement Program. The contribution complements the system’s existing research capacity, which includes an annual research expenditure of $96,000,000 and a system-wide enrollment of 47,500 students across four campuses.
 
-### Summary and Risk Mitigation
+Furthermore, this commitment builds upon the success of prior initiatives, such as the *Statewide Research Infrastructure for Precision Agriculture* (SSUS-FICT-EPSCOR-2021), which engaged 47 faculty members and supported 22 graduate students. The current cost share ensures that the new shared sensing infrastructure will be sustained by institutional resources, reducing reliance on external funding for core operational needs and allowing the project to focus on innovation and expansion.
 
-The total projected institutional cost share for SSI is **$250,000**. As detailed above, only half of this amount ($125,000) is currently confirmed by signed commitment. The remaining $125,000 is pending final approval from the Pellamy and Ondrak administrations.
+The System Director of Sponsored Programs, Delphine Okonkwo-Barr, oversees the reconciliation of these funds with the overall budget summary, which requests a total of $9,644,873 over four years. The cost share is integrated into this framework, ensuring fiscal responsibility and alignment with the agreed-upon fringe rate of 30.4% and indirect rate of 47.0%.
 
-The System acknowledges that relying on pending commitments carries risk. To mitigate this, the System Office will actively facilitate the approval processes at both Pellamy and Ondrak. However, in accordance with federal grant guidelines, this register explicitly states that the total cost share is **not fully committed**. The System reserves the right to adjust the scope of work or reduce the projected contribution if pending approvals are not secured prior to the award start date of September 1, 2027.
-
-All confirmed commitments comply with the Negotiated Indirect Cost and Fringe Benefit Rate Agreement for FY2026, which sets the fringe benefit rate at 30.4% and the indirect cost rate at 47.0% of modified total direct cost. Pending contributions will be calculated using these same rates once formally approved.
-
-This register serves as the authoritative record of institutional financial commitment status for the SSI proposal. Updates will be issued as pending commitments are converted to confirmed status.
+In conclusion, Sablecreek System’s commitment of $250,000 represents a significant institutional endorsement of the SSI proposal. It demonstrates a unified approach to research infrastructure development across the Northern plains region, leveraging the collective strength of our four campuses to deliver meaningful outcomes for the scientific community and broader society.

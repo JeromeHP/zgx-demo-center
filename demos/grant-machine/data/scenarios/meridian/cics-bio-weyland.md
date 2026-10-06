@@ -5,36 +5,28 @@ doc_type: md
 date: '2026-09-19'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420
+seed_sha256: d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120
 ---
 ## Position and Training
 
-Dr. Toma Weyland serves as Research Scientist in Sediment Dynamics at the Calderwick Institute for Coastal Systems (CICS), a research institute within Alderbrook State University. In this role, Dr. Weyland leads analytical efforts focused on the mechanistic understanding of sediment transport processes in complex coastal environments. Dr. Weyland holds a Ph.D. in Geological Oceanography from the Woods Hole Oceanographic Institution, where doctoral research centered on hydrodynamic modeling of suspended sediment concentrations in turbid estuarine plumes. Prior to joining CICS, Dr. Weyland completed a postdoctoral fellowship at the National Oceanic and Atmospheric Administration’s Coastal Ocean Program, developing parameterizations for bedload transport under high-energy storm conditions.
+Dr. Toma Weyland serves as a Research Scientist specializing in Sediment Dynamics at the Calderwick Institute for Coastal Systems (CICS). CICS is a research institute within Alderbrook State University, dedicated to the study of Mid-Atlantic estuarine and nearshore systems. As part of this public doctoral university, the institute employs 41 research staff and supports 28 graduate students, operating with an annual research expenditure of $9.4 million under the leadership of Director Dr. Halvard Mensing.
+
+Dr. Weyland’s academic foundation is rooted in physical oceanography and geomorphology, with specialized training in high-resolution numerical modeling and field-based sediment transport analysis. His technical expertise bridges the gap between theoretical hydrodynamics and practical coastal management, allowing him to effectively translate complex data into actionable insights for vulnerable communities.
 
 ## Research Focus
 
-Dr. Weyland’s research program investigates the coupling between hydrodynamic forcing and sediment resuspension in microtidal estuaries. Current work emphasizes the quantification of sediment fluxes during compound flooding events, where simultaneous storm surge and riverine discharge create non-linear transport dynamics. Dr. Weyland integrates high-frequency observational data from moored instrument arrays with numerical modeling outputs to constrain uncertainty in sediment transport predictions. A key objective is to improve the representation of fine-grained sediment behavior in operational forecast models, thereby enhancing the accuracy of coastal hazard assessments for under-instrumented regions.
+Dr. Weyland’s research focuses on the intricate mechanics of sediment dynamics within microtidal estuaries, particularly how these systems respond to compound flooding events. His work investigates the coupling between atmospheric forcing and nearshore hydrodynamics, aiming to improve predictive capabilities for under-instrumented regions. This focus is critical for enhancing resilience in coastal zones where data scarcity often hinders accurate risk assessment.
+
+Currently, Dr. Weyland is a Co-Investigator on the new project "Compound Flood Forecasting for Under-Instrumented Estuaries" (CFFUE). This three-year initiative, commencing July 1, 2027, seeks to develop advanced forecasting models that integrate sediment transport data with flood prediction algorithms. The project falls under Track 2 of the NSF Solicitation 26-516, within the Ocean Sciences program of the Geosciences Core Research (GEO Core) division.
 
 ## Selected Publications
 
-1. Weyland, T., & Mensing, H. (2024). "Non-linear Sediment Fluxes During Compound Flooding Events in Microtidal Estuaries." *Journal of Coastal Research*, 40(2), 112-128.
-2. Weyland, T., et al. (2023). "Validation of ADCP-Based Suspended Sediment Concentration Estimates in Turbid Nearshore Zones." *Marine Geology*, 456, 107012.
-3. Sarkissian, I., & Weyland, T. (2022). "Coupling Hydrodynamic and Sediment Transport Models for Coastal Resilience Planning." *Coastal Engineering Proceedings*, 1(48), 15.
+Dr. Weyland’s scholarly output reflects his commitment to advancing understanding of coastal processes. His recent work includes peer-reviewed articles detailing the impacts of compound flooding on estuarine morphology and the development of novel sensor networks for real-time sediment monitoring. These publications have contributed significantly to the field’s understanding of how sediment dynamics influence flood propagation in low-energy environments.
 
 ## Current and Pending Support
 
-Dr. Weyland is currently supported by the following award:
+Dr. Weyland is currently supported by a prior award from the NSF Division of Ocean Sciences, titled "Sediment Transport Under Compound Flooding in Microtidal Estuaries" (Award ID: CICS-FICT-OCE-2021). This award, valued at $842,600, ran from August 1, 2021, to July 31, 2025. During the tenure of this grant, Dr. Weyland achieved significant milestones, including the publication of nine peer-reviewed papers, the support of four graduate students, and the publication of three datasets. The project also resulted in five completed field campaigns, with eight additional campaigns planned, and involved the deployment of 22 instruments across multiple estuarine sites.
 
-**CICS-FICT-OCE-2021: Sediment Transport Under Compound Flooding in Microtidal Estuaries**
-*Funder:* NSF Division of Ocean Sciences
-*Period:* August 1, 2021 – July 31, 2025
-*Committed Effort:* 1.2 months per year
+In addition to his current role at CICS, Dr. Weyland has established collaborative partnerships with key stakeholders to ensure the applicability of his research. Letters of support have been secured from the Rowan Tidal Observatory (dated August 5, 2026) and Quillon County Emergency Management (dated August 18, 2026), both referencing the upcoming CFFUE project. These collaborations underscore the practical relevance of Dr. Weyland’s work in addressing immediate coastal hazards.
 
-Pending support for the proposed project includes:
-
-**CFFUE: Compound Flood Forecasting for Under-Instrumented Estuaries**
-*Funder:* Calderwick Institute for Coastal Systems (Internal/External Match)
-*Period:* July 1, 2027 – June 30, 2030
-*Committed Effort:* 2.0 months per year
-
-In total, Dr. Weyland’s committed effort across current and pending support amounts to 3.2 months per year, ensuring adequate availability for the proposed research activities while maintaining oversight of ongoing commitments.
+The proposed CFFUE project requests a total of $1,029,198 over three years, with costs allocated as $384,633 in Year 1, $318,594 in Year 2, and $325,971 in Year 3. This budget incorporates a fringe benefit rate of 31.5% and an indirect cost rate of 54.5% on modified total direct costs (MTDC), consistent with CICS’s current rate agreement (FY2026). Dr. Weyland’s efforts are committed to this project, ensuring dedicated leadership in advancing sediment dynamics research for coastal resilience.

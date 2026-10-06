@@ -49,7 +49,7 @@
       <span id="pill-model-text">Model: &mdash;</span>
     </div>
     <!-- This used to read "App connections to the internet: 0", which was a proof of
-         zero egress. Discover deliberately reaches the public funding catalogue, so a
+         zero egress. Find Funding deliberately reaches the public funding catalogue, so a
          counter that used to mean "clean" would now mean nothing. The claim that
          carries the weight is about the institution's documents, and the counter next
          to it is auditable rather than reassuring. -->
@@ -70,20 +70,33 @@
     <div class="control-group">
       <label for="mode-select">Mode</label>
       <select id="mode-select">
-        <option value="story">Story</option>
-        <option value="explore">Explore</option>
-        <option value="discover">Discover</option>
+        <!-- Draft replaced Story and Explore, which were one drafting pipeline with a
+             different solicitation. Find Funding keeps the API value "discover". -->
+        <option value="draft">Draft</option>
+        <option value="discover">Find Funding</option>
         <option value="grade">Grade</option>
         <option value="replay">Replay</option>
       </select>
     </div>
 
-    <!-- Which institution the run is for. Story mode had no way to choose, so five of
-         the six scenarios could only be reached as Discover/Explore/Grade samples. -->
+    <!-- Which institution the run is for. Drafting once had no way to choose, so five
+         of the six scenarios could only be reached as upload samples. -->
     <div class="control-group" id="scenario-group">
       <label for="scenario-select">Institution</label>
       <select id="scenario-select"></select>
       <div class="scenario-note" id="scenario-note"></div>
+      <!-- What the institution's runs actually work from. A count alone ("15
+           documents") gave an audience nothing to look at. -->
+      <details id="scenario-docs">
+        <summary><span id="scenario-docs-summary">Documents</span></summary>
+        <div class="scenario-docs-tools">
+          <button type="button" class="btn" id="btn-open-brief">Open brief</button>
+          <label class="checkbox-label" title="Flag the issues planted in this scenario for the agent to find">
+            <input type="checkbox" id="presenter-notes"> Presenter notes
+          </label>
+        </div>
+        <div id="scenario-docs-list"></div>
+      </details>
     </div>
 
     <div class="control-group" id="scope-group">
@@ -107,35 +120,60 @@
       </label>
     </div>
 
-    <div class="control-group" id="explore-group" hidden>
-      <label for="explore-upload">Explore: upload a solicitation</label>
-      <div id="upload-zone" tabindex="0">
-        <input type="file" id="explore-upload" accept=".pdf,.html,.htm,.md,.txt" hidden>
-        <span>Drop a file or click to upload</span>
-      </div>
-      <div id="upload-status" role="status"></div>
-      <div id="intake-progress" hidden>
-        <div class="intake-bar"><div class="intake-bar-fill" id="intake-bar-fill"></div></div>
-        <div class="intake-label" id="intake-label"></div>
-      </div>
-      <label for="explore-docs-upload">Optional: your own supporting documents</label>
-      <div id="explore-docs-zone" tabindex="0">
-        <input type="file" id="explore-docs-upload" accept=".pdf,.html,.htm,.md,.txt,.csv" multiple hidden>
-        <span>Otherwise the built-in Harrow Creek vault is used as evidence</span>
-      </div>
-      <div id="explore-docs-status" role="status"></div>
-      <div class="sample-picker" data-sample-mode="explore">
-        <label for="sample-select-explore">Or load a sample</label>
-        <select id="sample-select-explore"></select>
-        <button type="button" class="btn btn-load-sample" data-mode="explore">Load</button>
-        <div class="sample-status" data-sample-status="explore" role="status"></div>
-      </div>
-      <details class="profile-form" id="profile-form-explore">
-        <summary>Or type your institution's details</summary>
+    <!-- Draft: two independent choices, each defaulting to the selected institution's
+         own material. What used to be Explore is "upload your own solicitation". -->
+    <div class="control-group" id="draft-group">
+      <fieldset class="source-choice">
+        <legend>Solicitation</legend>
+        <label><input type="radio" name="draft-sol" value="scenario" checked> <span id="draft-sol-scenario-label">This institution's</span></label>
+        <label><input type="radio" name="draft-sol" value="upload"> Upload your own&hellip;</label>
+      </fieldset>
+      <div class="source-upload" id="draft-sol-upload" hidden>
+        <div id="upload-zone" tabindex="0">
+          <input type="file" id="draft-sol-input" accept=".pdf,.html,.htm,.md,.txt" hidden>
+          <span>Drop a solicitation or click to upload</span>
+        </div>
+        <div id="upload-status" role="status"></div>
+        <div id="intake-progress" hidden>
+          <div class="intake-bar"><div class="intake-bar-fill" id="intake-bar-fill"></div></div>
+          <div class="intake-label" id="intake-label"></div>
+        </div>
+        <div class="sample-picker" data-sample-mode="draft-sol">
+          <label for="sample-select-draft-sol">Or load a sample</label>
+          <select id="sample-select-draft-sol"></select>
+          <button type="button" class="btn btn-load-sample" data-mode="draft-sol">Load</button>
+          <div class="sample-status" data-sample-status="draft-sol" role="status"></div>
+        </div>
         <p class="privacy-note">
-          Real names are fine here. This text is saved on this device as a document the agent can
-          cite &mdash; and like an uploaded file, it can never leave as a search term.
+          The agent reads the solicitation and extracts its requirements, keeping only those it can
+          quote verbatim from your document, then works to <em>those</em>. Takes a couple of
+          minutes the first time; instant if re-run.
         </p>
+      </div>
+
+      <fieldset class="source-choice">
+        <legend>Evidence</legend>
+        <label><input type="radio" name="draft-docs" value="scenario" checked> <span id="draft-docs-scenario-label">This institution's documents</span></label>
+        <label><input type="radio" name="draft-docs" value="upload"> Upload your own&hellip;</label>
+      </fieldset>
+      <div class="source-upload" id="draft-docs-upload" hidden>
+        <div id="draft-docs-zone" tabindex="0">
+          <input type="file" id="draft-docs-input" accept=".pdf,.html,.htm,.md,.txt,.csv" multiple hidden>
+          <span>Strategic plans, CVs, prior awards, letters, budgets</span>
+        </div>
+        <div id="draft-docs-status" role="status"></div>
+        <div class="sample-picker" data-sample-mode="draft-docs">
+          <label for="sample-select-draft-docs">Or load a sample</label>
+          <select id="sample-select-draft-docs"></select>
+          <button type="button" class="btn btn-load-sample" data-mode="draft-docs">Load</button>
+          <div class="sample-status" data-sample-status="draft-docs" role="status"></div>
+        </div>
+        <details class="profile-form" id="profile-form-draft">
+          <summary>Or type your institution's details</summary>
+          <p class="privacy-note">
+            Real names are fine here. This text is saved on this device as a document the agent can
+            cite &mdash; and like an uploaded file, it can never leave as a search term.
+          </p>
         <label>Institution<input type="text" data-profile="institution" placeholder="e.g. Midland State University"></label>
         <label>Type<input type="text" data-profile="institution_type" placeholder="e.g. Public R1 research university"></label>
         <label>Department, centre or unit<input type="text" data-profile="unit"></label>
@@ -145,18 +183,14 @@
         <label>Facilities and instrumentation<textarea data-profile="facilities" rows="2"></textarea></label>
         <label>Capacity and staffing<textarea data-profile="capacity" rows="2"></textarea></label>
         <label>Constraints and eligibility notes<textarea data-profile="constraints" rows="2"></textarea></label>
-        <button type="button" class="btn btn-save-profile" data-mode="explore">Save profile</button>
-        <div class="profile-status" data-profile-status="explore" role="status"></div>
-      </details>
-      <p class="privacy-note">
-        The agent reads the solicitation and extracts its requirements, keeping only those it can
-        quote verbatim from your document. It then works to <em>those</em> requirements instead of
-        the built-in NSF ones. Takes a couple of minutes the first time; instant if re-run.
-      </p>
+          <button type="button" class="btn btn-save-profile" data-mode="draft">Save profile</button>
+          <div class="profile-status" data-profile-status="draft" role="status"></div>
+        </details>
+      </div>
     </div>
 
     <div class="control-group" id="discover-group" hidden>
-      <label for="discover-upload">Discover: upload institution documents</label>
+      <label for="discover-upload">Find Funding: upload institution documents</label>
       <div id="discover-upload-zone" tabindex="0">
         <input type="file" id="discover-upload" accept=".pdf,.html,.htm,.md,.txt,.csv" multiple hidden>
         <span>Strategic plans, CVs, prior awards, capability statements</span>
@@ -231,10 +265,6 @@
       </select>
     </div>
 
-    <div class="control-group scenario-card">
-      <h2>Scenario</h2>
-      <p id="scenario-card-text">Harrow Creek Community College (fictional) is applying to the real NSF ATE solicitation NSF 24-584, Track 2, due October 1, 2026.</p>
-    </div>
   </section>
 
   <section id="trace" aria-label="Agent trace">
@@ -283,7 +313,8 @@
 
     <div class="tab-panel" id="panel-opportunities" hidden role="tabpanel">
       <div id="opps-list"></div>
-      <p class="empty-state" id="opps-empty">No opportunities proposed yet. Run Discover mode.</p>
+      <p class="empty-state" id="opps-empty">No opportunities proposed yet. Run Find Funding mode.</p>
+      <button type="button" class="btn" id="btn-open-funding-report" hidden>Open funding report</button>
     </div>
 
     <div class="tab-panel" id="panel-egress" hidden role="tabpanel">
@@ -327,12 +358,56 @@
   </div>
 </div>
 
-<div id="source-drawer" class="drawer" hidden>
-  <div class="drawer-header">
-    <span id="source-drawer-title"></span>
-    <button id="source-drawer-close" class="btn" aria-label="Close">&times;</button>
+<!-- The document reader. It was a 420px drawer on the right, which is fine for a
+     one-line citation and miserable for reading a whole document. Ids kept. -->
+<div id="source-drawer" class="overlay source-overlay" hidden>
+  <div class="overlay-card source-card" role="dialog" aria-modal="true" aria-labelledby="source-drawer-title">
+    <div class="drawer-header">
+      <span id="source-drawer-title"></span>
+      <button id="source-drawer-close" class="btn" aria-label="Close">&times;</button>
+    </div>
+    <div id="source-drawer-body"></div>
   </div>
-  <div id="source-drawer-body"></div>
+</div>
+
+<!-- The Find Funding report: what a research office takes away from a run. Each
+     opportunity says why it fits and what it would serve, cites its evidence, lists what
+     a human must check, and links out so that person can check it. -->
+<div id="funding-report" class="overlay" hidden>
+  <div class="overlay-card report-card" role="dialog" aria-modal="true" aria-labelledby="funding-report-title">
+    <div class="brief-head">
+      <div>
+        <h2 id="funding-report-title">Funding opportunities report</h2>
+        <div class="brief-sub" id="funding-report-sub"></div>
+      </div>
+      <div class="brief-actions report-actions">
+        <button type="button" class="btn" id="btn-report-print">Print</button>
+        <button type="button" class="btn" id="btn-report-packet">Download packet (PDF)</button>
+        <button type="button" id="funding-report-close" class="btn" aria-label="Close">&times;</button>
+      </div>
+    </div>
+    <div id="funding-report-body"></div>
+  </div>
+</div>
+
+<!-- The institution brief: the same documents as the panel, laid out for walking an
+     audience through them before a run. -->
+<div id="brief-overlay" class="overlay" hidden>
+  <div class="overlay-card brief-card" role="dialog" aria-modal="true" aria-labelledby="brief-title">
+    <div class="brief-head">
+      <div>
+        <h2 id="brief-title"></h2>
+        <div class="brief-sub" id="brief-sub"></div>
+      </div>
+      <div class="brief-actions">
+        <label class="checkbox-label" title="Flag the issues planted in this scenario for the agent to find">
+          <input type="checkbox" id="brief-presenter-notes"> Presenter notes
+        </label>
+        <button type="button" id="brief-close" class="btn" aria-label="Close">&times;</button>
+      </div>
+    </div>
+    <div id="brief-body"></div>
+  </div>
 </div>
 
 <div id="shortcut-help" class="overlay" hidden>

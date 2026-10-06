@@ -3,12 +3,12 @@
     {
       "doc_id": "aumc-budget-smsm-draft",
       "path": "data/scenarios/ashgrove/aumc-budget-smsm-draft.csv",
-      "title": "SMSM Draft Budget (3 years)",
+      "title": "SMSM Draft Budget (5 years)",
       "doc_type": "csv",
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a"
     },
     {
       "doc_id": "aumc-prior-outcomes-data",
@@ -18,7 +18,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a"
     },
     {
       "doc_id": "aumc-institute-profile-2026",
@@ -28,7 +28,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "53af0e33f9dece5d02223c037d925e75cdb2530f51a444d5085f55efbae7fb55"
     },
     {
       "doc_id": "aumc-clinical-research-capacity-2026",
@@ -38,7 +38,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a"
     },
     {
       "doc_id": "aumc-irb-and-regulatory-status-2026",
@@ -48,7 +48,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "7cf34b60f8c69e8ddc94772b390f7137a2220ea9e0ea9a79faad89f24829a85b"
     },
     {
       "doc_id": "aumc-bio-achterberg",
@@ -58,7 +58,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a"
     },
     {
       "doc_id": "aumc-bio-ostrowski-baird",
@@ -68,7 +68,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a"
     },
     {
       "doc_id": "aumc-prior-award-final-report-2026",
@@ -78,7 +78,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a"
     },
     {
       "doc_id": "aumc-enrollment-feasibility-analysis",
@@ -88,7 +88,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a"
     },
     {
       "doc_id": "aumc-data-safety-monitoring-plan",
@@ -98,7 +98,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a"
     },
     {
       "doc_id": "aumc-data-management-sharing-plan",
@@ -108,7 +108,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "53af0e33f9dece5d02223c037d925e75cdb2530f51a444d5085f55efbae7fb55"
     },
     {
       "doc_id": "aumc-rate-agreement-fy2026",
@@ -118,37 +118,27 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a"
     },
     {
       "doc_id": "aumc-letter-wrenfield-2026",
       "path": "data/scenarios/ashgrove/aumc-letter-wrenfield-2026.md",
       "title": "Letter of Collaboration \u2014 Wrenfield Regional Hospital",
       "doc_type": "md",
-      "date": "2026-09-21",
+      "date": "2026-08-09",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a"
     },
     {
       "doc_id": "aumc-letter-calloway-2026",
       "path": "data/scenarios/ashgrove/aumc-letter-calloway-2026.md",
       "title": "Letter of Collaboration \u2014 Calloway Valley Health",
       "doc_type": "md",
-      "date": "2026-09-21",
+      "date": "2026-08-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
-    },
-    {
-      "doc_id": "aumc-letter-brightmoor-2021",
-      "path": "data/scenarios/ashgrove/aumc-letter-brightmoor-2021.md",
-      "title": "Letter of Support \u2014 Brightmoor Critical Care Network (2021)",
-      "doc_type": "md",
-      "date": "2026-09-21",
-      "synthetic": true,
-      "generator": "generate_vault.py",
-      "seed_sha256": "fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc"
+      "seed_sha256": "35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a"
     }
   ]
 }

@@ -158,6 +158,12 @@ def _requirements_list(scenario: dict[str, Any] | None = None) -> list[dict[str,
     return doc.get("requirements", []) if doc else []
 
 
+def _budget_rules(scenario: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The curated money rules of a scenario's solicitation, if it declares any."""
+    doc = _load_requirements_doc(scenario)
+    return (doc or {}).get("budget_rules") or {}
+
+
 def _tracks(scenario: dict[str, Any] | None = None) -> dict[str, Any]:
     doc = _load_requirements_doc(scenario)
     if doc and doc.get("tracks"):
@@ -232,7 +238,9 @@ def _vault_dir_for(mode: str, session_id: str | None, scenario: dict[str, Any] |
     # produces exactly what you would expect: a first live NIH run scored 1.0-2.5
     # because a community college's advanced-manufacturing evidence has nothing to
     # say about hearing research. Honest, and useless. Upload both and it works.
-    if mode in ("discover", "explore", "grade") and session_id:
+    # Story is included for Draft runs, which resolve to "story" when the solicitation
+    # is the scenario's own but may still bring their own evidence.
+    if mode in ("discover", "explore", "grade", "story") and session_id:
         docs = REPO_ROOT / "runtime" / "sessions" / session_id / "documents"
         if docs.is_dir() and any(p.is_file() for p in docs.iterdir()):
             return docs
@@ -595,12 +603,22 @@ async def network_status(settings: Settings = Depends(get_settings_dep)) -> dict
 
 
 class StartRunRequest(BaseModel):
-    mode: Literal["story", "explore", "discover", "grade"]
+    # "draft" is what the UI sends. It resolves to "story" (the scenario's own
+    # solicitation) or "explore" (an uploaded one) before anything else sees it, so
+    # the packet, state and replay code only ever meet the two values they know.
+    # "story" and "explore" stay accepted: saved replays and API callers use them.
+    mode: Literal["draft", "story", "explore", "discover", "grade"]
     # Which institution the run is for. Defaults to the original scenario.
     scenario: str | None = None
     scope: Literal["quick", "full"]
     show_thinking: bool = True
     session_id: str | None = None
+    # Draft only. Which of the session's uploads this run uses. None means "use it if
+    # the session has one"; False keeps the scenario's own even when an upload exists,
+    # so switching the UI back to "this institution's" is not overridden by a file
+    # uploaded earlier in the same session.
+    use_uploaded_solicitation: bool | None = None
+    use_uploaded_documents: bool | None = None
 
 
 @app.post("/api/runs")
@@ -613,7 +631,13 @@ def start_run(
 
     run_id = uuid.uuid4().hex[:12]
     scenario = _scenario_or_default(body.scenario)
-    vault_dir = _vault_dir_for(body.mode, body.session_id, scenario)
+    corpus_session = body.session_id
+    if body.mode == "draft":
+        uploaded_solicitation = body.use_uploaded_solicitation is not False and _solicitation_upload(body.session_id)
+        body.mode = "explore" if uploaded_solicitation else "story"
+        if body.use_uploaded_documents is False:
+            corpus_session = None
+    vault_dir = _vault_dir_for(body.mode, corpus_session, scenario)
     runtime_dir = REPO_ROOT / "runtime"
     log_path = runtime_dir / "runs" / run_id / "events.jsonl"
 
@@ -630,9 +654,17 @@ def start_run(
         # own words are blocked from leaving before the first request is ever made.
         guard = _build_egress_guard(settings, vault_dir, bus, state)
         grants_client = GrantsGovClient(guard)
+        # Fetched pages are saved so a citation to one opens in the reader. Never into a
+        # shipped scenario vault: "not data/vault" used to stand for "a session's uploads",
+        # but it is also true of every built-in institution but Harrow Creek, so Find
+        # Funding runs wrote web pages into data/scenarios/ -- where they became that
+        # institution's documents for every later run. Session uploads keep them beside
+        # the uploads; everything else gets the run's own folder under runtime/.
+        sessions_root = (REPO_ROOT / "runtime" / "sessions").resolve()
+        in_session = str(Path(vault_dir).resolve()).startswith(str(sessions_root) + "/")
         web_client = WebResearch(
             guard,
-            session_dir=vault_dir if vault_dir != REPO_ROOT / "data" / "vault" else None,
+            session_dir=vault_dir if in_session else REPO_ROOT / "runtime" / "runs" / run_id / "web",
             searxng_url=settings.egress.searxng_url,
             max_page_chars=settings.egress.max_page_chars,
         )
@@ -648,6 +680,7 @@ def start_run(
         institution_name=_institution_name(scenario),
         partner_names=_partner_names(scenario),
         tracks=_tracks(scenario),
+        budget_rules=_budget_rules(scenario),
         playbook=playbook,
         grants=grants_client,
         web=web_client,
@@ -698,6 +731,7 @@ def start_run(
                 if extracted is not None:
                     state.requirements = extracted.get("requirements", [])
                     ctx.uploaded_solicitation = True
+                    ctx.budget_rules = {}  # the scenario's call no longer applies
                     ctx.reviewer_persona = "reviewer for this funding programme"
                     ctx.merit_criteria = []
                     solicitation_info = {
@@ -713,6 +747,7 @@ def start_run(
                 if extracted is not None:
                     state.requirements = extracted.get("requirements", [])
                     ctx.uploaded_solicitation = True
+                    ctx.budget_rules = {}  # the scenario's call no longer applies
                     ctx.tracks = extracted.get("tracks") or ctx.tracks
                     sections = [sec["id"] for sec in proposed]
                     ctx.section_titles = {sec["id"]: sec["title"] for sec in proposed}
@@ -954,6 +989,8 @@ def _scenario_registry() -> dict[str, dict[str, Any]]:
             "requirements": REPO_ROOT / "data" / "solicitation" / "requirements.json",
             "seed": REPO_ROOT / "data" / "seeds" / "harrow_creek.yaml",
             "solicitation_is_real": True,
+            "solicitation_id": "NSF 24-584",
+            "solicitation_agency": "NSF",
             "description": "The original scenario: a rural technician college applying to the real NSF ATE solicitation.",
         }
     }
@@ -970,6 +1007,8 @@ def _scenario_registry() -> dict[str, dict[str, Any]]:
         except (yaml.YAMLError, OSError):
             continue
         inst = seed.get("institution") or {}
+        # A seed says what it applies to. Absent means the older synthetic call.
+        sol = seed.get("solicitation") or {}
         sid = seed_path.stem.replace("_", "-")
         scenarios[sid] = {
             "id": sid,
@@ -978,7 +1017,9 @@ def _scenario_registry() -> dict[str, dict[str, Any]]:
             "vault": vault,
             "requirements": requirements,
             "seed": seed_path,
-            "solicitation_is_real": False,
+            "solicitation_is_real": bool(sol.get("real")),
+            "solicitation_id": sol.get("id", ""),
+            "solicitation_agency": sol.get("agency", ""),
             "description": (seed.get("new_project") or {}).get("title", ""),
         }
     return scenarios
@@ -996,6 +1037,8 @@ def get_scenarios() -> dict[str, Any]:
             "id": sc["id"], "label": sc["label"], "type": sc["type"],
             "description": sc["description"], "documents": docs,
             "solicitation_is_real": sc["solicitation_is_real"],
+            "solicitation_id": sc.get("solicitation_id", ""),
+            "solicitation_agency": sc.get("solicitation_agency", ""),
             "ready": sc["requirements"].is_file(),
         })
     return {"scenarios": out, "default": DEFAULT_SCENARIO}
@@ -1127,7 +1170,9 @@ def get_samples() -> dict[str, Any]:
     """
     return {
         "samples": [
-            {k: v for k, v in sample.items() if k != "files"} | {"file_count": len(sample.get("files") or [])}
+            {k: v for k, v in sample.items() if k != "files"}
+            | {"file_count": len(sample.get("files") or []),
+               "kinds": sorted({f.get("kind", "documents") for f in sample.get("files") or []})}
             for sample in _load_samples()
         ]
     }
@@ -1183,17 +1228,74 @@ def reset() -> dict[str, bool]:
 # -- vault (read-only; backs the UI's citation/evidence source drawer) --------
 
 
+def _scenario_solicitation_file(scenario: dict[str, Any]) -> Path | None:
+    """The human-readable solicitation a scenario applies to.
+
+    Harrow Creek applies to the real NSF 24-584, kept at data/solicitation/. Generated
+    scenarios carry theirs beside their requirements as `<name>-solicitation.md`.
+    """
+    if scenario["id"] == DEFAULT_SCENARIO:
+        path = REPO_ROOT / "data" / "solicitation" / "nsf24-584.md"
+        return path if path.is_file() else None
+    folder = Path(scenario["requirements"]).parent
+    found = sorted(folder.glob("*-solicitation.md")) if folder.is_dir() else []
+    return found[0] if found else None
+
+
+def _session_documents_dir(session_id: str | None) -> Path | None:
+    if not session_id:
+        return None
+    sessions_root = (REPO_ROOT / "runtime" / "sessions").resolve()
+    directory = (sessions_root / session_id / "documents").resolve()
+    if not str(directory).startswith(str(sessions_root) + "/"):
+        return None
+    return directory if directory.is_dir() else None
+
+
+def _find_document(doc_id: str, scenario_id: str | None, session_id: str | None) -> Path | None:
+    """Where a cited doc_id lives.
+
+    This used to look only in data/vault/, Harrow Creek's vault, so every citation in
+    a run for any other institution opened "Document not found". Searched in order:
+    the session's uploads (they are the corpus when present), the named scenario, then
+    every scenario -- a replay or an old citation may not say which one it came from.
+    """
+    registry = _scenario_registry()
+    dirs = [_session_documents_dir(session_id)]
+    if scenario_id in registry:
+        dirs.append(registry[scenario_id]["vault"])
+    dirs += [sc["vault"] for sc in registry.values()]
+    for directory in dirs:
+        if directory is None:
+            continue
+        for ext in _VAULT_EXTENSIONS:
+            candidate = Path(directory) / f"{doc_id}{ext}"
+            if candidate.is_file():
+                return candidate
+    # A web page a Find Funding run fetched lives in that run's folder; newest first.
+    if doc_id.startswith("web-"):
+        pages = sorted((REPO_ROOT / "runtime" / "runs").glob(f"*/web/{doc_id}.md"),
+                       key=lambda p: p.stat().st_mtime, reverse=True)
+        if pages:
+            return pages[0]
+    return None
+
+
 @app.get("/api/vault/{doc_id}")
-def get_vault_document(doc_id: str, chunk_id: str | None = None) -> dict[str, Any]:
+def get_vault_document(
+    doc_id: str, chunk_id: str | None = None, scenario: str | None = None, session_id: str | None = None
+) -> dict[str, Any]:
     """Not in Spec G's endpoint table, but Spec H requires citation chips to
-    open a source drawer with the cited excerpt, which needs some read path."""
-    vault_dir = REPO_ROOT / "data" / "vault"
-    path = None
-    for ext in _VAULT_EXTENSIONS:
-        candidate = vault_dir / f"{doc_id}{ext}"
-        if candidate.is_file():
-            path = candidate
-            break
+    open a source drawer with the cited excerpt, which needs some read path.
+
+    `solicitation` with a `scenario` returns what that institution is applying to."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", doc_id):
+        raise HTTPException(404, "document not found")
+    if doc_id == "solicitation" and scenario:
+        registry = _scenario_registry()
+        path = _scenario_solicitation_file(registry[scenario]) if scenario in registry else None
+    else:
+        path = _find_document(doc_id, scenario, session_id)
     if path is None:
         raise HTTPException(404, "document not found")
     try:
@@ -1209,6 +1311,110 @@ def get_vault_document(doc_id: str, chunk_id: str | None = None) -> dict[str, An
         text = chunks[chunk_id].text
 
     return {"doc_id": doc_id, "title": doc.title, "chunk_id": chunk_id, "text": text}
+
+
+# The brief groups documents by what they are for. Vault file names follow one
+# convention across every scenario (see scripts/generate_vault.py), so the name is
+# enough; first match wins.
+_DOC_GROUPS = [
+    ("People", ("bio-",)),
+    ("Letters of support", ("letter-",)),
+    ("Budget & rates", ("budget", "rate-agreement", "cost-share", "subaward")),
+    ("Prior work", ("prior-", "declined-")),
+    ("Institution", ("profile", "strategic", "research-strategy", "facilities", "capacity",
+                     "infrastructure", "core-facilities", "census", "labor-market", "advisory")),
+]
+_DOC_GROUP_ORDER = [g for g, _ in _DOC_GROUPS] + ["Plans & compliance"]
+
+
+def _doc_group(doc_id: str) -> str:
+    name = doc_id.lower()
+    for group, needles in _DOC_GROUPS:
+        if any(n in name for n in needles):
+            return group
+    return "Plans & compliance"
+
+
+@app.get("/api/scenarios/{scenario_id}/documents")
+def get_scenario_documents(scenario_id: str) -> dict[str, Any]:
+    """Everything an institution's runs work from, for the document panel and brief.
+
+    Planted issues are included: the UI keeps them behind a presenter toggle so an
+    audience watches the agent find them, but this is a local demo and there is
+    nothing to protect by withholding them from the API.
+    """
+    registry = _scenario_registry()
+    sc = registry.get(scenario_id)
+    if sc is None:
+        raise HTTPException(404, f"unknown scenario: {scenario_id}")
+    vault = Path(sc["vault"])
+
+    manifest: dict[str, dict[str, Any]] = {}
+    try:
+        for entry in json.loads((vault / "manifest.json").read_text(encoding="utf-8")).get("documents", []):
+            manifest[entry["doc_id"]] = entry
+    except (OSError, json.JSONDecodeError, KeyError):
+        pass
+
+    documents = []
+    for path in sorted(vault.iterdir()):
+        if not path.is_file() or path.suffix.lower() not in _VAULT_EXTENSIONS or path.name.startswith("_"):
+            continue
+        doc_id = path.stem
+        entry = manifest.get(doc_id) or {}
+        title = entry.get("title")
+        if not title:
+            try:
+                title = load(path, doc_id=doc_id).title
+            except LoaderError:
+                title = doc_id
+        documents.append({
+            "doc_id": doc_id,
+            "title": title,
+            "doc_type": entry.get("doc_type") or path.suffix.lstrip(".").lower(),
+            "date": entry.get("date", ""),
+            "group": _doc_group(doc_id),
+        })
+    documents.sort(key=lambda d: (_DOC_GROUP_ORDER.index(d["group"]), d["title"].lower()))
+
+    solicitation = None
+    sol_path = _scenario_solicitation_file(sc)
+    if sol_path is not None:
+        req = _load_requirements_doc(sc) or {}
+        try:
+            sol_title = load(sol_path, doc_id="solicitation").title
+        except LoaderError:
+            sol_title = ""
+        solicitation = {
+            "title": sol_title or req.get("program") or "Solicitation",
+            "solicitation_id": req.get("solicitation_id", ""),
+            "program": req.get("program", ""),
+            "is_real": sc["solicitation_is_real"],
+        }
+
+    summary = ""
+    try:
+        summaries = yaml.safe_load((REPO_ROOT / "data" / "scenario_summaries.yaml").read_text(encoding="utf-8")) or {}
+        summary = str(summaries.get(scenario_id) or "").strip()
+    except (OSError, yaml.YAMLError):
+        pass
+
+    try:
+        planted = json.loads((vault / "_planted_issues.json").read_text(encoding="utf-8"))
+        if not isinstance(planted, list):
+            planted = []
+    except (OSError, json.JSONDecodeError):
+        planted = []
+
+    return {
+        "scenario": {"id": sc["id"], "label": sc["label"], "type": sc["type"],
+                     "description": sc["description"], "solicitation_is_real": sc["solicitation_is_real"],
+                     "summary": summary},
+        "documents": documents,
+        "groups": [g for g in _DOC_GROUP_ORDER if any(d["group"] == g for d in documents)],
+        "solicitation": solicitation,
+        "planted_issues": planted,
+    }
 
 
 # -- replays --------------------------------------------------------------------

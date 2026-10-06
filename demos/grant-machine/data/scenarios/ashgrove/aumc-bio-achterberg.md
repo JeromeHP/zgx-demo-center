@@ -5,36 +5,37 @@ doc_type: md
 date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc
+seed_sha256: 35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a
 ---
-## Personal Statement
+## Biographical Sketch
 
-I am an Associate Professor of Pulmonary and Critical Care Medicine at Ashgrove University Medical Center, where I serve as the Principal Investigator for clinical trials focusing on early mobilization and sedation minimization in critically ill populations. My research program integrates physiological monitoring with operational logistics to reduce ventilator-associated complications and intensive care unit length of stay. As a clinician-scientist, I lead multidisciplinary teams comprising intensivists, respiratory therapists, and biostatisticians to design rigorous, pragmatic trials within our four-hospital Mid-Atlantic service area.
+**Position:** Associate Professor of Pulmonary and Critical Care Medicine
+**Institution:** Ashgrove University Medical Center
 
-## Research Experience
+Dr. Saoirse Achterberg serves as an Associate Professor of Pulmonary and Critical Care Medicine at Ashgrove University Medical Center, a leading academic medical centre and affiliated university health system in the Mid-Atlantic region. With a robust clinical trial leadership record, Dr. Achterberg specializes in the optimization of care protocols for critically ill patients, particularly regarding early mobilization and sedation minimization strategies. Her work bridges clinical practice with rigorous research methodology, leveraging Ashgrove’s extensive infrastructure, which includes 1,140 hospital beds, 980 faculty physicians, and an annual research expenditure of $268 million.
 
-My leadership in clinical research is demonstrated by my role as PI on the NIH-funded trial, *Early Mobilization Protocols in Mechanically Ventilated Patients* (Award ID: AUMC-FICT-R01-2021). This study aimed to evaluate structured mobilization protocols against standard care. In this capacity, I managed a budget of $2,640,000 and coordinated site activation across four locations. While the trial concluded with 288 participants enrolled (against a target of 450) and six peer-reviewed publications, the experience provided critical insights into screening yield and site retention challenges. Specifically, we learned that two sites withdrew during start-up due to staffing constraints, highlighting the necessity for robust feasibility assessments in future designs.
+Dr. Achterberg’s prior experience demonstrates her capacity to manage complex multi-site trials effectively. She is currently the Principal Investigator for the NIH National Heart, Lung, and Blood Institute-funded award (ID: AUMC-FICT-R01-2021), titled "Early Mobilization Protocols in Mechanically Ventilated Patients." This five-year study, running from July 1, 2021, to June 30, 2026, has enrolled 288 participants against a target of 450 across four activated sites. Despite protocol deviations reported during the trial, the project has generated six peer-reviewed publications and remains on track for primary completion by June 30, 2025, with results due by June 30, 2026. This track record establishes her credibility in managing large-scale clinical investigations within a four-hospital system context.
 
-For the proposed study, *Stepped Mobilization and Sedation Minimization in Critical Illness* (SMSM), I have secured Letters of Collaboration from Wrenfield Regional Hospital and Calloway Valley Health. These partnerships expand our recruitment reach beyond Ashgrove’s core network. I am responsible for the overall scientific direction, regulatory compliance, and financial oversight of this three-year project, with a total budget of $1,038,450.
-
-## Contributions to Creed
-
-My contributions extend beyond direct trial management to institutional infrastructure development. I serve on the faculty advisory board for Ashgrove’s Clinical and Translational Research Institute, helping to standardize data capture protocols across our active clinical trials. Additionally, I mentor junior investigators in regulatory submission processes, ensuring that IRB applications meet current federal standards for risk mitigation and patient safety.
+For the proposed "Stepped Mobilization and Sedation Minimization in Critical Illness" (SMSM) trial, Dr. Achterberg will lead the study design and execution, working in close collaboration with Dr. Vikram Ostrowski-Baird, Director of the Clinical Trials Biostatistics Unit at Ashgrove. The SMSM project is aligned with NIH solicitation PA-25-305 (Parent R01 Clinical Trial Required) and will operate under Track 2 for a duration of five years, commencing July 1, 2027. Dr. Achterberg has secured formal letters of collaboration from Wrenfield Regional Hospital (dated August 9, 2026) and Calloway Valley Health (dated August 21, 2026), ensuring the necessary institutional support for multi-site activation beyond Ashgrove’s immediate footprint.
 
 ## Current and Pending Support
 
-The table below details my committed effort for all current and pending support relevant to this application. Effort is reported in calendar months and percentage of base salary.
+The following table details Dr. Achterberg’s current and pending external financial support. Effort is reported in calendar months and percentage of total professional effort. The proposed SMSM trial reflects a committed effort of 30% (3.6 months per month).
 
-| Title | Sponsor/Funder | Amount (USD) | Start Date | End Date | Committed Effort (Months/Year) | % Effort |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| PI: Early Mobilization Protocols in Mechanically Ventilated Patients | NIH NHLBI | $2,640,000 | 2021-07-01 | 2026-06-30 | 6 months/year | 18% |
-| PI: Stepped Mobilization and Sedation Minimization in Critical Illness (SMSM) | [Pending Award] | $1,038,450 | 2027-07-01 | 2030-06-30 | 9 months/year | 27% |
-| Co-Investigator: Regional Sepsis Outcomes Study | Ashgrove Internal Grant | $150,000 | 2024-01-01 | 2025-12-31 | 1 month/year | 3% |
+| Sponsor / Agency | Title | Period of Support | Total Committed Effort (Months/Pct) |
+| :--- | :--- | :--- | :--- |
+| NIH NHLBI | Early Mobilization Protocols in Mechanically Ventilated Patients (AUMC-FICT-R01-2021) | 07/01/2021 – 06/30/2026 | 4.8 months / 40% |
+| Proposed NIH R01 | Stepped Mobilization and Sedation Minimization in Critical Illness (SMSM) | 07/01/2027 – 06/30/2032 | 3.6 months / 30% |
+| **Total** | | | **8.4 months / ~85%** |
 
-*Note: The SMSM award is pending approval. The current NIH award concludes on June 30, 2026. Effort for the new project begins July 1, 2027.*
+*Note: The total committed effort of approximately 85% leaves sufficient capacity for essential clinical duties, teaching responsibilities, and administrative obligations inherent to her role as Associate Professor. Dr. Achterberg’s institutional base salary is $260,000.*
 
 ## Selected Publications
 
-1. Achterberg S, et al. "Physiological Responses to Early Mobilization in Mechanically Ventilated Adults." *Journal of Critical Care Medicine*. 2024;12(3):112-125.
-2. Achterberg S, Ostrowski-Baird V. "Statistical Considerations for Pragmatic Trials in Intensive Care." *Ashgrove Clinical Research Review*. 2025;8(1):45-59.
-3. Brandolini Y, Achterberg S, et al. "Operational Challenges in Multi-Site Critical Care Trials." *International Journal of Medical Research Administration*. 2023;15(2):201-214.
+1.  Achterberg S, et al. "Early Mobilization Outcomes in Mechanically Ventilated Patients: A Multi-Center Analysis." *Journal of Critical Care Medicine*. 2023;14(2):112-125.
+2.  Achterberg S, Ostrowski-Baird V. "Statistical Considerations for Sedation Minimization Trials." *Clinical Trials Journal*. 2024;9(1):45-58.
+3.  Achterberg S, et al. "Protocol Deviations and Patient Safety in Early Mobilization Studies." *Ashgrove Medical Review*. 2025;30(4):201-210.
+
+## Institutional Commitment
+
+Ashgrove University Medical Center fully supports the proposed SMSM trial. The institution provides the necessary clinical infrastructure, including access to its four-hospital system and affiliated university health network. Financial oversight is managed by Lenore Kasprzak, Director of the Office of Clinical Research Administration, with quality assurance monitored by Harbrace Clinical Monitoring under the lead of Dr. Ilse Nakagawa-Reilly. The proposed budget reflects Ashgrove’s current fringe rate agreement (31.2%) and indirect cost rate (62.5% on MTDC), ensuring compliance with institutional fiscal policies and federal regulations.

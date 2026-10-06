@@ -5,38 +5,28 @@ doc_type: md
 date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: 138e0dbbc699a2afbfa964acbd0e620e0180bc5807210344456734c20093323d
+seed_sha256: 5d1f08a8eaec00a36446718899d0bb1efb7a04187cd926953fdf373eba30db15
 ---
-## Executive Summary and Authority
+## Agreement Overview and Authority
 
-This Negotiated Indirect Cost and Fringe Benefit Rate Agreement (“Rate Agreement”) establishes the allowable rates for indirect costs and fringe benefits for Tierra Sandoval University (“the Institution”) for Fiscal Year 2026 (October 1, 2025, through September 30, 2026). This document serves as the definitive baseline against which all budget proposals, cost-sharing calculations, and financial compliance checks are measured. As a public regional comprehensive university designated as a Hispanic-Serving Institution, Tierra Sandoval maintains rigorous fiscal accountability standards to ensure that federal and private funding supports its mission of serving first-generation and low-income students in the Inland Southwest.
+This Negotiated Indirect Cost and Fringe Benefit Rate Agreement (the "Agreement") establishes the allowable rates for indirect costs and fringe benefits applicable to Tierra Sandoval University (Tierra Sandoval) for Fiscal Year 2026. This document serves as the authoritative benchmark against which all budget submissions, including those for the proposed project *Bridging Computing Pathways for Rural Transfer Students* (BCP), are verified and audited. Tierra Sandoval, a public regional comprehensive university designated as a Hispanic-Serving Institution, operates under the administrative oversight of its Office of Grants and Contracts. The rates detailed herein have been negotiated in accordance with federal guidelines and institutional policy, ensuring compliance for all sponsored projects initiated during this fiscal period.
 
-## Fringe Benefit Rate Calculation
+## Fringe Benefit Rates
 
-The fringe benefit rate represents the cost of employee benefits relative to salaries and wages. For FY2026, Tierra Sandoval University has negotiated a uniform fringe benefit rate of **29.6%**.
+The fringe benefit rate applicable to all direct costs associated with personnel salaries and wages is established at **29.6%**. This percentage reflects the university’s comprehensive calculation of mandatory and discretionary benefits, including but not limited to social security contributions, Medicare, health insurance premiums, retirement plan contributions, and paid leave accruals.
 
-This rate is derived from actual historical data regarding health insurance premiums, retirement contributions (including state pension obligations), payroll taxes, and other mandatory statutory payments. The Institution applies this percentage to the total salaries and wages of employees whose effort is charged directly to sponsored projects. This uniform rate simplifies administrative processing while ensuring that the full cost of employee benefits is accurately reflected in project budgets without requiring individualized calculations for each staff member.
+For the current fiscal year, this rate is applied uniformly across all employee classifications involved in sponsored projects. The basis for this calculation includes historical data from payroll records and projected benefit cost increases approved by the university’s Board of Trustees. Any deviation from this rate requires explicit written approval from the Director of Grants and Contracts, Marisela Thorncroft, and must be justified by significant changes in institutional benefits structures or federal regulatory requirements.
 
-## Indirect Cost Rate Determination
+## Indirect Cost Rates
 
-Indirect costs, also known as Facilities and Administrative (F&A) costs, are those incurred for a common or joint purpose benefitting more than one cost objective. For FY2026, the negotiated on-campus indirect cost rate is **41.5% of Modified Total Direct Costs (MTDC)**.
+Tierra Sandoval has negotiated an on-campus indirect cost rate of **41.5%** applied to Modified Total Direct Costs (MTDC). This rate is designed to recover a fair share of the institution’s general and administrative expenses that are not directly attributable to a specific project but are necessary for its conduct. These costs include facility maintenance, library resources, information technology infrastructure, human resources administration, and other central services.
 
-MTDC includes all salaries and wages, fringe benefits, materials and services, travel, and subawards and subcontracts in excess of $50,000. It excludes equipment, capital expenditures, charges for patient care, tuition remission, scholarships, fellowships, and other similar items. The 41.5% rate reflects the Institution’s actual indirect cost pool allocated to sponsored activities, adjusted for exclusions mandated by federal regulations (2 CFR Part 200). This rate is applied to the MTDC of each on-campus project to determine the allowable indirect cost recovery.
+The base for this calculation is Modified Total Direct Costs (MTDC), which includes salaries and wages, fringe benefits, materials and supplies, services, travel, and subawards up to the first $25,000 of each subaward. MTDC excludes equipment, capital expenditures, charges for patient care, rental costs, tuition remission, scholarships, fellowships, and subawards in excess of $25,000. This structure ensures that indirect cost recovery is proportional to the actual resources consumed by the project without penalizing high-equipment or high-subaward activities.
 
-## Scope and Application
+## Application to Current Funding Cycle
 
-These rates are binding for all grants and contracts awarded to Tierra Sandoval University during FY2026, including but not limited to the proposed *Bridging Computing Pathways for Rural Transfer Students* initiative. Budgets submitted by Principal Investigators must utilize these exact percentages (29.6% for fringe benefits and 41.5% for indirect costs) to ensure consistency with federal cost principles and institutional audit requirements. Any deviation from these negotiated rates requires prior written approval from the cognizant federal agency or the Office of Management and Budget, as applicable.
+These rates are effective for all proposals submitted to federal agencies, including the National Science Foundation (NSF), during Fiscal Year 2026. Specifically, they apply to the upcoming submission for the *Bridging Computing Pathways for Rural Transfer Students* project, which seeks funding under NSF Solicitation 25-514 (S-STEM Program). The total requested budget of $1,753,458 over six years must strictly adhere to these negotiated percentages to ensure eligibility for award.
 
-## Signatures
+The administration of this agreement is overseen by Dr. Esperanza Quintanilla-Boyd, President of Tierra Sandoval University, with day-to-day enforcement managed by Marisela Thorncroft, Director of Grants and Contracts. The Principal Investigator, Dr. Nayeli Arbuthnot, Associate Provost for Student Success, in collaboration with Co-Principal Investigator Dr. Elias Vorderman, Chair of the Department of Computer Information Systems, is responsible for ensuring that budget line items reflect these rates accurately during the planning phase.
 
-This agreement has been reviewed and approved by the authorized representatives of Tierra Sandoval University and its cognizant federal agency.
-
-**For Tierra Sandoval University:**
-
-Dr. Esperanza Quintanilla-Boyd
-President
-
-Marisela Thorncroft
-Director of Grants and Contracts
-
-**Date:** September 15, 2026
+This agreement supersedes any prior informal understandings regarding cost recovery. It remains valid until superseded by a new negotiated rate agreement or official notification from the cognizant federal agency. All financial officers and departmental administrators must utilize this document as the primary reference for budget justification narratives and direct cost calculations in all grant-writing software platforms and manual budget sheets.

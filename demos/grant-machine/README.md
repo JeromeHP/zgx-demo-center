@@ -1,13 +1,12 @@
 # Grant Machine
 
-A local, agentic AI demo for research offices and grants teams. Four things, one agent,
+A local, agentic AI demo for research offices and grants teams. Three things, one agent,
 one model, entirely on-device:
 
 | Mode | What it does |
 |---|---|
-| **Discover** | Upload your institution's documents. It writes a cited capability profile, searches the live federal funding catalogue, and returns a short reasoned list of opportunities you could pursue — with the eligibility concerns a human has to check. |
-| **Explore** | Upload *any* solicitation (PDF/HTML/Markdown). It extracts that document's requirements at runtime, keeping only the ones it can quote verbatim from your file, and works to those. |
-| **Story** | A built-in scenario, picked from six institution types — community college, research institute, R1 university, Hispanic-Serving Institution, academic medical centre, rural consortium. Searches that institution's synthetic vault, runs deterministic budget checks, drafts cited sections, reviews and revises its own work. |
+| **Draft** | Pick one of six institutions — community college, research institute, R1 university, Hispanic-Serving Institution, academic medical centre, rural consortium — and it drafts to that institution's solicitation from its synthetic document vault: deterministic budget checks, cited sections, self-review and revision. Either half can be swapped for your own: upload *any* solicitation (PDF/HTML/Markdown) and it extracts that document's requirements at runtime, keeping only the ones it can quote verbatim; upload your own documents and they become the evidence. Every institution's documents and solicitation are browsable under the picker, or as a full-page brief. |
+| **Find Funding** | Upload your institution's documents. It writes a cited capability profile, searches the live federal funding catalogue, and returns a short reasoned list of opportunities you could pursue — with the eligibility concerns a human has to check. |
 | **Grade** | Upload a proposal you have already written. It scores every section as a panel would, rules on every requirement, and cross-checks your figures against your own records. |
 
 ## What leaves the device
@@ -33,20 +32,33 @@ tries.
 - It cannot mark a requirement met while the citations behind it carry unsupported
   claims (writing), or without naming the section that satisfies it (grading).
 
-The default scenario for Story mode is *Harrow Creek Community College* (fictional)
+The default institution for Draft mode is *Harrow Creek Community College* (fictional)
 applying to the real NSF Advanced Technological Education solicitation (NSF 24-584),
 Track 2. All institutional documents, people and figures in `data/vault/` are
 synthetic; the solicitation text is the real, public NSF 24-584 (U.S. Government work,
 public domain).
 
-The five other scenarios under `data/scenarios/` are fictional on both sides: a
-generated institution *and* a generated solicitation matched to it, each labelled
-synthetic in its own front matter, because a clinical trial drafted against a
-technician-education call is incoherent. Each carries its own extracted requirements and
-its own section names, so an academic medical centre writes *Specific Aims* rather than
-*Results from Prior NSF Support*. The real solicitations this repo ships stay where they
-earn their keep: as Explore and Grade samples. See `DATA_SOURCES.md` for where every
-file under `data/` came from.
+The five other scenarios under `data/scenarios/` pair a fictional institution with a
+**real, currently posted** federal solicitation, fetched by
+`scripts/fetch_scenario_solicitations.py` and verified against the rules each scenario
+depends on:
+
+| Scenario | Applies to |
+|---|---|
+| Ashgrove University Medical Center | NIH PA-25-305, Parent R01 Clinical Trial Required |
+| Vantcross State University | NIH PA-25-301, Parent R01 Clinical Trial Not Allowed |
+| Calderwick Institute for Coastal Systems | NSF 26-516, GEO Core (Ocean Sciences) |
+| Sablecreek State University System | NSF 25-523, EPSCoR E-CORE |
+| Tierra Sandoval University | NSF 25-514, S-STEM Track 2 |
+
+Each budget is scaled from comparable real funded awards (`data/anchors/`, pulled by
+`scripts/fetch_anchors.py`), and each scenario's planted issues are real failure modes
+of *its* call — the NIH salary cap, subaward F&A limits, cost share an E-CORE award does
+not allow, S-STEM's scholarship maximum — with the rule quoted from its source in
+`solicitation/budget_rules.yaml`. No two scenarios plant the same set, and each drafts
+its call's own sections: an academic medical centre writes *Specific Aims*, not
+*Results from Prior NSF Support*. See `DATA_SOURCES.md` for where every file under
+`data/` came from.
 
 ## 60-second quickstart
 
@@ -92,12 +104,12 @@ this catches the differences between servers that otherwise fail silently:
 uv run python scripts/endpoint_check.py --base-url <url> --model <alias> --reps 3 --label <name>
 ```
 
-**4. Open** `http://localhost:8095`. Pick a mode (Story/Explore) and scope (Quick/Full) in the
+**4. Open** `http://localhost:8095`. Pick a mode (Draft/Find Funding/Grade) and scope (Quick/Full) in the
 left panel and click **Start**.
 
 To run in a container instead of step 2: `docker compose -f docker/compose.yaml up -d --build`.
 
-**Optional — general web search for Discover.** `search_web` needs a self-hosted
+**Optional — general web search for Find Funding.** `search_web` needs a self-hosted
 SearXNG; without one it reports itself unavailable and the federal catalogue search
 (which needs no provider) carries the run.
 
@@ -117,7 +129,7 @@ generic defaults) -> `config/local.yaml` (gitignored, your machine's overrides -
 `GM_LLM__BASE_URL=http://127.0.0.1:11434/v1`).
 
 Common things to override in `config/local.yaml`:
-- `egress.searxng_url` -- self-hosted SearXNG for Discover's general web search; empty disables it
+- `egress.searxng_url` -- self-hosted SearXNG for Find Funding's general web search; empty disables it
 - `egress.max_requests_per_run` -- outbound request budget per run
 - `llm.base_url` / `llm.model` -- point at your model server
 - `llm.thinking_control` -- `chat_template` (llama-server, vLLM) or `reasoning_effort`

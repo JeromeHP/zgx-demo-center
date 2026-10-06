@@ -5,56 +5,38 @@ doc_type: md
 date: '2026-09-19'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: dda911b2b1e8eceb82c2a135e554786a951114bbae134aac3b731fe761188420
+seed_sha256: d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120
 ---
-## Negotiated Indirect Cost and Fringe Benefit Rate Agreement FY2026
+## Agreement Authority and Scope
 
-**Calderwick Institute for Coastal Systems (CICS)**
-**Alderbrook State University**
-**Federal cognizant agency: U.S. Department of Health and Human Services, Office of Naval Research (ONR) as designated cognizant federal agency for research institutions in the Mid-Atlantic region.**
+This Negotiated Indirect Cost and Fringe Benefit Rate Agreement ("Agreement") is entered into by and between the Calderwick Institute for Coastal Systems (CICS), a research institute within Alderbrook State University, and the United States government acting through its cognizant federal agency. This document establishes the allowable rates and methodologies for calculating indirect costs and fringe benefits for all federally sponsored awards administered by CICS during Fiscal Year 2026.
 
-### 1. Purpose and Scope
+As a specialized entity focused on Mid-Atlantic estuarine and nearshore systems, CICS operates under the administrative umbrella of Alderbrook State University. The Institute currently supports a research staff of 41 individuals and engages 28 graduate students in its core missions. With an annual research expenditure totaling $9,400,000, CICS maintains rigorous financial compliance standards to ensure that federal funds are utilized efficiently and transparently. This Agreement serves as the definitive benchmark against which all budget submissions, including those for the upcoming "Compound Flood Forecasting for Under-Instrumented Estuaries" (CFFUE) project, must be checked.
 
-This document establishes the negotiated indirect cost rates and fringe benefit rates applicable to Calderwick Institute for Coastal Systems (CICS) for Fiscal Year 2026 (FY2026). These rates are derived from the most recent fiscal year’s financial data and projected costs, reviewed in accordance with federal regulations governing cost principles (specifically 2 CFR Part 200, Uniform Administrative Requirements, Cost Principles, and Audit Requirements for Federal Awards).
+## Fringe Benefit Rates
 
-This agreement serves as the authoritative baseline against which all future grant budgets submitted by CICS must be checked. Any deviation from these negotiated rates without prior written approval from the cognizant agency is prohibited. The rates herein apply to all federally sponsored agreements initiated, amended, or renewed during FY2026 (October 1, 2025, through September 30, 2026), unless otherwise specified in individual award terms.
+The fringe benefit rate specified in this Agreement is set at 31.5% of total salaries and wages. This rate encompasses all direct charges for employee benefits, including but not limited to retirement contributions, health insurance, social security taxes, and other legally mandated or institutionally provided benefits. The calculation base for this rate is strictly limited to direct salary charges incurred on the sponsored project.
 
-### 2. Fringe Benefit Rates
+The application of this 31.5% rate ensures that the cost of maintaining a skilled workforce—critical to CICS’s operational capacity—is fully recovered without imposing an undue burden on the federal sponsor. This rate is derived from comprehensive institutional financial audits and has been negotiated in accordance with federal guidelines. It applies uniformly to all personnel, including principal investigators, co-principal investigators, research scientists, and support staff, regardless of their appointment type or funding source, provided they are directly charged to the award.
 
-Fringe benefits include all direct and indirect costs associated with employee benefits, including but not limited to social security, health insurance, life insurance, retirement plans, paid leave, and other employer-provided benefits. The rates are calculated as a percentage of total salaries and wages.
+## Indirect Cost Rates
 
-**Negotiated Fringe Benefit Rate: 31.5%**
+The on-campus research indirect cost rate is established at 54.5% of Modified Total Direct Costs (MTDC). MTDC includes all direct salaries and wages, fringe benefits, materials, supplies, services, travel, and subawards up to the first $25,000 of each subaward. Excluded from MTDC are capital expenditures, equipment costs, tuition waivers, and participant support costs, in compliance with federal cost principles.
 
-This flat rate applies to all full-time equivalent (FTE) employees of CICS engaged in federally sponsored research activities. This rate reflects the institute’s comprehensive benefits package, which includes robust health coverage for staff and graduate students, retirement contributions through the parent university’s plan, and professional development allowances. The 31.5% rate is uniform across all categories of personnel, including principal investigators, co-investigators, research scientists, postdoctoral fellows, and graduate student researchers.
+This 54.5% rate reflects the substantial institutional overhead required to support CICS’s research infrastructure, including laboratory maintenance, administrative support, library resources, and utilities. As a unit within Alderbrook State University, CICS leverages shared campus facilities while maintaining distinct operational needs for coastal fieldwork and data processing. The negotiated rate ensures that the Institute can sustain its high-caliber research environment, supporting ongoing projects such as the prior award CICS-FICT-OCE-2021 and future initiatives like CFFUE.
 
-### 3. Indirect Cost Rates
+## Application and Compliance
 
-Indirect costs (also known as facilities and administrative costs or F&A) are those incurred for a common or joint purpose benefiting more than one cost objective and cannot be readily identified with a specific final cost objective. CICS utilizes the Modified Total Direct Cost (MTDC) base for calculating indirect costs. MTDC includes all salaries and wages, fringe benefits, materials and supplies, services, travel, and subawards up to the first $25,000 of each subaward. It excludes equipment, capital expenditures, charges for patient care, rental costs, tuition remission, scholarships, fellowships, and participant grants.
+This Agreement is effective for Fiscal Year 2026 and supersedes any previous rate agreements that may have been in effect during this period. All budget proposals submitted by CICS, including the draft budget for the CFFUE project (document ID: cics-budget-cffue-draft), must adhere strictly to these rates. Any deviation from the 31.5% fringe benefit rate or the 54.5% indirect cost rate requires prior written approval from the cognizant federal agency.
 
-**Negotiated On-Campus Research Indirect Cost Rate: 54.5% of MTDC**
+The Institute’s Director of Research Administration, Beatrix Okonjo-Hale, is responsible for ensuring that all financial documentation aligns with this Agreement. In the context of the CFFUE project, which spans three years starting July 1, 2027, and is associated with solicitation NSF 26-516, these rates will be applied to the requested total of $1,029,198. This ensures that the financial framework for future expenditures remains consistent with current negotiated terms, providing stability for both the Institute and its federal partners.
 
-This rate applies to all on-campus research activities conducted at CICS facilities or through the shared resources of Alderbrook State University. The 54.5% rate reflects the high overhead associated with maintaining CICS’s specialized infrastructure, including the coastal sediment flume, moored instrument inventory (ADCPs, pressure sensors, turbidity loggers), and access to shared high-performance computing resources. It also accounts for the administrative support required to manage CICS’s annual research expenditure of approximately $9.4 million across 41 research staff and 28 graduate students.
+## Signatories
 
-### 4. Limitations and Exceptions
+This Agreement is executed by the authorized representatives of CICS and Alderbrook State University, confirming their commitment to fiscal responsibility and regulatory compliance.
 
-No indirect costs may be charged at a rate higher than the negotiated rate without prior written approval from the cognizant federal agency. If a specific sponsor imposes a cap on indirect costs that is lower than the negotiated rate, CICS must bear the difference as institutional contribution; this cost cannot be shifted to other federal awards.
+Dr. Halvard Mensing
+Director, Calderwick Institute for Coastal Systems
 
-The rates specified in this agreement are binding for FY2026. CICS will submit its annual indirect cost rate proposal in accordance with federal timelines to negotiate rates for subsequent fiscal years. Any changes to the organizational unit, major facilities, or significant cost structure may necessitate an immediate renegotiation of these rates.
-
-### 5. Certification and Approval
-
-This agreement has been reviewed and approved by the authorized representatives of CICS and the cognizant federal agency. By issuing this document, CICS certifies that the rates are derived from accurate financial records and comply with applicable federal cost principles.
-
-**For Calderwick Institute for Coastal Systems:**
-
-*Beatrix Okonjo-Hale*
+Beatrix Okonjo-Hale
 Director of Research Administration
-Calderwick Institute for Coastal Systems
-Date: September 19, 2026
-
-**For the Cognizant Federal Agency:**
-
-*Dr. Alan P. Thorne*
-Senior Grants Management Specialist
-Office of Naval Research
-Date: October 5, 2026

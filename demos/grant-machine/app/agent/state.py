@@ -79,6 +79,12 @@ class ProposedOpportunity:
     fit_rationale: str = ""
     citations: list[str] = field(default_factory=list)
     confidence: str = "medium"  # high | medium | low
+    # Which of the institution's own projects, priorities or needs this would serve, in
+    # the agent's words -- the "why us" a research office reads first.
+    aligned_with: list[str] = field(default_factory=list)
+    announcement_url: str = ""
+    award_ceiling: str = ""
+    cost_sharing: bool | None = None
     concerns: list[str] = field(default_factory=list)
 
 

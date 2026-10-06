@@ -5,66 +5,34 @@ doc_type: md
 date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: fc83c04a9c4cb8a28fdc7f1dac8a65c84226a837aab4a3543d8628f8edc012b0
+seed_sha256: 7d9981293c97085141c474296487cb2841330da8fd0e74742d170279455a55c2
 ---
 ## Shared Research Infrastructure Inventory
 
-The Sablecreek State University System leverages a distributed network of specialized instrumentation and analytical facilities to support its research mission across precision agriculture, rural health, and energy systems. This inventory details the current state of shared resources, their geographic distribution among the four member campuses, access protocols, and the mechanisms for scheduling and cost recovery. The following assessment reflects the baseline infrastructure available to support the proposed *Shared Sensing Infrastructure for Working Lands Across the System* (SSI) project, while acknowledging historical limitations identified in prior EPSCoR awards.
+The Sablecreek State University System operates a robust, interconnected network of research facilities designed to support the unique agricultural and technical needs of the Northern plains region. With an annual research expenditure of $96,000,000 and a total system enrollment of 47,500 students, the institution maintains four distinct campuses that serve as hubs for scientific inquiry and technological development. This inventory outlines the current state of shared instrumentation and facilities, detailing their distribution, access protocols, and operational frameworks across the system.
 
-### Inventory of Core Instrumentation and Facilities
+### Campus Distribution and Facility Overview
 
-The system’s research capacity is anchored by six major shared instruments deployed under the previous Statewide Research Infrastructure for Precision Agriculture award. These assets are distributed unevenly across the campus network, with significant concentration at specific sites.
+The physical infrastructure is distributed across the four member institutions: Sablecreek State University — Harlow Bend, Sablecreek State University — Pellamy, Sablecreek State Polytechnic — Grier Falls, and Sablecreek Community and Technical College — Ondrak. The system’s previous initiative, *Statewide Research Infrastructure for Precision Agriculture* (SSUS-FICT-EPSCOR-2021), successfully deployed six shared instruments across three of these campuses between 2021 and 2026. These prior deployments engaged 47 faculty members and supported 22 graduate students, laying the groundwork for the expanded access proposed under the new *Shared Sensing Infrastructure for Working Lands Across the System* (SSI) project.
 
-**1. High-Throughput Soil Spectroscopy Platform**
-*   **Location:** Sablecreek State University — Harlow Bend
-*   **Description:** Near-infrared spectroscopy (NIRS) array capable of rapid soil nutrient profiling for working lands.
-*   **Access:** Open to all four campuses via the system-wide research portal. Priority scheduling is granted to faculty engaged in precision agriculture initiatives.
-*   **Limitations:** Access is currently limited by a single certified operator based at Harlow Bend. Remote usage requires prior training certification, which has been completed by 12 faculty members across three campuses.
+Currently, high-capability sensing equipment is primarily concentrated at Sablecreek State University — Harlow Bend and Sablecreek State Polytechnic — Grier Falls. Harlow Bend hosts the central analytical core, while Grier Falls specializes in field-deployable sensor arrays. Pellamy provides supporting computational resources, and Ondrak offers specialized training facilities for undergraduate and technical staff. While all four campuses contribute to the system’s research ecosystem, access to specific high-value instrumentation is not uniformly distributed due to physical location and capacity constraints.
 
-**2. Drone-Based Multispectral Imaging Suite**
-*   **Location:** Sablecreek State Polytechnic — Grier Falls
-*   **Description:** Fleet of fixed-wing and rotary drones equipped with multispectral and thermal sensors for crop health monitoring.
-*   **Access:** Managed by the Campus Research Lead at Grier Falls. All campuses may request flights, but weather-dependent operations and limited pilot availability create a booking backlog during peak growing seasons (April–September).
-*   **Limitations:** The current fleet lacks integrated LiDAR capabilities, which restricts vertical biomass analysis. This gap is a primary driver for the SSI proposal’s requested upgrades.
+### Access Protocols and Limitations
 
-**3. Portable Soil Moisture and Salinity Mapping Kit**
-*   **Location:** Split between Harlow Bend and Grier Falls (two units each)
-*   **Description:** Ground-penetrating radar systems for real-time subsurface water table analysis.
-*   **Access:** Available for loan to any campus researcher with a approved field study protocol. Usage is tracked via a centralized checkout system.
+Access to shared instruments is governed by a tiered protocol designed to prioritize system-wide equity while maintaining operational efficiency. All faculty and graduate students within the Sablecreek System are eligible to request time on shared facilities. However, access to certain specialized instruments is limited by physical capacity and technical complexity. For instance, the high-resolution spectrometry units at Harlow Bend are restricted to scheduled blocks to prevent scheduling conflicts, whereas field sensors deployed across Grier Falls’ agricultural plots operate on a continuous monitoring basis accessible via remote data portals.
 
-**4. Rural Health Telemedicine Simulation Lab**
-*   **Location:** Sablecreek State University — Pellamy
-*   **Description:** High-fidelity simulation environment for testing rural health delivery models.
-*   **Access:** Primarily dedicated to the College of Nursing and Public Health at Pellamy. Limited cross-campus access is available during off-peak hours, but no formal subaward structure currently supports cross-campus utilization for this specific asset.
-
-**5. Energy Systems Test Bench**
-*   **Location:** Sablecreek State Polytechnic — Grier Falls
-*   **Description:** Grid-tied microgrid testing facility for renewable energy integration studies.
-*   **Access:** Restricted to engineering and physics faculty due to high-voltage safety requirements. External users require a special safety clearance process managed by the Department of Engineering.
-
-**6. Data Analytics Workstation Cluster**
-*   **Location:** Distributed across all four campuses, with primary servers at Harlow Bend.
-*   **Description:** High-performance computing nodes for genomic and climate modeling data processing.
-*   **Access:** Network-accessible to all system researchers. Login quotas are enforced per campus to prevent resource exhaustion.
+External users from non-member institutions may access facilities only if they do not displace internal Sablecreek System users and if the usage aligns with the facility’s primary mission of supporting working lands research. Requests from external partners, such as the Northern Plains Agricultural Commission, are evaluated on a case-by-case basis. The Commission has already demonstrated its commitment to this infrastructure through a formal letter of support dated August 26, 2026, referencing the SSI project.
 
 ### Scheduling and Recharging Mechanisms
 
-Usage of shared instrumentation is governed by a hybrid model combining free access for internal cross-campus research and fee-based recharging for high-intensity or specialized services.
+Usage of shared instrumentation is managed through a centralized digital scheduling platform overseen by the System Director of Sponsored Programs, Delphine Okonkwo-Barr. This platform allows users to view real-time availability, book time slots, and upload preliminary data for quality assurance checks before full access is granted. The system employs a "recharging" model to ensure financial sustainability and fair usage distribution.
 
-**Scheduling Protocol:**
-All major instruments are integrated into the *Sablecreek Shared Research Portal*. Researchers must submit a request detailing their experimental design, estimated instrument time, and data management plan. Requests are reviewed by the respective Campus Research Lead to ensure alignment with institutional priorities. For instruments located at Grier Falls, such as the Drone Suite, scheduling is coordinated directly through the Co-PI, Dr. Marlowe Sandoval-Teague, who manages pilot availability.
+Each campus operates under a internal cost-recovery framework where units of usage are charged against departmental research budgets. The fringe rate agreement for the current fiscal year (2026) stands at 30.4%, as documented in *ssus-rate-agreement-fy2026*, and indirect costs are calculated at 47.0% on modified total direct costs (MTDC). These rates are applied to all external and inter-campus transactions to ensure that the maintenance, calibration, and personnel costs associated with instrument uptime are adequately covered.
 
-**Recharging and Cost Recovery:**
-*   **Internal Cross-Campus Use:** Researchers from participating campuses are charged a reduced internal rate (typically 50% of external market value) to encourage collaboration. These charges are processed through the system’s inter-campus settlement account.
-*   **External/Non-Subawarded Use:** Full cost recovery applies, including fringe benefits and indirect costs. The current budget draft proposes a fringe rate of 28.0%; however, researchers must note that the Negotiated Indirect Cost and Fringe Benefit Rate Agreement FY2026 mandates a fringe benefit rate of **30.4%** and an on-campus organized research indirect cost rate of **47.0%** of modified total direct cost (MTDC). Any budget deviation from these rates is non-compliant and will be corrected during negotiation.
-*   **Maintenance Reserves:** 15% of all recharged fees are retained in a central maintenance fund to cover calibration, repairs, and eventual replacement of assets.
+Under the proposed SSI project, which spans four years from September 1, 2027, to August 31, 2031, the recharging structure will be expanded to include new sensor networks. The system has committed a cost share of $250,000 to support this expansion, ensuring that campus-level contributions match the federal investment. The budget summary for the first year requests $2,808,568, with subsequent years requesting $2,397,938, $2,199,997, and $2,238,370 respectively, totaling $9,644,873 over the project period.
 
-### Access Limitations and Infrastructure Gaps
+### Governance and Advisory Oversight
 
-Despite the deployment of six shared instruments under the prior award, significant access barriers remain. As documented in the final report for the Statewide Research Infrastructure for Precision Agriculture (SSUS-FICT-EPSCOR-2021), only three of the four campuses actively participated in leveraging these resources. Specifically, **Sablecreek Community and Technical College — Ondrak** did not participate due to a lack of dedicated technical staff to operate and maintain the instruments.
+The administration of this shared infrastructure is guided by a system-wide advisory board comprising representatives from each campus. Key leadership includes Dr. Ingrid Velásquez-Moor, Chancellor of the Sablecreek System, and Dr. Augustin Rieckhoff, System Vice Chancellor for Research, who provide strategic oversight. Day-to-day operational coordination at the Grier Falls campus is managed by Dr. Marlowe Sandoval-Teague, Campus Research Lead.
 
-Furthermore, the distribution of assets is skewed toward Harlow Bend and Grier Falls. Pellamy’s infrastructure is largely siloed within its own college units, and Ondrak has no major shared instrumentation on-site. This imbalance limits the system-wide impact of current investments. The SSI project aims to address these gaps by deploying additional sensing nodes to Ondrak and enhancing interoperability between existing platforms, ensuring that all four campuses can contribute to and benefit from the shared infrastructure.
-
-### Conclusion
-
-The current inventory provides a robust but uneven foundation for working lands research. While the six deployed instruments have supported 47 faculty members and 22 graduate students, the lack of universal access and the concentration of high-value assets in two locations highlight the need for the equitable distribution proposed in the SSI project. Successful utilization of this infrastructure requires strict adherence to the negotiated fringe and indirect cost rates, as well as proactive engagement from all four campuses to maximize return on investment.
+Letters of commitment from Harlow Bend (dated August 7, 2026) and Grier Falls (dated August 15, 2026) confirm their institutional backing for the SSI project. These documents affirm that the necessary space, utilities, and administrative support will be provided to facilitate the integration of new sensing technologies into the existing inventory. The evaluation of this infrastructure’s impact will be conducted by Ridgeline Systems Evaluation, led by Dr. Theodora Vasquez-Lund, ensuring that the system meets its goals of enhancing research capacity and fostering collaboration across the Northern plains region.

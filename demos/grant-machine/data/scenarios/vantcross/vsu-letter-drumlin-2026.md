@@ -2,7 +2,7 @@
 doc_id: vsu-letter-drumlin-2026
 title: Letter of Collaboration — Drumlin Analytical Institute
 doc_type: md
-date: '2026-09-21'
+date: '2026-08-22'
 synthetic: true
 generator: generate_vault.py
 seed_sha256: ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887

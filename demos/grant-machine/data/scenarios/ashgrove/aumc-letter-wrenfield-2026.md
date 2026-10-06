@@ -2,10 +2,10 @@
 doc_id: aumc-letter-wrenfield-2026
 title: Letter of Collaboration — Wrenfield Regional Hospital
 doc_type: md
-date: '2026-09-21'
+date: '2026-08-09'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc
+seed_sha256: 35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a
 ---
 ## Letter of Collaboration
 
@@ -15,26 +15,36 @@ seed_sha256: fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc
 Dr. Saoirse Achterberg
 Associate Professor of Pulmonary and Critical Care Medicine
 Ashgrove University Medical Center
-Office of Clinical Research Administration
+Mid-Atlantic Region
 
-**Re:** Commitment to Participate in the Proposed Study: *Stepped Mobilization and Sedation Minimization in Critical Illness (SMSM)*
+**From:**
+The Office of Clinical Research Administration
+Wrenfield Regional Hospital
 
-Wrenfield Regional Hospital is pleased to confirm its commitment to serve as an active participating site for the proposed clinical trial, *Stepped Mobilization and Sedation Minimization in Critical Illness (SMSM)*, led by Dr. Achterberg at Ashgrove University Medical Center. We recognize the critical importance of this investigation into early mobilization protocols for critically ill patients and are eager to contribute our institutional resources to ensure the study’s success.
+**Re:** Commitment to Participation in the Proposed Trial: Stepped Mobilization and Sedation Minimization in Critical Illness (SMSM)
 
-**Site Activation and Infrastructure**
-Wrenfield Regional Hospital has initiated the site activation process immediately upon receipt of the final protocol and budget justification. Our Institutional Review Board (IRB) submission was filed on August 15, 2026, and we anticipate approval within the standard 30-day review cycle. We confirm that our intensive care unit possesses the necessary physical infrastructure, including adequate bed space for early mobilization activities and access to the required respiratory therapy equipment, to support the intervention arms of this study without disruption to routine patient care.
+This letter serves to formally confirm Wrenfield Regional Hospital’s commitment to serve as an active participating site for the proposed NIH Research Project Grant (Parent R01 Clinical Trial Required), solicitation PA-25-305. We have reviewed the study protocol, budget justification, and operational requirements for the SMSM project and are pleased to offer our full institutional support for site activation and clinical trial execution.
 
-**Local Coordinator Support**
-To ensure rigorous protocol adherence and data integrity, Wrenfield Regional Hospital will assign a dedicated Clinical Research Coordinator, Ms. Elena Rostova, RN, BSN, to oversee all study-related activities at our site. Ms. Rostova has extensive experience in critical care trials and will be supported by two part-time research assistants who have already completed the required Good Clinical Practice (GCP) training. We commit to providing full access to electronic health record systems for data extraction and maintaining a dedicated secure file for source documentation, ensuring compliance with all regulatory and audit requirements established by Ashgrove University Medical Center and the study sponsor.
+### Site Activation and Infrastructure
 
-**Projected Enrolment**
-Based on our historical volume of mechanically ventilated patients in the adult intensive care unit and preliminary screening assessments conducted by our ICU medical staff, we project an enrolment capacity of 24 participants over the three-year study period. This projection assumes a screening-to-consent ratio of approximately 3:1, consistent with similar trials in our region. We are confident in our ability to meet this target given our current patient acuity levels and the availability of attending physicians who have expressed strong interest in participating as sub-investigators.
+Wrenfield Regional Hospital is prepared to activate as a participating site immediately upon grant award notification, with an anticipated start date of July 1, 2027, aligning with the proposed project timeline. Our facility possesses the necessary critical care infrastructure, including intensive care unit beds and specialized respiratory therapy staff, to support the rigorous monitoring requirements of the Stepped Mobilization and Sedation Minimization protocol. We confirm that our institutional review board (IRB) has the capacity to expedite the initial ethics review process to ensure no delays in patient recruitment relative to the project start date.
 
-**Collaboration and Communication**
-Wrenfield Regional Hospital agrees to participate in all scheduled site initiation visits, interim monitoring calls, and final study close-out procedures. We will adhere strictly to the data management plan outlined by Dr. Vikram Ostrowski-Baird’s biostatistics unit, ensuring timely and accurate submission of case report forms. We view this collaboration as a vital opportunity to advance critical care standards and are committed to maintaining open lines of communication with the Ashgrove University Medical Center team throughout the trial’s duration.
+### Local Coordination and Personnel Support
+
+To ensure seamless integration with Ashgrove University Medical Center’s lead investigators, specifically Dr. Saoirse Achterberg and Co-Principal Investigator Dr. Vikram Ostrowski-Baird, Wrenfield Regional Hospital will assign a dedicated local clinical coordinator. This individual will be responsible for daily protocol adherence, data entry into the centralized electronic data capture system, and liaison with the Harbrace Clinical Monitoring team led by Dr. Ilse Nakagawa-Reilly. We commit to providing regular progress reports and facilitating remote monitoring visits as required by the grant terms.
+
+### Projected Enrolment
+
+Based on our current patient volume in the pulmonary and critical care divisions, Wrenfield Regional Hospital projects an enrolment of **35 eligible participants** over the five-year duration of the SMSM trial. This contribution is consistent with the multi-site recruitment strategy outlined in the application, supporting the overall target of 450 participants across all seven planned sites. We anticipate beginning screening within the first three months of site activation and aim to reach our enrolment goal by mid-year 2031.
+
+### Institutional Commitment
+
+Wrenfield Regional Hospital affirms that it will provide all necessary administrative support, including access to medical records for audit purposes, and will adhere to the data safety monitoring plans established by the principal investigator. We recognize the importance of this study in advancing early mobilization protocols for mechanically ventilated patients, building upon prior successful collaborations such as the NIH NHLBI-funded project AUMC-FICT-R01-2021.
+
+We look forward to a productive partnership with Ashgrove University Medical Center and are confident that our combined efforts will yield significant clinical insights into sedation minimization strategies in critical illness.
 
 Sincerely,
 
-**Marcus T. Thorne, MD**
-Chief of Staff
+*Margaret Thorne*
+Director of Clinical Research Operations
 Wrenfield Regional Hospital

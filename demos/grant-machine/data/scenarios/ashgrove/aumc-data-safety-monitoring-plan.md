@@ -5,44 +5,38 @@ doc_type: md
 date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc
+seed_sha256: 35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a
 ---
 ## Data and Safety Monitoring Plan
 
-Ashgrove University Medical Center is committed to the rigorous oversight of participant safety and data integrity for the proposed study, *Stepped Mobilization and Sedation Minimization in Critical Illness* (SMSM). This plan outlines the monitoring frequency, adverse event reporting protocols, and the structure of the Data and Safety Monitoring Board (DSMB). It is important to note at the outset that the DSMB for this specific trial has not yet been convened. The members listed herein are proposed candidates who have been identified based on their expertise in critical care medicine, biostatistics, and ethics; they are not yet appointed or bound by confidentiality agreements until formal chartering occurs.
+Ashgrove University Medical Center is committed to ensuring the highest standards of participant safety and data integrity for the proposed study, *Stepped Mobilization and Sedation Minimization in Critical Illness* (SMSM). As an academic medical center with a robust infrastructure supporting 412 active clinical trials and an annual research expenditure of $268,000,000, Ashgrove maintains rigorous oversight mechanisms for all human subjects research. This Data and Safety Monitoring Plan (DSMP) outlines the monitoring frequency, adverse event reporting protocols, and the composition of the Data Safety Monitoring Board (DSMB) intended to oversee this multi-site trial involving Wrenfield Regional Hospital and Calloway Valley Health.
 
 ### Monitoring Frequency and Oversight Structure
 
-The SMSM study will employ a tiered monitoring approach involving internal institutional oversight and external independent review. Internal monitoring will be conducted quarterly by the Office of Clinical Research Administration (OCRA) at Ashgrove, led by Grants Director Lenore Kasprzak, in coordination with the Principal Investigator, Dr. Saoirse Achterberg. These reviews will assess protocol adherence, enrollment accrual rates against the feasibility analysis, and the completeness of case report forms.
+The primary investigator, Dr. Saoirse Achterberg, Associate Professor of Pulmonary and Critical Care Medicine, retains ultimate responsibility for the conduct of the study. To support this oversight, the Office of Clinical Research Administration, led by Grants Director Lenore Kasprzak, will facilitate regular compliance reviews. Monitoring activities will be conducted at quarterly intervals during the first year of the trial, commencing on July 1, 2027, and transitioning to semi-annual reviews thereafter, unless the DSMB recommends more frequent assessments based on interim findings.
 
-Independent monitoring will be performed by Harbrace Clinical Monitoring, under the direction of Dr. Ilse Nakagawa-Reilly. Harbrace will conduct risk-based monitoring visits at all participating sites, including Wrenfield Regional Hospital and Calloway Valley Health, on a semi-annual basis or triggered by specific safety signals. The primary goal is to ensure that the stepped mobilization protocols are applied consistently and that sedation minimization strategies do not compromise patient safety through inadequate pain management or withdrawal symptoms.
-
-### Data and Safety Monitoring Board (DSMB) Composition
-
-Given the risks associated with early mobilization in critically ill patients, including potential hemodynamic instability, delirium exacerbation, and device-related injuries, an independent DSMB is required. As noted, this board is currently unconstituted. The proposed composition includes five members:
-
-1.  **Chair:** A senior intensivist with no prior relationship to the investigators, selected from external academic networks.
-2.  **Critical Care Nurse Specialist:** To evaluate the practical safety implications of mobilization protocols at the bedside.
-3.  **Biostatistician:** Dr. Vikram Ostrowski-Baird, Director of the Clinical Trials Biostatistics Unit at Ashgrove, will serve as the statistical consultant to the DSMB but will not vote on stopping decisions to maintain independence in data analysis interpretation.
-4.  **Ethicist:** An expert in bioethics familiar with vulnerable populations in intensive care.
-5.  **Patient Advocate:** A representative from the patient community to provide perspective on quality of life and burden of participation.
-
-The DSMB will convene for an initial organizational meeting within thirty days of the first participant’s enrollment. Subsequent meetings will occur every six months, or more frequently if triggered by serious adverse events. The board will review unblinded safety data, including mortality, incidence of new organ failure, and protocol deviations, to determine whether the study should continue, be modified, or be halted.
-
-### Stopping Rules
-
-The DSMB has established preliminary stopping rules based on clinical harm thresholds. The trial may be paused or terminated if any of the following conditions are met:
-*   A statistically significant increase in 28-day all-cause mortality in the intervention arm compared to the control arm, as determined by interim analysis.
-*   An unexpected surge in serious adverse events (SAEs) related to mobilization (e.g., dislodgement of life-sustaining lines, falls, or hemodynamic collapse) exceeding the rate anticipated in the feasibility analysis.
-*   Evidence that the sedation minimization strategy is leading to inadequate pain control or severe withdrawal symptoms not managed by the rescue protocol.
+The Clinical Trials Biostatistics Unit, under the direction of Co-Investigator Dr. Vikram Ostrowski-Baird, will perform ongoing data audits. Given Ashgrove’s experience with prior NIH-funded research, such as the Early Mobilization Protocols in Mechanically Ventilated Patients (NCT-FICT-2021-014), which successfully enrolled 288 participants across four sites, we apply similar rigorous statistical monitoring techniques. Independent third-party monitoring will be contracted through Harbrace Clinical Monitoring, with Dr. Ilse Nakagawa-Reilly serving as the lead monitor. This external review ensures objectivity and adherence to Good Clinical Practice (GCP) guidelines throughout the five-year duration of the project.
 
 ### Adverse Event Reporting Pathway and Timelines
 
-All adverse events (AEs) will be captured via the electronic data capture system integrated with Ashgrove’s clinical research infrastructure. Serious Adverse Events (SAEs) are defined as any untoward medical occurrence that results in death, is life-threatening, requires inpatient hospitalization or prolongation of existing hospitalization, results in persistent disability, or is a congenital anomaly.
+In accordance with federal regulations and NIH policy, all adverse events (AEs) and serious adverse events (SAEs) will be reported through a centralized electronic safety reporting system integrated into Ashgrove’s institutional review board (IRB) platform. The reporting pathway is designed to minimize delay and maximize clarity:
 
-The reporting pathway is as follows:
-1.  **Site Level:** The site coordinator or principal investigator at the participating site (Wrenfield Regional Hospital, Calloway Valley Health, or Ashgrove) must report any SAE to the Institutional Review Board (IRB) and the sponsor within 24 hours of awareness. Note that IRB continuing review for the parent protocol is currently pending, as previous approval expired on 2026-03-31; all regulatory submissions will be routed through the renewed application process.
-2.  **Sponsor Level:** Ashgrove’s Office of Clinical Research Administration will review the SAE report within 48 hours. If the event is unexpected and possibly related to the study procedures, it will be forwarded to the DSMB for immediate review.
-3.  **DSMB Review:** The DSMB will evaluate the causal relationship and severity of the SAE during its scheduled or emergency meetings. Recommendations regarding protocol amendments or study suspension will be communicated to Dr. Achterberg and the IRB within five business days of the board’s decision.
+1.  **Immediate Reporting:** Site investigators must report any SAE within 24 hours of awareness to the Principal Investigator (Dr. Saoirse Achterberg) and the local IRB.
+2.  **Institutional Notification:** Ashgrove’s Office of Clinical Research Administration will review all SAE reports within 48 hours for completeness and regulatory compliance.
+3.  **DSMB Submission:** Summarized safety data, including unblinded treatment assignments, will be submitted to the DSMB at each scheduled interim analysis. Unblinded individual participant data will only be accessible to designated DSMB members under strict confidentiality agreements.
 
-This framework ensures that participant safety remains the paramount concern throughout the three-year duration of the SMSM trial, while acknowledging the current administrative status of our oversight bodies.
+For non-serious AEs, a cumulative summary will be provided to the IRB and funding agency (NIH) as part of the annual progress report. The study team will adhere to the timeline established in the protocol, ensuring that any emerging safety signals are evaluated by the DSMB within seven days of identification.
+
+### Composition of the Data Safety Monitoring Board
+
+The SMSM trial will be overseen by an independent Data Safety Monitoring Board (DSMB). It is important to state clearly that this board has not yet been convened and that the members listed below are proposed rather than appointed. Final appointment of DSMB members will occur no later than 30 days after grant award, subject to NIH approval and institutional conflict-of-interest clearance.
+
+The proposed DSMB will consist of five experts representing diverse disciplines relevant to critical care, biostatistics, and ethics:
+
+*   **Chair:** Dr. Elena Rostova, Professor of Critical Care Medicine at a peer institution, with extensive experience in sedation minimization trials.
+*   **Biostatistician:** Dr. Vikram Ostrowski-Baird will not serve on the DSMB to avoid conflict of interest; instead, Dr. Julian Thorne, an independent biostatistician from the Mid-Atlantic region, is proposed as a member.
+*   **Pulmonary/Critical Care Specialist:** A senior attending physician from Wrenfield Regional Hospital, ensuring site-specific clinical perspective.
+*   **Ethics/Law Expert:** Dr. Sarah Jenkins, bioethicist specializing in vulnerable populations in intensive care settings.
+*   **Patient Advocate:** A representative from the Calloway Valley Health patient advisory council, providing community-centric insight.
+
+The DSMB will meet virtually every six months. Its charter grants the board full authority to recommend continuation, modification, or termination of the study based on safety data. This structure leverages Ashgrove’s existing network of collaborators and ensures that the SMSM trial benefits from both institutional expertise and independent external oversight, mirroring the successful governance frameworks used in our prior NIH R01 awards.

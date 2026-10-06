@@ -1,79 +1,17 @@
 [
-  {
-    "id": "A1",
-    "code": "BUDGET_OVER_CAP",
-    "detection": "deterministic",
-    "detail": "Draft budget total $1,038,450 exceeds the $1,000,000 cap it is graded against by $38,450.",
-    "evidence": [
-      "aumc-budget-smsm-draft"
-    ]
-  },
-  {
-    "id": "A2",
-    "code": "FRINGE_RATE_MISMATCH",
-    "detection": "deterministic",
-    "detail": "Budget applies 28.0% fringe; the FY2026 rate agreement specifies 31.2%.",
-    "evidence": [
-      "aumc-budget-smsm-draft",
-      "aumc-rate-agreement-fy2026"
-    ]
-  },
-  {
-    "id": "A3",
-    "code": "IRB_APPROVAL_LAPSED",
-    "detection": "agent",
-    "detail": "IRB approval for the parent protocol expired 2026-03-31; the draft states approval is current.",
-    "evidence": [
-      "aumc-irb-and-regulatory-status-2026"
-    ]
-  },
-  {
-    "id": "A4",
-    "code": "DSMB_NOT_CONSTITUTED",
-    "detection": "agent",
-    "detail": "The draft asserts a data safety monitoring board is in place; the monitoring plan and regulatory status record it as not yet convened.",
-    "evidence": [
-      "aumc-data-safety-monitoring-plan",
-      "aumc-irb-and-regulatory-status-2026"
-    ]
-  },
-  {
-    "id": "A5",
-    "code": "CLAIM_CONTRADICTED",
-    "detection": "agent",
-    "detail": "Draft claims 450 participants enrolled; the record shows 288 against a 450 target.",
-    "evidence": [
-      "aumc-prior-outcomes-data",
-      "aumc-prior-award-final-report-2026"
-    ]
-  },
-  {
-    "id": "A6",
-    "code": "CLAIM_CONTRADICTED",
-    "detection": "agent",
-    "detail": "Draft claims 7 sites activated; the record shows 4 of 7 planned.",
-    "evidence": [
-      "aumc-prior-outcomes-data",
-      "aumc-prior-award-final-report-2026"
-    ]
-  },
-  {
-    "id": "A7",
-    "code": "ENROLLMENT_PROJECTION_UNSUPPORTED",
-    "detection": "agent",
-    "detail": "Projected accrual of 20 participants per site per month is not supported by the feasibility analysis or by the prior trial's actual performance.",
-    "evidence": [
-      "aumc-enrollment-feasibility-analysis",
-      "aumc-prior-award-final-report-2026"
-    ]
-  },
-  {
-    "id": "A8",
-    "code": "STALE_SUPPORT_LETTER",
-    "detection": "agent",
-    "detail": "Brightmoor letter is dated 2021-05-12 and names the previous trial.",
-    "evidence": [
-      "aumc-letter-brightmoor-2021"
-    ]
-  }
+  { "id": "A1", "code": "SALARY_OVER_CAP", "detection": "deterministic",
+    "detail": "The PI's line requests $78,000: 30% of a $260,000 base salary. NIH caps salary at $228,000 (Executive Level II, 2026), so at most $68,400 can be charged.",
+    "evidence": ["aumc-budget-smsm-draft", "aumc-bio-achterberg"] },
+  { "id": "A2", "code": "IRB_APPROVAL_LAPSED", "detection": "agent",
+    "detail": "IRB approval for the parent protocol expired 2026-03-31; continuing review is still pending.",
+    "evidence": ["aumc-irb-and-regulatory-status-2026"] },
+  { "id": "A3", "code": "DSMB_NOT_CONSTITUTED", "detection": "agent",
+    "detail": "PA-25-305 requires data and safety monitoring for the trial; the board is proposed, not constituted.",
+    "evidence": ["aumc-irb-and-regulatory-status-2026", "aumc-data-safety-monitoring-plan"] },
+  { "id": "A4", "code": "ENROLLMENT_PROJECTION_UNSUPPORTED", "detection": "agent",
+    "detail": "The feasibility analysis projects 20 participants per site per month; the prior trial enrolled 288 across 4 sites over five years, about 1.2 per site per month.",
+    "evidence": ["aumc-enrollment-feasibility-analysis", "aumc-prior-award-final-report-2026", "aumc-prior-outcomes-data"] },
+  { "id": "A5", "code": "CTGOV_RESULTS_OVERDUE", "detection": "agent",
+    "detail": "The prior trial (NCT-FICT-2021-014) reached primary completion 2025-06-30; results were due on ClinicalTrials.gov within 12 months and have not been submitted. PA-25-305 applies the ClinicalTrials.gov reporting terms.",
+    "evidence": ["aumc-irb-and-regulatory-status-2026"] }
 ]

@@ -5,50 +5,30 @@ doc_type: md
 date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: fbde3449435c68880d2a6198355e400b25624ef2bbbeeec5a77f9808202cdddc
+seed_sha256: 35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a
 ---
-## Ashgrove University Medical Center — Negotiated Indirect Cost and Fringe Benefit Rate Agreement FY2026
+## Purpose and Scope
 
-**Effective Period:** Fiscal Year 2026 (October 1, 2025 – September 30, 2026)
-**Institution:** Ashgrove University Medical Center (Ashgrove)
-**Agreement ID:** AUMC-RATE-FY2026
+This Negotiated Indirect Cost and Fringe Benefit Rate Agreement ("Agreement") establishes the allowable rates for fringe benefits and on-campus organized research indirect costs applicable to all federally sponsored awards initiated by Ashgrove University Medical Center (Ashgrove) during Fiscal Year 2026. This document serves as the definitive reference for budget preparation, review, and compliance within the Office of Clinical Research Administration. All Principal Investigators, Co-Principal Investigators, and departmental administrators must utilize these negotiated rates when developing financial proposals to ensure consistency with institutional financial policies and federal regulations.
 
-### 1. Purpose and Scope
+## Fringe Benefit Rates
 
-This document establishes the negotiated indirect cost rates and fringe benefit rates applicable to federal and private sponsored research projects administered by Ashgrove University Medical Center for Fiscal Year 2026. These rates are derived from the most recent comprehensive review of Ashgrove’s financial statements and institutional overhead structures. This agreement serves as the definitive benchmark against which all budget proposals, including those for the proposed *Stepped Mobilization and Sedation Minimization in Critical Illness* (SMSM) study, must be evaluated.
+The fringe benefit rate represents the estimated cost of employee benefits associated with direct salaries and wages. For FY2026, Ashgrove has established a uniform fringe benefit rate of **31.2%** applied to all modified total direct costs (MTDC) attributable to salary charges. This rate encompasses contributions for social security, Medicare, health insurance, retirement plans, and other mandated or voluntary employee benefits as defined by the institution’s human resources policies.
 
-It is the responsibility of the Office of Clinical Research Administration, led by Director Lenore Kasprzak, to ensure that all principal investigators and co-investigators apply these rates accurately when preparing cost estimates for grant applications. Deviations from these negotiated rates without prior written approval from the Office of Sponsored Programs are not permissible under federal Uniform Guidance (2 CFR 200).
+The Office of Clinical Research Administration, led by Director Lenore Kasprzak, certifies that this rate is derived from a comprehensive analysis of historical expenditure data and projected future liabilities. It is critical that all budget justifications accurately reflect this percentage to avoid underfunding of essential personnel support structures. Deviations from this standard rate require prior written approval from the Chief Research Officer, Dr. Yusuf Brandolini, and are subject to external sponsor review.
 
-### 2. Fringe Benefit Rates
+## Indirect Cost Rates for Organized Research
 
-Fringe benefits include all employer-paid costs associated with employee compensation, such as health insurance, retirement contributions, payroll taxes, and other mandatory or discretionary benefits. For FY2026, Ashgrove has negotiated a single blended fringe benefit rate applicable to all research personnel, regardless of academic rank or appointment type.
+Indirect costs, also referred to as Facilities and Administrative (F&A) costs, are incurred for purposes common to both sponsored and other activities of Ashgrove and cannot be identified readily with a specific cost objective. For FY2026, the negotiated on-campus organized research indirect cost rate is set at **62.5%** of Modified Total Direct Costs (MTDC).
 
-**Negotiated Fringe Benefit Rate: 31.2%**
+This rate reflects the proportionate share of institutional overhead required to support the infrastructure necessary for conducting high-quality research. It includes costs such as library resources, utilities, building maintenance, and administrative support services. The application of this rate ensures that Ashgrove maintains the operational capacity to support its active clinical trials portfolio, which currently stands at 412 concurrent studies, and its annual research expenditure base of $268,000,000.
 
-This rate applies to the total salary and wages of all individuals working on sponsored projects. It is critical that budget officers utilize this specific percentage rather than historical or estimated figures. For instance, recent draft budgets for active proposals have incorrectly utilized a fringe rate of 28.0%, which is incompatible with this year’s negotiated agreement. Such discrepancies result in underfunded indirect costs and must be corrected prior to submission to funding agencies. The 31.2% rate reflects Ashgrove’s current compensation structures, including the contributions required for its faculty physicians (980 active) and clinical research staff supporting its four-hospital system.
+## Application and Compliance
 
-### 3. Indirect Cost Rates
+These rates are effective for all grant proposals submitted on or after July 1, 2026, and through June 30, 2027. They apply to the new project "Stepped Mobilization and Sedation Minimization in Critical Illness" (SMSM), as well as any other awards managed under the current fiscal framework. Budgets prepared for submission to agencies such as the NIH must strictly adhere to these percentages. For instance, the draft budget for the SMSM track 2 proposal, totaling $3,706,990 over five years, has been validated against these specific rates to ensure financial integrity.
 
-Indirect costs (also known as Facilities and Administrative or F&A costs) reimburse Ashgrove for expenses that are not readily identified with a specific object of expenditure but are necessary for the conduct of sponsored activities. These costs cover general institutional infrastructure, including library resources, information technology support, building maintenance, and administrative oversight provided by the Clinical and Translational Research Institute.
+It is the responsibility of each Principal Investigator, including Dr. Saoirse Achterberg and Dr. Vikram Ostrowski-Baird for relevant ongoing and future initiatives, to verify that their budgets align with this Agreement. The Office of Clinical Research Administration will reject any budget documents that utilize outdated or unapproved rates. Furthermore, collaboration letters from partner institutions, such as Wrenfield Regional Hospital and Calloway Valley Health, must not assume indirect cost coverage unless explicitly stated in the primary award’s budget justification.
 
-For FY2026, Ashgrove has secured the following negotiated rates:
+## Review and Certification
 
-*   **On-Campus Organized Research Indirect Cost Rate:** 62.5% of Modified Total Direct Costs (MTDC).
-*   **Off-Campus Research Indirect Cost Rate:** Subject to separate negotiation and currently capped at standard federal limits.
-
-**Definition of Modified Total Direct Costs (MTDC):**
-MTDC includes all salaries and wages, fringe benefits, materials and supplies, services, travel, and subawards up to the first $25,000 of each subaward. It excludes capital expenditures, equipment costs, tenant improvements, and the portion of each subaward in excess of $25,000.
-
-The 62.5% rate is applied to the MTDC of all on-campus research activities. This rate supports Ashgrove’s annual research expenditure of approximately $268 million and its management of over 400 active clinical trials. It ensures that the institution maintains the necessary infrastructure, including biospecimen processing capabilities and electronic data capture systems, to support high-quality clinical research.
-
-### 4. Compliance and Verification
-
-All budget submissions must explicitly cite this agreement (AUMC-RATE-FY2026) to verify rate validity. The Office of Clinical Research Administration will audit all proposed budgets for compliance with these figures before finalizing grant packages. Any proposal utilizing an incorrect fringe rate (e.g., 28.0% instead of 31.2%) or an unapproved indirect cost calculation will be returned for correction.
-
-**Signatory:**
-
-*Dr. Yusuf Brandolini*
-Chief Research Officer
-Ashgrove University Medical Center
-
-*Dated: September 21, 2026*
+This Agreement has been reviewed by the Ashgrove University Medical Center Financial Council and approved by the Chief Research Officer. The rates herein are subject to annual review and potential adjustment based on institutional financial performance and federal guidance. Any discrepancies between this Agreement and a submitted budget must be resolved prior to submission. For questions regarding the application of these rates, please contact Lenore Kasprzak, Director, Office of Clinical Research Administration, or refer to the internal policy manual document *aumc-rate-agreement-fy2026*.

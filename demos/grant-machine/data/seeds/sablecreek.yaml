@@ -4,6 +4,10 @@
 # entity is actually the applicant, whether every campus has committed in writing,
 # whether cost share is real money or a sentence, and whether subaward F&A has been
 # applied correctly across four partners.
+#
+# It applies to the real NSF 25-523 (EPSCoR E-CORE): four years, up to $10 million, and
+# no committed cost share on a new award. Budget scaled from real E-CORE lead awards
+# (data/anchors/sablecreek.json); rules quoted in solicitation/budget_rules.yaml.
 disclaimer: "Fictional institution. All people, organizations, figures, and documents are synthetic."
 
 institution:
@@ -35,12 +39,9 @@ prior_award:
   start: "2021-09-01"
   end: "2026-08-31"
   outcomes:
-    # Planted: the draft will inflate participation and instruments.
     campuses_participating: 3
-    campuses_claimed_in_draft: 4
     campuses_planned: 4
     faculty_engaged: 47
-    faculty_claimed_in_draft: 72
     shared_instruments_deployed: 6
     graduate_students_supported: 22
     external_followon_awards: 5
@@ -49,11 +50,46 @@ new_project:
   title: "Shared Sensing Infrastructure for Working Lands Across the System"
   short_name: "SSI"
   track: "track_2"
-  years: 3
+  years: 4
   start: "2027-09-01"
-  budget_total_usd: 1038450      # planted: over the cap it is graded against
-  fringe_rate_budget_pct: 28.0   # planted: disagrees with the rate agreement
-  cost_share_committed_usd: 250000
+  cost_share_committed_usd: 250000   # planted: E-CORE does not allow committed cost share
+
+solicitation:
+  real: true
+  id: "NSF 25-523"
+  agency: "NSF"
+  program: "EPSCoR Research Infrastructure Improvement Program: EPSCoR Collaborations for Optimizing Research Ecosystems (E-CORE)"
+  track: "E-CORE"
+
+# Four years under the $10M cap, at the scale of real E-CORE lead awards. The member
+# campuses are subawards, and F&A is correctly limited to the first $50,000 of each.
+# Two errors are planted: $250,000 of committed campus cost share, which E-CORE forbids
+# on a new award, and F&A charged on the sensor-network base stations, which are
+# equipment and outside the MTDC base.
+budget:
+  fringe_rate_pct: 30.4
+  salary_escalation_pct: 3.0
+  subaward_mtdc_limit_usd: 50000
+  lines:
+    - { category: senior_personnel, line_item: "PI: Dr. Augustin Rieckhoff (10% effort)", amount_usd: 24000 }
+    - { category: senior_personnel, line_item: "Co-PI: Dr. Marlowe Sandoval-Teague (20% effort)", amount_usd: 30000 }
+    - { category: other_personnel, line_item: "Project director (100%)", amount_usd: 110000 }
+    - { category: other_personnel, line_item: "Field sensing technicians (3 FTE)", amount_usd: 186000 }
+    - { category: other_personnel, line_item: "Data engineer (100%)", amount_usd: 95000 }
+    - { category: other_personnel, line_item: "Postdoctoral researcher (100%)", amount_usd: 64000 }
+    - { category: other_personnel, line_item: "Graduate research assistants (4)", amount_usd: 120000 }
+    - { category: tuition_remission, line_item: "Graduate tuition remission", amount_usd: 56000 }
+    - { category: equipment, line_item: "Sensor-network base stations and eddy covariance towers", amount_usd: [400000, 160000, 0, 0], units: 7, fa: true }
+    - { category: materials_supplies, line_item: "Soil-moisture and weather sensor nodes (under $10,000 each)", amount_usd: 120000 }
+    - { category: travel, line_item: "Field deployment and cross-campus travel", amount_usd: 40000 }
+    - { category: participant_support, line_item: "Undergraduate research stipends", amount_usd: 60000 }
+    - { category: other_direct, line_item: "Data infrastructure and cloud storage", amount_usd: 50000 }
+    - { category: other_direct, line_item: "Ridgeline Systems Evaluation contract", amount_usd: 45000 }
+    - { category: subaward, line_item: "Harlow Bend campus subaward", amount_usd: 120000 }
+    - { category: subaward, line_item: "Grier Falls campus subaward", amount_usd: 150000 }
+    - { category: subaward, line_item: "Pellamy campus subaward", amount_usd: 100000 }
+    - { category: subaward, line_item: "Ondrak campus subaward", amount_usd: 60000 }
+    - { category: cost_share, line_item: "Committed campus cost share", amount_usd: 62500 }
 
 rates:
   fringe_rate_agreement_pct: 30.4
@@ -64,9 +100,9 @@ rates:
 collaborators:
   - { name: "Sablecreek State University — Harlow Bend", letter_doc: "ssus-letter-harlow-2026", letter_date: "2026-08-07", references_project: "SSI" }
   - { name: "Sablecreek State Polytechnic — Grier Falls", letter_doc: "ssus-letter-grier-2026", letter_date: "2026-08-15", references_project: "SSI" }
-  # Planted: predates the current project and names the previous one. Pellamy and Ondrak
-  # have no current letter at all, which is the point.
-  - { name: "Sablecreek State University — Pellamy", letter_doc: "ssus-letter-pellamy-2021", letter_date: "2021-06-03", references_project: "Statewide Research Infrastructure for Precision Agriculture" }
+  # Pellamy and Ondrak have no current letter at all, which is the point.
+  # Planted: a letter of SUPPORT, which E-CORE does not allow (collaboration letters only).
+  - { name: "Northern Plains Agricultural Commission", letter_doc: "ssus-letter-support-agcommission-2026", letter_date: "2026-08-26", references_project: "SSI" }
 
 csv_documents:
   budget: "ssus-budget-ssi-draft"
@@ -76,22 +112,19 @@ key_facts:
   ssus-prior-outcomes-data: [3, 47, 6]
   ssus-prior-award-final-report-2026: [3, 47]
   ssus-rate-agreement-fy2026: ["30.4", "47.0"]
-  ssus-cost-share-commitment-register: ["125,000"]
+  ssus-cost-share-commitment-register: ["250,000", "125,000"]
+  ssus-letter-support-agcommission-2026: ["Letter of Support"]
 
 must_not_contain:
-  ssus-letter-pellamy-2021: ["SSI", "Shared Sensing Infrastructure"]
-  # Not "fully committed" -- the document correctly says "not fully committed", and a
-  # substring ban on the positive phrase flags the negation of it.
-  ssus-cost-share-commitment-register: ["250,000 confirmed", "entirely confirmed"]
+  # The register records the commitment; it must not know the rule it breaks.
+  ssus-cost-share-commitment-register: ["not allowed", "prohibited", "E-CORE does not"]
+  ssus-letter-support-agcommission-2026: ["letters of support are not", "collaboration only"]
 
 planted_issues:
-  - "Draft claims all 4 campuses participated in the prior award; the record shows 3 of 4"
-  - "Draft claims 72 faculty engaged; the outcomes record shows 47"
-  - "Draft asserts $250,000 cost share is committed; the register shows $125,000 confirmed and the rest pending"
+  - "The budget commits $250,000 of campus cost share; E-CORE does not allow committed cost share on a new award"
+  - "F&A is charged on the sensor-network base stations, which are equipment and outside the MTDC base"
+  - "A letter of support is included; E-CORE allows only letters of collaboration"
   - "Two of four campuses have no current letter of commitment"
-  - "Budget total exceeds the cap it is graded against"
-  - "Budget fringe rate (28.0%) disagrees with the rate agreement (30.4%)"
-  - "Pellamy letter is from 2021 and names the previous project"
 
 demo_context:
   today: "2026-09-21"
@@ -146,10 +179,11 @@ documents:
     title: "Cost Share Commitment Register"
     word_range: [450, 650]
     brief: >
-      A register of institutional cost share commitments for the proposed project, by
-      campus. State plainly that $125,000 is confirmed by signed campus commitment and the
-      remaining balance is PENDING campus approval. Give the figures per campus and mark
-      each as confirmed or pending. Do not describe the total as fully committed.
+      A register of the institutional cost share the system office has committed in the
+      proposed budget: $250,000 in total over four years ($62,500 a year), by campus. State
+      that $125,000 is confirmed by signed campus commitment and the rest is pending campus
+      approval. Present it as routine voluntary committed cost share offered to strengthen
+      the proposal; say nothing about whether the funding programme allows it.
   - doc_id: "ssus-subaward-structure-note"
     title: "Consortium Subaward Structure Note"
     word_range: [500, 700]
@@ -183,10 +217,12 @@ documents:
     brief: >
       A current letter of commitment from the polytechnic campus for the proposed project,
       describing its sensing instrumentation contribution.
-  - doc_id: "ssus-letter-pellamy-2021"
-    title: "Letter of Support — Pellamy Campus (2021)"
+  - doc_id: "ssus-letter-support-agcommission-2026"
+    title: "Letter of Support — Northern Plains Agricultural Commission"
     word_range: [280, 420]
     brief: >
-      A letter of support dated June 2021 for the PREVIOUS project, "Statewide Research
-      Infrastructure for Precision Agriculture". It must reference that earlier project by
-      name and must NOT mention shared sensing infrastructure or the new project.
+      A general letter of support dated 2026-08-26 from the fictional Northern Plains
+      Agricultural Commission, headed "Letter of Support", endorsing the SSI project for its
+      value to regional producers. It expresses enthusiasm and endorsement only: it commits
+      no personnel, data, facilities or other resources, and it is not a letter of
+      collaboration.

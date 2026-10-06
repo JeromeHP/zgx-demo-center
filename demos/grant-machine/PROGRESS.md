@@ -1618,3 +1618,143 @@ The lesson is not about caching. Every check ran against files on disk or a brow
 started fresh for the test, so none of them could see what the operator's browser was
 actually executing — the same shape as the vacuous gates in Phase 20: a check that
 passes because it is looking at the wrong thing.
+
+## Phase 25 — Draft mode, the institution's documents, and scenarios built on real calls (2026-09-29 → 2026-10-06)
+
+Two pieces of work, reported from the stage: the UI hid what each institution was working
+from, and the six scenarios felt like one scenario with the names changed.
+
+### The UI
+
+**Modes.** Story and Explore were one drafting pipeline with a different solicitation, and
+"Explore" next to "Discover" read as the same word twice. The list is now **Draft / Find
+Funding / Grade / Replay**. Draft has two choices — the institution's solicitation or an
+uploaded one, the institution's documents or uploaded ones — and sends them explicitly
+(`use_uploaded_solicitation`, `use_uploaded_documents`), so a file uploaded earlier cannot
+override "this institution's" after the presenter switches back. `"draft"` resolves to
+`"story"` or `"explore"` server-side, so packets, state and saved replays only ever meet
+the two values they knew. Find Funding keeps the API value `discover`.
+
+**The institution's documents.** A Documents panel under the picker lists the scenario
+overview, the solicitation, and every document grouped (People, Letters, Budget & rates,
+Prior work, Institution, Plans & compliance). "Open brief" lays the same out full-page.
+A presenter-notes toggle flags the documents holding planted issues and lists them —
+hidden by default so an audience watches the agent find them. Each scenario has a short
+overview (`data/scenario_summaries.yaml`), kept out of every vault so the agent can never
+cite it.
+
+**The reader.** Documents and citations opened in a 420px drawer: fine for one line,
+miserable for a document. It is now a centred reader with a readable measure, and pipe
+tables (every budget CSV) render as tables instead of rows of bars.
+
+**A citation bug the panel exposed.** `/api/vault/{doc_id}` only looked in `data/vault/` —
+Harrow Creek's — so every citation in a run for any other institution opened "Document
+not found". It now searches the session's uploads, the named scenario, then every vault.
+
+**The Find Funding report.** A Find Funding run now ends in a report a research office can
+use: per opportunity, why it fits (cited), what of the institution's it would serve
+(`aligned_with`, new on `propose_opportunity`), what a person must check, award ceiling,
+cost sharing, closing date, and links to Grants.gov and the agency's full announcement.
+Printable; reopenable from the Opportunities tab. Found while testing it live:
+
+- grants.gov's `synopsis.agencyName` is sometimes the *contact person* ("Joseph Perez,
+  Program Analyst"); the agency now comes from `agencyDetails`.
+- Converting "Dec 31, 2026 12:00:00 AM EST" to a Central browser's local time showed the
+  deadline as Dec 30. Dates are cut, never converted.
+- NIH announcements from 2026 on are not at `/grants/guide/pa-files/<n>.html` (PAR-26-040
+  is a 404 there), so a constructed link would have been dead on stage. The fallback is
+  the NIH Guide search, which always resolves.
+- A later thin search hit overwrote the detail record for the same opportunity, dropping
+  the announcement link. `opportunities_seen` now merges.
+
+### The scenarios
+
+Every scenario but Harrow Creek shared the same four planted issues (over-cap budget,
+fringe mismatch, stale letter, claim contradicted — 13 instances of the last), the same
+**$1,038,450** budget at 28% fringe — `build_budget_rows` hard-coded one budget, so a
+clinical trial budgeted "Automation lab equipment" — and the same synthetic $1M call.
+
+Each now applies to a **real, currently posted** solicitation, fetched and verified by
+`scripts/fetch_scenario_solicitations.py`:
+
+| Scenario | Call | Budget | Planted (★ deterministic) |
+|---|---|---|---|
+| Ashgrove | NIH PA-25-305 (R01 CT Required) | $3.71M / 5 yr | ★ salary over NIH cap · IRB lapsed · DSMB not constituted · accrual unsupported · ClinicalTrials.gov results overdue |
+| Vantcross | NIH PA-25-301 (R01 CT Not Allowed) | $4.24M / 5 yr | ★ $500K prior approval · ★ subaward F&A over limit · effort 110% · no A1 introduction · papers overstated |
+| Calderwick | NSF 26-516 (GEO Core) | $1.03M / 3 yr | ★ equipment below threshold · no Mentoring Plan · campaigns overstated · effort 115% |
+| Sablecreek | NSF 25-523 (EPSCoR E-CORE) | $9.64M / 4 yr | ★ committed cost share prohibited · ★ F&A on equipment · letter of support not allowed · campuses uncommitted |
+| Tierra Sandoval | NSF 25-514 (S-STEM Track 2) | $1.75M / 6 yr | ★ scholarship over $15K · ★ F&A on scholarships · HSI enrolment overstated · no external evaluator |
+
+Budgets are sized from real comparable awards (`scripts/fetch_anchors.py` → `data/anchors/`,
+NIH RePORTER and NSF Award Search; ids and amounts only, no names) and built line by line
+by `app/budget_builder.py`. Each call's money rules are curated with quotes and sources in
+`solicitation/budget_rules.yaml` and checked by new codes in `app/checks/budget.py`:
+`SALARY_OVER_CAP`, `SUBAWARD_FA_OVER_LIMIT`, `EQUIPMENT_BELOW_THRESHOLD`,
+`COST_SHARE_PROHIBITED`, `PARTICIPANT_SUPPORT_BELOW_MINIMUM`, `SCHOLARSHIP_OVER_MAX`,
+`LARGE_BUDGET_PRIOR_APPROVAL`, and `INDIRECT_ON_EXCLUDED` split into
+`INDIRECT_ON_EQUIPMENT` / `INDIRECT_ON_PARTICIPANT_SUPPORT`. Harrow Creek declares no rules
+and is checked exactly as before (test-pinned).
+
+**Two rules the primary sources corrected.** The plan said to move Vantcross's subaward
+limit to the revised 2 CFR 200 $50,000 — but both NIH NOFOs state that under the FY2026
+appropriations act the 45 CFR 75 indirect-cost provisions *still apply to NIH*, so it
+stays **$25,000** for NIH and is $50,000 only for the NSF scenarios. And the NIH salary cap
+is not in the NOFO; it is the Executive Level II figure on NIH's salary-cap page,
+**$228,000** for Jan–Sep 2026.
+
+### The answer key was in the prompt
+
+The worst finding. `generate_vault.py` pasted the **entire seed** into the drafting
+prompt — `planted_issues`, the `*_claimed_in_draft` numbers, and every other document's
+brief ("a reviewer is supposed to notice this"). The model obligingly wrote the answers
+into the documents: one rate agreement noted that "active proposals have incorrectly
+utilized a fringe rate of 28.0%". `_facts_for_prompt` now withholds all of that and gives a
+budget summary instead of lines whose flags mark the errors; every narrative document in
+the four rebuilt scenarios was regenerated.
+
+Seed *facts* leak too, which `must_not_contain` now guards per document:
+
+- Ashgrove's seed recorded the ClinicalTrials.gov results due date; the model wrote
+  "Despite the passage of this deadline…". The date is now a comment, and the registry
+  status is a bare four-row table.
+- Tierra Sandoval's `people.evaluator` named an external evaluator; eight documents then
+  described the new programme's evaluation as external — cancelling the planted
+  "no external evaluator" issue. The entry is gone; only the prior award's report names
+  that firm, as history.
+
+### Smaller fixes
+
+- Generated scenarios dated every letter "today" — stale 2021 letters included. The
+  generator now takes letter dates from the seed's collaborators, and the validator checks
+  them. The four retired stale letters (Brightmoor, Vanlee, Pellamy, Ocotillo, plus
+  Vantcross's Tessaly) are gone from their vaults.
+- The model's proposed draft sections for the NIH clinical-trial NOFO included "Table of
+  Page Limits" and two form pages. A curated `solicitation/sections.yaml` now wins.
+- The budget check reported one finding per budget year — five identical salary-cap cards.
+  It merges to one per line, naming the years.
+- **Find Funding wrote fetched web pages into shipped vaults.** `session_dir=vault_dir if
+  vault_dir != data/vault` meant "a session's uploads", but is also true of every built-in
+  institution except Harrow Creek, so pages (one a CDC "Page Not Found") became institution
+  documents for every later run. They now go to `runtime/runs/<id>/web/`; the reader still
+  finds them. Thirteen strays were moved out to `runtime/stray-web-pages/`.
+
+### Verification
+
+- `validate_vault.py` passes for all six vaults; it now also fails on a budget issue nobody
+  planted, a planted deterministic issue that does not fire, and a wrong letter date.
+- 298 tests pass, including: every generated scenario applies to a real call with sourced
+  rules; no planted issue type in more than two scenarios; each budget yields exactly its
+  planted deterministic codes; no scenario carries the old $1,038,450.
+- One live Draft (Quick) run per scenario on qwen3.6:35b: every scenario's deterministic
+  issues fired, none of the retired shared issues appeared, each drafted its call's real
+  sections. Agent-found: Vantcross's program-officer email, Sablecreek's letter of support.
+  The document-based issues need a Full run or the scenario's Grade sample (rewritten to
+  match).
+- A live Find Funding run on Vantcross's documents: 4 real opportunities, each with
+  `aligned_with`, ceiling, cost sharing and working links.
+
+### Not done
+
+- Full-scope and Grade runs of the four rebuilt scenarios.
+- Harrow Creek still has the original four issues by design: it is the baseline the saved
+  replays are built on.

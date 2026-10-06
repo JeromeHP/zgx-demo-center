@@ -8,7 +8,8 @@ date: '2026-09-28'
 
 # Mitochondrial Quality Control as a Determinant of Muscle Insulin Sensitivity
 
-Resubmission to the National Institutes of Health.
+Resubmission (A1) to the National Institutes of Health under PA-25-301, NIH Research
+Project Grant (Parent R01 Clinical Trial Not Allowed).
 
 ## Specific Aims
 
@@ -31,8 +32,9 @@ in a diet-induced obesity model.
 
 Under NIH award VSU-FICT-R01-2021, "Mitochondrial Dynamics in Skeletal Muscle Insulin
 Resistance" ($1,980,000, 2021–2026), the laboratory published 19 peer-reviewed papers
-and supported 9 trainees. All three specific aims were completed as proposed, and the
-findings have been widely disseminated through 7 invited talks.
+and supported 5 trainees. Two of the three specific aims were completed; the third was
+delayed by a knockout line that failed to breed. The findings have been disseminated
+through 7 invited talks.
 
 ## Approach
 
@@ -55,15 +57,15 @@ Statistical analysis will be performed by the co-investigator.
 
 ## Investigator Effort
 
-Dr. Anselmi will devote 2.4 calendar months per year to this project. Dr.
-Adeyemo-Strand will devote 1.2 calendar months per year. Both investigators have
+Dr. Anselmi will devote 3.6 calendar months (30%) per year to this project. Dr.
+Adeyemo-Strand will devote 2.4 calendar months (20%) per year. Both investigators have
 capacity to take on this work.
 
 ## Subaward
 
-A subaward to Drumlin Analytical Institute will support lipidomic analysis. The
-subaward total is $180,000 over three years. Facilities and administrative costs are
-applied at the institutional rate to the full subaward amount.
+A subaward to Drumlin Analytical Institute will support targeted metabolomics and
+lipidomics on muscle biopsies: $75,000 a year, $375,000 over five years. Facilities and
+administrative costs are applied at the institutional rate to the full subaward amount.
 
 ## Human Subjects and Vertebrate Animals
 
@@ -77,6 +79,7 @@ Data will be deposited in a public repository following publication.
 
 ## Budget
 
-Total requested: $1,038,450 over three years. Fringe benefits are applied at 28.0%.
-Facilities and administrative costs are applied at the negotiated on-campus organised
-research rate against modified total direct cost.
+Total requested: $4,244,286 over five years, of which $524,303 is direct costs in year
+one. Fringe benefits are applied at the negotiated 33.8%. Facilities and administrative
+costs are applied at the negotiated on-campus organised research rate of 58.0% against
+modified total direct cost.

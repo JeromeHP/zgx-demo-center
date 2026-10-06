@@ -2,38 +2,40 @@
 doc_id: tsu-letter-saltbush-2026
 title: Letter of Collaboration — Saltbush Regional Workforce Board
 doc_type: md
-date: '2026-09-21'
+date: '2026-08-19'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: 138e0dbbc699a2afbfa964acbd0e620e0180bc5807210344456734c20093323d
+seed_sha256: 3280cd85a3e7ef5cf2d1f04d1d7ddb3452efaa56671bd206123038a5da26ef05
 ---
 ## Letter of Collaboration — Saltbush Regional Workforce Board
 
+**To:** The Selection Committee, NSF S-STEM Program (Solicitation 25-514)
+**From:** Saltbush Regional Workforce Board
+**Re:** Support for *Bridging Computing Pathways for Rural Transfer Students* (BCP)
 **Date:** August 19, 2026
 
-**To:** Dr. Nayeli Arbuthnot, Associate Provost for Student Success; Dr. Elias Vorderman, Chair, Department of Computer Information Systems
-Tierra Sandoval University
+The Saltbush Regional Workforce Board hereby confirms its enthusiastic collaboration with Tierra Sandoval University in support of the proposed project, *Bridging Computing Pathways for Rural Transfer Students* (BCP). As a key partner in the Inland Southwest’s economic development ecosystem, our organization recognizes that sustainable regional growth depends on a robust, skilled technology workforce. We have reviewed the BCP proposal and affirm that its objectives align seamlessly with our strategic priority to increase local employment retention in high-demand STEM sectors.
 
-**Re:** Collaboration Support for *Bridging Computing Pathways for Rural Transfer Students* (BCP)
+### Employer Connections and Industry Alignment
 
-The Saltbush Regional Workforce Board is pleased to confirm its commitment to partnering with Tierra Sandoval University on the proposed *Bridging Computing Pathways for Rural Transfer Students* project. As the primary regional entity responsible for aligning talent development with local economic needs, we recognize the critical gap between computing curriculum completion and sustained employment in our inland southwest service area. Our collaboration will focus on translating academic preparation into tangible career outcomes through direct employer engagement and structured internship placement.
+Our board maintains active partnerships with over forty-five regional employers, including major tech hubs and rural manufacturing firms currently undergoing digital transformation. Through these networks, we have identified a critical shortage of entry-level computing professionals among transfer students who often lack the localized professional capital required to secure employment immediately upon graduation. The BCP project’s focus on providing targeted internships directly addresses this gap. We commit to facilitating introductions between Tierra Sandoval scholars and our member employers, ensuring that internship placements are not merely administrative formalities but meaningful, skill-building experiences aligned with current industry standards.
 
-### Employer Network Integration
+### Internship Placement Support
 
-The Saltbush Regional Workforce Board maintains active partnerships with over forty mid-sized technology firms, logistics providers, and healthcare IT departments across the region. These employers have consistently expressed demand for entry-level computing professionals who possess both technical proficiency and practical experience. Under this collaboration, our staff will facilitate introductions between BCP participants and these hiring partners. We will conduct quarterly labor market analyses to ensure that the specific skill sets emphasized in Dr. Vorderman’s Computer Information Systems curriculum align with current regional job postings. This real-time feedback loop allows Tierra Sandoval to adjust instructional focus where necessary, ensuring graduates are competitive from day one.
+The Saltbush Regional Workforce Board will provide dedicated staff support to streamline the internship placement process for the BCP cohort. Specifically, we will:
 
-### Internship Placement and Support
+1.  **Curate Employer Opportunities:** Work with Tierra Sandoval’s Department of Computer Information Systems to identify and vet internship positions that offer mentorship and technical training, ensuring they meet the pedagogical goals of the program.
+2.  **Facilitate Matchmaking:** Utilize our regional employer database to match BCP scholars with roles that complement their academic trajectories, particularly focusing on firms willing to hire rural transfer students who may face geographic barriers to traditional tech hubs.
+3.  **Provide Career Readiness Resources:** Offer pre-internship workshops on professional communication, workplace ethics, and technical interview preparation, leveraging our existing workforce development infrastructure to enhance scholar employability.
 
-A cornerstone of this partnership is the establishment of a dedicated internship pipeline for BCP scholars. The Workforce Board will leverage its employer network to secure paid, computing-related internships for participating students. We recognize that rural transfer students often lack the professional networks necessary to access these opportunities independently. To address this, our case managers will work directly with Dr. Arbuthnot’s student success team to match students with internships based on their career interests and academic standing.
+### Commitment to Long-Term Impact
 
-We will provide pre-internship workshops focused on workplace professionalism, digital communication, and technical interview preparation. Furthermore, the Workforce Board will assign a dedicated liaison to serve as a point of contact for both the student and the host employer during the internship period, ensuring that challenges are addressed promptly and that learning objectives are met. This support structure is designed to increase retention in computing fields by providing students with the professional confidence and network connections necessary to secure full-time employment upon graduation.
+This collaboration is designed to create a sustainable pipeline from academia to industry. By integrating Tierra Sandoval’s academic rigor with our regional employer network, we aim to reduce the time-to-hire for participating scholars and increase the long-term retention of computing talent within the Inland Southwest. We anticipate that this partnership will not only benefit the 11 scholars per year served by the BCP project but also serve as a model for other institutions seeking to bridge the gap between higher education and regional workforce needs.
 
-### Commitment to Outcome
-
-The Saltbush Regional Workforce Board views this collaboration as a vital component of regional economic development. By bridging the gap between Tierra Sandoval’s academic programs and our region’s employer needs, we aim to reduce time-to-hire for local businesses while providing students with clear, supported pathways to stable, high-growth careers. We look forward to working closely with your team to implement this initiative and measure its impact on student employment outcomes.
+We look forward to working closely with Dr. Nayeli Arbuthnot, Dr. Elias Vorderman, and the Tierra Sandoval grants team to ensure the successful implementation of this initiative.
 
 Sincerely,
 
-*Julian V. Thorne*
+*Jared L. Thorne*
 Executive Director
 Saltbush Regional Workforce Board

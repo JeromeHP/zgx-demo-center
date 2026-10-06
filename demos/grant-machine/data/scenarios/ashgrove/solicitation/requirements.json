@@ -1,24 +1,24 @@
 {
-  "solicitation_id": "ASHGROVE-26-001",
-  "program": "Stepped Mobilization and Sedation Minimization in Critical Illness Program",
-  "source_url": "",
-  "retrieved_at": "2026-09-21T16:22:49.109370+00:00",
-  "source_sha256": "b2ce9d4a8ad2136537456b3a7cdd0ed9caad3af65a3df565dd77f229fbcf41ec",
+  "solicitation_id": "PA-25-305",
+  "program": "NIH Research Project Grant (Parent R01 Clinical Trial Required)",
+  "source_url": "https://grants.nih.gov/grants/guide/pa-files/PA-25-305.html",
+  "retrieved_at": "2026-09-29T23:56:05.995798+00:00",
+  "source_sha256": "0993985c97af9aac12707f17b50ff54870b676d9573afcaddf5ce5cbcb6b7c82",
   "tracks": {
     "track_2": {
-      "name": "Projects",
-      "max_total_usd": 1000000,
-      "max_years": 3
+      "name": "R01",
+      "max_total_usd": null,
+      "max_years": 5
     }
   },
   "deadline_rule": "",
   "demo_deadline": "2026-12-05",
   "requirements": [
     {
-      "category": "project_description",
-      "text": "The research project must focus on optimizing critical care management through implementing Stepped Mobilization protocols and minimizing sedation for patients with acute critical illness.",
-      "source_quote": "research projects focused on the optimization of critical care management through the implementation of Stepped Mobilization protocols and the minimization of sedation in patients with acute critical illness.",
-      "source_heading": "Program Description",
+      "category": "formatting",
+      "text": "Applications must be submitted by 5:00 PM local time of the applicant organization on the due date.",
+      "source_quote": "All applications are due by 5:00 PM local time of applicant organization.",
+      "source_heading": "Key Dates",
       "id": "R-001",
       "applies_to_tracks": [],
       "section_link": null,
@@ -26,10 +26,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "Proposals must clearly explain the mechanistic or clinical rationale linking reduced sedative exposure and early, graded physical activity to specific improved outcomes.",
-      "source_quote": "Proposals must demonstrate a clear mechanistic or clinical rationale linking reduced sedative exposure and early, graded physical activity to improved functional outcomes",
-      "source_heading": "Program Description",
+      "category": "formatting",
+      "text": "Applicants must strictly follow all requirements in the NOFO and Application Guide; non-compliance may result in delays or rejection.",
+      "source_quote": "Conformance to all requirements (both in the Application Guide and the NOFO) is required and strictly enforced.",
+      "source_heading": "Key Dates",
       "id": "R-002",
       "applies_to_tracks": [],
       "section_link": null,
@@ -37,10 +37,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "The proposed work must address the specific requirement to quantify the dose-response relationship between sedation depth/magnitude and muscle weakness or delirium incidence.",
-      "source_quote": "Quantify the dose-response relationship between sedation depth/magnitude and muscle weakness or delirium incidence.",
-      "source_heading": "Program Description",
+      "category": "formatting",
+      "text": "Applicants must follow program-specific instructions if they deviate from the standard Application Guide.",
+      "source_quote": "When the program-specific instructions deviate from those in the Application Guide, follow the program-specific instructions.",
+      "source_heading": "Key Dates",
       "id": "R-003",
       "applies_to_tracks": [],
       "section_link": null,
@@ -48,10 +48,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "The proposed work must address the specific requirement to validate novel mobilization protocols across diverse ICU populations.",
-      "source_quote": "Validate novel mobilization protocols across diverse ICU populations (e.g., traumatic brain injury, sepsis, post-cardiac surgery).",
-      "source_heading": "Program Description",
+      "category": "formatting",
+      "text": "Applications that do not comply with instructions may be delayed or not accepted for review.",
+      "source_quote": "**Applications that do not comply with these instructions may be delayed or not accepted for review.**",
+      "source_heading": "Key Dates",
       "id": "R-004",
       "applies_to_tracks": [],
       "section_link": null,
@@ -60,9 +60,9 @@
     },
     {
       "category": "project_description",
-      "text": "The proposed work must address the specific requirement to evaluate implementation science frameworks for scaling interventions in community and rural hospitals with limited resources.",
-      "source_quote": "Evaluate implementation science frameworks for scaling these interventions in community and rural hospitals where resources may be limited.",
-      "source_heading": "Program Description",
+      "text": "All applications submitted to this notice must propose at least one clinical trial.",
+      "source_quote": "All applications submitted to this Parent Notice of Funding Opportunity must propose [clinical trial(s)](https://grants.nih.gov/grants/guide/url_redirect.php?id=82370).",
+      "source_heading": "Section I. Notice of Funding Opportunity Description",
       "id": "R-005",
       "applies_to_tracks": [],
       "section_link": null,
@@ -70,10 +70,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "The proposed work must address the specific requirement to assess the economic impact of these strategies on healthcare systems, including rehabilitation and readmission costs.",
-      "source_quote": "Assess the economic impact of these strategies on healthcare systems, including costs associated with rehabilitation and readmission.",
-      "source_heading": "Program Description",
+      "category": "program_specific",
+      "text": "If the proposed research includes a clinical trial that is not a mechanistic study, but you believe it should be assigned to an IC that only accepts mechanistic studies via this funding opportunity, you must contact Scientific/Research staff to discuss alternative support mechanisms.",
+      "source_quote": "If the proposed research project includes clinical trial other than a mechanistic study that would be assigned to one of these ICs, applicants are advised to contact relevant [Scientific/Research staff](https://grants.nih.gov/grants/guide/contacts/Clinical-Trial-Parent-R01.html) to discuss alternative mechanisms of support of these studies.",
+      "source_heading": "Section I. Notice of Funding Opportunity Description",
       "id": "R-006",
       "applies_to_tracks": [],
       "section_link": null,
@@ -81,10 +81,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "Applicants are encouraged to form interdisciplinary collaborations including critical care medicine, physical therapy, nursing, neurology, and health services research.",
-      "source_quote": "Applicants are encouraged to collaborate across disciplines, including critical care medicine, physical therapy, nursing, neurology, and health services research.",
-      "source_heading": "Program Description",
+      "category": "eligibility",
+      "text": "The application must propose clinical trial(s).",
+      "source_quote": "Only accepting applications that propose clinical trial(s).",
+      "source_heading": "Section II. Award Information",
       "id": "R-007",
       "applies_to_tracks": [],
       "section_link": null,
@@ -92,10 +92,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "Interdisciplinary teams that integrate basic science mechanisms with clinical translation are specifically encouraged.",
-      "source_quote": "Interdisciplinary teams that integrate basic science mechanisms with clinical translation are particularly encouraged.",
-      "source_heading": "Program Description",
+      "category": "budget",
+      "text": "Application budgets are not limited but must reflect the actual needs of the proposed project.",
+      "source_quote": "Application budgets are not limited but need to reflect the actual needs of the proposed project.",
+      "source_heading": "Section II. Award Information",
       "id": "R-008",
       "applies_to_tracks": [],
       "section_link": null,
@@ -103,10 +103,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "The total estimated cost for each award must not exceed $1,000,000 in direct and indirect costs per year.",
-      "source_quote": "The total estimated cost for each award shall not exceed $1,000,000 in direct and indirect costs per year.",
-      "source_heading": "Award Information",
+      "category": "project_description",
+      "text": "The maximum length of the project period is 5 years.",
+      "source_quote": "The maximum project period is 5 years.",
+      "source_heading": "Section II. Award Information",
       "id": "R-009",
       "applies_to_tracks": [],
       "section_link": null,
@@ -114,10 +114,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "The aggregate ceiling for the entire project period is capped at $3,000,000 (total direct and indirect costs) over the 3-year duration.",
-      "source_quote": "The aggregate ceiling for the entire project period is capped at $3,000,000 (total direct and indirect costs) over the 3-year duration.",
-      "source_heading": "Award Information",
+      "category": "eligibility",
+      "text": "Applicant organizations must choose from specific eligible categories such as higher education institutions, nonprofits, for-profits, local governments, federal agencies, or other specified entities.",
+      "source_quote": "Eligible Organizations\n\nHigher Education Institutions\n\n* Public/State Controlled Institutions of Higher Education\n* Private Institutions of Higher Education\n\nNonprofits Other Than Institutions of Higher Education\n\n* Nonprofits with 501(c)(3) IRS Status (Other than Institutions of Higher Education)\n* Nonprofits without 501(c)(3) IRS Status (Other than Institutions of Higher Education)\n\nFor-Profit Organizations\n\n* Small Businesses\n* For-Profit Organizations (Other than Small Businesses)\n\nLocal Governments\n\n* State Governments\n* County Governments\n* City or Township Governments\n* Special District Governments\n* Indian/Native American Tribal Governments (Federally Recognized)\n* Indian/Native American Tribal Governments (Other than Federally Recognized).\n\nFederal Governments\n\n* Eligible Agencies of the Federal Government\n* U.S. Territory or Possession\n\nOther\n\n* Independent School Districts\n* Public Housing Authorities/Indian Housing Authorities\n* Native American Tribal Organizations (other than Federally recognized tribal governments)\n* Faith-based or Community-based Organizations\n* Regional Organizations\n* Non-domestic (non-U.S.) Entities (Foreign Organizations)",
+      "source_heading": "1. Eligible Applicants",
       "id": "R-010",
       "applies_to_tracks": [],
       "section_link": null,
@@ -125,10 +125,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "Awards are made for a fixed period of three (3) years.",
-      "source_quote": "Awards will be made for a fixed period of three (3) years.",
-      "source_heading": "Award Information",
+      "category": "eligibility",
+      "text": "Applicant organizations must complete and maintain all required registrations (SAM, eRA Commons, Grants.gov) prior to application submission.",
+      "source_quote": "Applicant organizations must complete and maintain the following registrations as described in the How to Apply- Application Guide to be eligible to apply for or receive an award. All registrations must be completed prior to the application being submitted.",
+      "source_heading": "1. Eligible Applicants",
       "id": "R-011",
       "applies_to_tracks": [],
       "section_link": null,
@@ -136,10 +136,10 @@
       "human_reviewed": false
     },
     {
-      "category": "program_specific",
-      "text": "No no-cost extensions or budget increases beyond the approved ceiling are permitted without prior written approval from the NHLBI Division of Grants Management.",
-      "source_quote": "No no-cost extensions or budget increases beyond the approved ceiling are permitted without prior written approval from the NHLBI Division of Grants Management",
-      "source_heading": "Award Information",
+      "category": "formatting",
+      "text": "Applicants must use the same Unique Entity Identifier (UEI) assigned during SAM registration for all registrations and on the grant application.",
+      "source_quote": "Unique Entity Identifier (UEI) - A UEI is issued as part of the SAM.gov registration process. The same UEI must be used for all registrations, as well as on the grant application.",
+      "source_heading": "1. Eligible Applicants",
       "id": "R-012",
       "applies_to_tracks": [],
       "section_link": null,
@@ -147,10 +147,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Applications must comply with all standard NIH R01 guidelines unless explicitly overridden by the specific instructions below.",
-      "source_quote": "Applications must comply with all standard NIH R01 guidelines unless explicitly overridden by the specific instructions below.",
-      "source_heading": "Award Information",
+      "category": "eligibility",
+      "text": "All Program Directors/Principal Investigators (PD(s)/PI(s)) must have an eRA Commons account.",
+      "source_quote": "All PD(s)/PI(s) must have an eRA Commons account.",
+      "source_heading": "1. Eligible Applicants",
       "id": "R-013",
       "applies_to_tracks": [],
       "section_link": null,
@@ -158,10 +158,10 @@
       "human_reviewed": false
     },
     {
-      "category": "eligibility",
-      "text": "The applicant must be a public or private domestic institution of higher education or other specified non-profit organization.",
-      "source_quote": "Public and private domestic institutions of higher education (including community colleges, junior colleges, tribal colleges and universities, hospitals, research institutes, and other non-profit organizations).",
-      "source_heading": "Eligibility Information",
+      "category": "formatting",
+      "text": "If the PD/PI is also the organizational Signing Official, they must maintain two distinct eRA Commons accounts, one for each role.",
+      "source_quote": "If the PD/PI is also the organizational Signing Official, they must have two distinct eRA Commons accounts, one for each role.",
+      "source_heading": "1. Eligible Applicants",
       "id": "R-014",
       "applies_to_tracks": [],
       "section_link": null,
@@ -169,10 +169,10 @@
       "human_reviewed": false
     },
     {
-      "category": "eligibility",
-      "text": "Commercial (for-profit) organizations must submit the application through a non-profit or academic institution as the fiscal agent or act as a subcontractor, while the prime awardee must be an eligible domestic entity capable of receiving federal funds.",
-      "source_quote": "Commercial organizations (for-profit entities) are eligible to apply provided they submit their application through a non-profit organization or academic institution as the fiscal agent, or if the commercial entity is acting as a subcontractor. However, the prime awardee must be an eligible domestic entity capable of receiving federal funds.",
-      "source_heading": "Eligibility Information",
+      "category": "formatting",
+      "text": "All Program Directors/Principal Investigators (PD(s)/PI(s)) must be registered with ORCID and link their personal profile to their eRA Commons account.",
+      "source_quote": "All PD(s)/PI(s) must be registered with ORCID. The personal profile associated with the PD(s)/PI(s) eRA Commons account must be linked to a valid ORCID ID.",
+      "source_heading": "1. Eligible Applicants",
       "id": "R-015",
       "applies_to_tracks": [],
       "section_link": null,
@@ -181,9 +181,9 @@
     },
     {
       "category": "eligibility",
-      "text": "Foreign institutions and foreign components are not eligible to apply.",
-      "source_quote": "Foreign institutions and foreign components are **not** eligible to apply for this specific program announcement.",
-      "source_heading": "Eligibility Information",
+      "text": "Any individual with the necessary skills, knowledge, and resources may serve as Program Director/Principal Investigator.",
+      "source_quote": "Eligible Individuals (Program Director/Principal Investigator)\n\nAny individual(s) with the skills, knowledge, and resources necessary to carry out the proposed research as the Program Director(s)/Principal Investigator(s) (PD(s)/PI(s)) is invited to work with their organization to develop an application for support.",
+      "source_heading": "1. Eligible Applicants",
       "id": "R-016",
       "applies_to_tracks": [],
       "section_link": null,
@@ -192,9 +192,9 @@
     },
     {
       "category": "eligibility",
-      "text": "The Principal Investigator must be a U.S. citizen, non-citizen national, or permanent resident with a valid Social Security Number.",
-      "source_quote": "The PI must be a U.S. citizen or non-citizen national, or have been admitted to the United States for permanent residence and possess a valid Social Security Number.",
-      "source_heading": "Eligibility Information",
+      "text": "Applicant organizations may submit more than one application if each is scientifically distinct.",
+      "source_quote": "Applicant organizations may submit more than one application, provided that each application is scientifically distinct.",
+      "source_heading": "3. Additional Information on Eligibility",
       "id": "R-017",
       "applies_to_tracks": [],
       "section_link": null,
@@ -203,9 +203,9 @@
     },
     {
       "category": "eligibility",
-      "text": "The Principal Investigator must hold a doctoral degree or equivalent terminal degree in a relevant field.",
-      "source_quote": "The PI must hold a doctoral degree (Ph.D., M.D., D.O., Sc.D., or equivalent) or an equivalent terminal degree in a relevant field.",
-      "source_heading": "Eligibility Information",
+      "text": "A new (A0) application cannot be submitted before the summary statement is issued for an overlapping new (A0) or resubmission (A1) application.",
+      "source_quote": "A new (A0) application that is submitted before issuance of the summary statement from the review of an overlapping new (A0) or resubmission (A1) application.",
+      "source_heading": "3. Additional Information on Eligibility",
       "id": "R-018",
       "applies_to_tracks": [],
       "section_link": null,
@@ -214,9 +214,9 @@
     },
     {
       "category": "eligibility",
-      "text": "An individual cannot serve as PI on more than one active R01 application submitted in response to this announcement.",
-      "source_quote": "An individual may serve as PI on no more than one active R01 application submitted in response to this announcement.",
-      "source_heading": "Eligibility Information",
+      "text": "A resubmission (A1) application cannot be submitted before the summary statement is issued for the previous new (A0) application.",
+      "source_quote": "A resubmission (A1) application that is submitted before issuance of the summary statement from the review of the previous new (A0) application.",
+      "source_heading": "3. Additional Information on Eligibility",
       "id": "R-019",
       "applies_to_tracks": [],
       "section_link": null,
@@ -224,10 +224,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "PIs currently leading an active NIH research grant exceeding 6 months of effort must disclose this commitment.",
-      "source_quote": "Individuals who are currently the PI on an active NIH research grant exceeding 6 months of effort must disclose this commitment.",
-      "source_heading": "Eligibility Information",
+      "category": "formatting",
+      "text": "Proposers must use the specific application forms package designated for this opportunity when preparing their submission.",
+      "source_quote": "The application forms package specific to this opportunity",
+      "source_heading": "1. Requesting an Application Package",
       "id": "R-020",
       "applies_to_tracks": [],
       "section_link": null,
@@ -235,10 +235,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "The Principal Investigator must allocate at least 1.2 calendar months (1/6 FTE) per year to this award.",
-      "source_quote": "Effort allocation for this award must be at least 1.2 calendar months (1/6 FTE) per year for the PI.",
-      "source_heading": "Eligibility Information",
+      "category": "program_specific",
+      "text": "Applications must be submitted via one of three approved systems: ASSIST, Grants.gov Workspace, or an institutional system-to-system solution.",
+      "source_quote": "must be accessed through ASSIST, Grants.gov Workspace or an institutional system-to-system solution.",
+      "source_heading": "1. Requesting an Application Package",
       "id": "R-021",
       "applies_to_tracks": [],
       "section_link": null,
@@ -246,10 +246,10 @@
       "human_reviewed": false
     },
     {
-      "category": "eligibility",
-      "text": "If the application is a collaborative project with multiple PIs, all PIs must meet the eligibility requirements.",
-      "source_quote": "If the application is designated as a collaborative project (e.g., multi-PI), all PIs must meet the eligibility requirements listed above.",
-      "source_heading": "Eligibility Information",
+      "category": "supplementary_documents",
+      "text": "Proposers intending to use an institutional system-to-system solution must consult their administrative office for necessary instructions.",
+      "source_quote": "See your administrative office for instructions if you plan to use an institutional system-to-system solution.",
+      "source_heading": "1. Requesting an Application Package",
       "id": "R-022",
       "applies_to_tracks": [],
       "section_link": null,
@@ -257,10 +257,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "The combined effort of all PIs in a collaborative project must not exceed 100% of available time.",
-      "source_quote": "The combined effort of all PIs must not exceed 100% of available time",
-      "source_heading": "Eligibility Information",
+      "category": "formatting",
+      "text": "Applicants must strictly conform to the requirements in the Application Guide, and compliance is enforced.",
+      "source_quote": "Conformance to the requirements in the Application Guide is required and strictly enforced.",
+      "source_heading": "2. Content and Form of Application Submission",
       "id": "R-023",
       "applies_to_tracks": [],
       "section_link": null,
@@ -268,10 +268,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "The budget must reflect the proportional contribution of each PI in a collaborative project.",
-      "source_quote": "the budget must reflect the proportional contribution of each PI.",
-      "source_heading": "Eligibility Information",
+      "category": "formatting",
+      "text": "Proposers must adhere to all page limits specified in the How to Apply- Application Guide and the Table of Page Limits.",
+      "source_quote": "All page limitations described in the [How to Apply- Application Guide](https://grants.nih.gov/grants/how-to-apply-application-guide.html) and the [Table of Page Limits](https://grants.nih.gov/grants/guide/url_redirect.php?id=61134) must be followed.",
+      "source_heading": "Page Limitations",
       "id": "R-024",
       "applies_to_tracks": [],
       "section_link": null,
@@ -279,10 +279,10 @@
       "human_reviewed": false
     },
     {
-      "category": "supplementary_documents",
-      "text": "Applicants must have current accreditation status from an NIH-recognized body (e.g., AAALAC) if animal studies are included.",
-      "source_quote": "Applicants must possess a Current Accreditation Status from an NIH-recognized accreditation body (e.g., AAALAC for animal research) if animal studies are included in the proposal.",
-      "source_heading": "Eligibility Information",
+      "category": "formatting",
+      "text": "Proposers must use the Instructions for Application Submission section to supplement the general guide when preparing their application.",
+      "source_quote": "The following section supplements the instructions found in the [How to Apply- Application Guide](https://grants.nih.gov/grants/how-to-apply-application-guide.html) and should be used for preparing an application to this NOFO.",
+      "source_heading": "Page Limitations",
       "id": "R-025",
       "applies_to_tracks": [],
       "section_link": null,
@@ -290,10 +290,10 @@
       "human_reviewed": false
     },
     {
-      "category": "supplementary_documents",
-      "text": "The institution must have established policies and procedures for the protection of human subjects, vertebrate animals, biosafety, and biocontainment as required by federal regulations.",
-      "source_quote": "The institution must have established policies and procedures for the protection of human subjects, vertebrate animals, biosafety, and biocontainment as required by 45 CFR Part 46, Public Health Service Policy (PHSP), and applicable NIH guidelines.",
-      "source_heading": "Eligibility Information",
+      "category": "formatting",
+      "text": "Proposers must follow all instructions provided in the Application Guide.",
+      "source_quote": "All instructions in the [How to Apply - Application Guide](https://grants.nih.gov/grants/guide/url_redirect.php?id=82400) must be followed.",
+      "source_heading": "SF424(R&R) Cover",
       "id": "R-026",
       "applies_to_tracks": [],
       "section_link": null,
@@ -302,9 +302,9 @@
     },
     {
       "category": "formatting",
-      "text": "Applications must be submitted electronically via Grants.gov using the SF424 (R&R) forms.",
-      "source_quote": "Applications must be submitted electronically via Grants.gov using the SF424 (R&R) forms.",
-      "source_heading": "Proposal Preparation Instructions",
+      "text": "Applicants must follow all instructions contained in the How to Apply Application Guide.",
+      "source_quote": "All instructions in the [How to Apply- Application Guide](https://grants.nih.gov/grants/guide/url_redirect.php?id=82400) must be followed.",
+      "source_heading": "SF424(R&R) Project/Performance Site Locations",
       "id": "R-027",
       "applies_to_tracks": [],
       "section_link": null,
@@ -313,9 +313,9 @@
     },
     {
       "category": "formatting",
-      "text": "The Specific Aims Page must not exceed one page.",
-      "source_quote": "Must not exceed **one page**.",
-      "source_heading": "Proposal Preparation Instructions",
+      "text": "Proposers must adhere to all instructions found in the Application Guide linked in the solicitation.",
+      "source_quote": "All instructions in the [How to Apply- Application Guide](https://grants.nih.gov/grants/guide/url_redirect.php?id=82400) must be followed.",
+      "source_heading": "R&R or Modular Budget",
       "id": "R-028",
       "applies_to_tracks": [],
       "section_link": null,
@@ -323,10 +323,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "The Specific Aims Page must clearly state the specific aims, the significance of the problem, and the approach to achieve the aims.",
-      "source_quote": "Must clearly state the specific aims, the significance of the problem, and the approach to achieve the aims.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "formatting",
+      "text": "Proposers must strictly adhere to all instructions provided in the How to Apply Application Guide.",
+      "source_quote": "All instructions in the [How to Apply- Application Guide](https://grants.nih.gov/grants/guide/url_redirect.php?id=82400) must be followed.",
+      "source_heading": "PHS 398 Cover Page Supplement",
       "id": "R-029",
       "applies_to_tracks": [],
       "section_link": null,
@@ -334,10 +334,10 @@
       "human_reviewed": false
     },
     {
-      "category": "supplementary_documents",
-      "text": "Include a summary table of the proposed budget and timeline in the Specific Aims page if the proposal is complex.",
-      "source_quote": "Must include a summary table of the proposed budget and timeline if complex.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "formatting",
+      "text": "Proposers must follow all instructions in the How to Apply- Application Guide regarding Resource Sharing Plans.",
+      "source_quote": "All instructions in the [How to Apply- Application Guide](https://grants.nih.gov/grants/guide/url_redirect.php?id=82400) must be followed, with the following additional instructions:",
+      "source_heading": "PHS 398 Research Plan",
       "id": "R-030",
       "applies_to_tracks": [],
       "section_link": null,
@@ -345,10 +345,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "The combined text for Significance, Innovation, and Approach sections must not exceed 12 single-spaced pages.",
-      "source_quote": "The combined text for Significance, Innovation, and Approach sections must not exceed **12 single-spaced pages**.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "supplementary_documents",
+      "text": "Applicants must submit a Data Management and Sharing Plan (DMS Plan) at the time of application using the NIH DMS Plan Format Page.",
+      "source_quote": "Applicants must submit the DMS Plan at the time of application using the NIH DMS Plan Format Page.",
+      "source_heading": "PHS 398 Research Plan",
       "id": "R-031",
       "applies_to_tracks": [],
       "section_link": null,
@@ -356,10 +356,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Use 11-point font or larger.",
-      "source_quote": "11-point font or larger.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "supplementary_documents",
+      "text": "The DMS Plan must address the elements in the structured format.",
+      "source_quote": "The DMS Plan must address the elements in the structured format.",
+      "source_heading": "PHS 398 Research Plan",
       "id": "R-032",
       "applies_to_tracks": [],
       "section_link": null,
@@ -368,9 +368,9 @@
     },
     {
       "category": "formatting",
-      "text": "Use margins of at least 0.5 inches on all sides.",
-      "source_quote": "At least 0.5 inches on all sides.",
-      "source_heading": "Proposal Preparation Instructions",
+      "text": "No additional narrative is allowed where the DMS Plan Format Page requires a Yes or No response.",
+      "source_quote": "Where the DMS Plan Format Page requires a Yes or No response, no additional narrative is allowed.",
+      "source_heading": "PHS 398 Research Plan",
       "id": "R-033",
       "applies_to_tracks": [],
       "section_link": null,
@@ -378,10 +378,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "References must be formatted according to NIH guidelines.",
-      "source_quote": "must be formatted according to NIH guidelines",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "supplementary_documents",
+      "text": "Follow all instructions for the Appendix as described in the How to Apply- Application Guide.",
+      "source_quote": "Follow all instructions for the Appendix as described in the [How to Apply- Application Guide](https://grants.nih.gov/grants/guide/url_redirect.php?id=82400).",
+      "source_heading": "PHS 398 Research Plan",
       "id": "R-034",
       "applies_to_tracks": [],
       "section_link": null,
@@ -389,10 +389,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "All text must be black on a white background.",
-      "source_quote": "All text must be black on white background.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "supplementary_documents",
+      "text": "No publications or other material may be included in the Appendix, except for blank questionnaires or blank surveys.",
+      "source_quote": "No publications or other material, with the exception of blank questionnaires or blank surveys, may be included in the Appendix.",
+      "source_heading": "PHS 398 Research Plan",
       "id": "R-035",
       "applies_to_tracks": [],
       "section_link": null,
@@ -401,9 +401,9 @@
     },
     {
       "category": "formatting",
-      "text": "Do not include footnotes, endnotes, or headers/footers that contain text other than page numbers.",
-      "source_quote": "No footnotes, endnotes, or headers/footers that contain text other than page numbers.",
-      "source_heading": "Proposal Preparation Instructions",
+      "text": "Follow all instructions for the PHS Human Subjects and Clinical Trials Information form in the How to Apply- Application Guide.",
+      "source_quote": "follow all instructions for the PHS Human Subjects and Clinical Trials Information form in the [How to Apply- Application Guide](https://grants.nih.gov/grants/guide/url_redirect.php?id=82400)",
+      "source_heading": "PHS Human Subjects and Clinical Trials Information",
       "id": "R-036",
       "applies_to_tracks": [],
       "section_link": null,
@@ -411,10 +411,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Images, tables, and figures must be embedded within the text flow.",
-      "source_quote": "Images, tables, and figures must be embedded within the text flow",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "supplementary_documents",
+      "text": "If you answered Yes to Are Human Subjects Involved on the R&R Other Project Information form, you must include at least one human subjects study record using the Study Record: PHS Human Subjects and Clinical Trials Information form or Delayed Onset Study record.",
+      "source_quote": "If you answered \u201cYes\u201d to the question \u201cAre Human Subjects Involved?\u201d on the R&R Other Project Information form, you must include at least one human subjects study record using the **Study Record: PHS Human Subjects and Clinical Trials Information** form or **Delayed Onset Study** record.",
+      "source_heading": "PHS Human Subjects and Clinical Trials Information",
       "id": "R-037",
       "applies_to_tracks": [],
       "section_link": null,
@@ -422,10 +422,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Provide a detailed narrative justification for all costs exceeding $5,000 per year.",
-      "source_quote": "Must provide a detailed narrative justification for all costs exceeding $5,000 per year.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "supplementary_documents",
+      "text": "All instructions in the How to Apply- Application Guide must be followed for the Study Record: PHS Human Subjects and Clinical Trials Information.",
+      "source_quote": "**Study Record: PHS Human Subjects and Clinical Trials Information**\n\nAll instructions in the [How to Apply- Application Guide](https://grants.nih.gov/grants/guide/url_redirect.php?id=82400) must be followed.",
+      "source_heading": "PHS Human Subjects and Clinical Trials Information",
       "id": "R-038",
       "applies_to_tracks": [],
       "section_link": null,
@@ -433,10 +433,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Explicitly detail the calculation for indirect costs if claimed.",
-      "source_quote": "Must explicitly detail the calculation for indirect costs if claimed.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "supplementary_documents",
+      "text": "Delayed onset does NOT apply to a study that can be described but will not start immediately (i.e., delayed start). All instructions in the How to Apply- Application Guide must be followed.",
+      "source_quote": "**Delayed Onset Study**\n\nNote: [Delayed onset](https://grants.nih.gov/grants/glossary.htm#DelayedOnsetStudy) does NOT apply to a study that can be described but will not start immediately (i.e., delayed start). All instructions in the [How to Apply- Application Guide](https://grants.nih.gov/grants/guide/url_redirect.php?id=82400) must be followed.",
+      "source_heading": "PHS Human Subjects and Clinical Trials Information",
       "id": "R-039",
       "applies_to_tracks": [],
       "section_link": null,
@@ -444,10 +444,10 @@
       "human_reviewed": false
     },
     {
-      "category": "supplementary_documents",
-      "text": "Up to five key persons (including PIs and senior personnel) must submit NIH Biosketch forms.",
-      "source_quote": "Up to five key persons (including PIs and senior personnel) must submit NIH Biosketch forms.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "eligibility",
+      "text": "Foreign organizations must adhere to the policies outlined in the NIH Grants Policy Statement.",
+      "source_quote": "Foreign (non-U.S.) organizations must follow policies described in the [NIH Grants Policy Statement](//grants.nih.gov/grants/guide/url_redirect.php?id=11137)",
+      "source_heading": "Foreign Organizations",
       "id": "R-040",
       "applies_to_tracks": [],
       "section_link": null,
@@ -455,10 +455,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Each Biographical Sketch is limited to six pages.",
-      "source_quote": "Each sketch is limited to **six pages**.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "eligibility",
+      "text": "Proposers must obtain a unique entity identifier.",
+      "source_quote": "obtaining a unique entity identifier",
+      "source_heading": "3. Unique Entity Identifier and System for Award Management (SAM)",
       "id": "R-041",
       "applies_to_tracks": [],
       "section_link": null,
@@ -466,10 +466,10 @@
       "human_reviewed": false
     },
     {
-      "category": "supplementary_documents",
-      "text": "Include a list of all current and pending support for all key persons.",
-      "source_quote": "A list of all current and pending support for all key persons must be included.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "formatting",
+      "text": "Submit applications to Grants.gov.",
+      "source_quote": "Organizations must submit applications to [Grants.gov](//grants.nih.gov/grants/guide/url_redirect.php?id=11128) (the online portal to find and apply for grants across all Federal agencies).",
+      "source_heading": "4. Submission Dates and Times",
       "id": "R-042",
       "applies_to_tracks": [],
       "section_link": null,
@@ -477,10 +477,10 @@
       "human_reviewed": false
     },
     {
-      "category": "supplementary_documents",
-      "text": "The current and pending support document must be concise and accurate.",
-      "source_quote": "must be concise and accurate.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "formatting",
+      "text": "Complete the submission process by tracking application status in eRA Commons.",
+      "source_quote": "Applicants must then complete the submission process by tracking the status of the application in the [eRA Commons](//grants.nih.gov/grants/guide/url_redirect.php?id=11123), NIH\u2019s electronic system for grants administration.",
+      "source_heading": "4. Submission Dates and Times",
       "id": "R-043",
       "applies_to_tracks": [],
       "section_link": null,
@@ -488,10 +488,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "Include a Data Management Plan (DMP) addressing data sharing and management for the proposed research.",
-      "source_quote": "A DMP addressing data sharing and management for the proposed research must be included",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "formatting",
+      "text": "Correct any errors and submit a changed/corrected application to Grants.gov on or before the due date and time if identified during the automated check.",
+      "source_quote": "Errors must be corrected and a changed/corrected application must be submitted to Grants.gov on or before the application due date and time.",
+      "source_heading": "4. Submission Dates and Times",
       "id": "R-044",
       "applies_to_tracks": [],
       "section_link": null,
@@ -499,10 +499,10 @@
       "human_reviewed": false
     },
     {
-      "category": "supplementary_documents",
-      "text": "The Data Management Plan must be attached as a PDF.",
-      "source_quote": "the DMP must be attached as a PDF",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "formatting",
+      "text": "View the application in eRA Commons before the due date to ensure accuracy.",
+      "source_quote": "**Applicants are responsible for viewing their application before the due date in the eRA Commons to ensure accurate and successful submission.**",
+      "source_heading": "4. Submission Dates and Times",
       "id": "R-045",
       "applies_to_tracks": [],
       "section_link": null,
@@ -510,10 +510,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "The Data Management Plan does not count toward the 12-page Research Strategy limit.",
-      "source_quote": "does not count toward the 12-page Research Strategy limit.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "program_specific",
+      "text": "The applicant must acknowledge that the initiative is not subject to intergovernmental review under Executive Order 12372.",
+      "source_quote": "This initiative is not subject to [intergovernmental review.]",
+      "source_heading": "5. Intergovernmental Review (E.O. 12372)",
       "id": "R-046",
       "applies_to_tracks": [],
       "section_link": null,
@@ -521,10 +521,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "If human subjects are involved, include a detailed description of recruitment, consent processes, and privacy protections in the Approach section or as an appendix.",
-      "source_quote": "include a detailed description of recruitment, consent processes, and privacy protections in the Approach section or as an appendix.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "formatting",
+      "text": "Applications must be submitted electronically; paper applications are not accepted.",
+      "source_quote": "Applications must be submitted electronically following the instructions described in the How to Apply Application Guide. Paper applications will not be accepted.",
+      "source_heading": "6. Funding Restrictions",
       "id": "R-047",
       "applies_to_tracks": [],
       "section_link": null,
@@ -532,10 +532,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "If vertebrate animals are used, include a justification for species selection, housing conditions, and pain/distress management in the Approach section or as an appendix.",
-      "source_quote": "include a justification for species selection, housing conditions, and pain/distress management in the Approach section or as an appendix.",
-      "source_heading": "Proposal Preparation Instructions",
+      "category": "eligibility",
+      "text": "Applicants must complete all required registrations before the application due date.",
+      "source_quote": "Applicants must complete all required registrations before the application due date.",
+      "source_heading": "6. Funding Restrictions",
       "id": "R-048",
       "applies_to_tracks": [],
       "section_link": null,
@@ -543,10 +543,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Salaries and wages must compensate the PI and co-PIs proportional to their effort, and salary support for research staff is allowable.",
-      "source_quote": "Compensation for PI and co-PIs proportional to effort. Salary support for research staff (postdocs, technicians) is allowable.",
-      "source_heading": "Budget Requirements",
+      "category": "formatting",
+      "text": "All PD(s)/PI(s) must include their eRA Commons ID in the Credential field of the Senior/Key Person Profile form.",
+      "source_quote": "All PD(s)/PI(s) must include their eRA Commons ID in the Credential field of the Senior/Key Person Profile form**.**",
+      "source_heading": "6. Funding Restrictions",
       "id": "R-049",
       "applies_to_tracks": [],
       "section_link": null,
@@ -554,10 +554,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Fringe benefits must be calculated according to the institution\u2019s negotiated rate.",
-      "source_quote": "Calculated according to the institution\u2019s negotiated rate.",
-      "source_heading": "Budget Requirements",
+      "category": "formatting",
+      "text": "The unique entity identifier provided on the application must match the identifier used in the organization\u2019s profile in eRA Commons and SAM.",
+      "source_quote": "The applicant organization must ensure that the unique entity identifier provided on the application is the same identifier used in the organization\u2019s profile in the eRA Commons and for the System for Award Management.",
+      "source_heading": "6. Funding Restrictions",
       "id": "R-050",
       "applies_to_tracks": [],
       "section_link": null,
@@ -565,10 +565,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Domestic and international travel is allowable up to 10% of total direct costs per year, with any excess requiring prior approval from the NHLBI program officer.",
-      "source_quote": "Exceeding this threshold requires prior approval from the NHLBI program officer.",
-      "source_heading": "Budget Requirements",
+      "category": "supplementary_documents",
+      "text": "Recipients or subrecipients must submit information regarding violations of federal criminal law involving fraud, bribery, or gratuity.",
+      "source_quote": "Recipients or subrecipients must submit any information related to violations of federal criminal law involving fraud, bribery, or gratuity violations potentially affecting the federal award.",
+      "source_heading": "6. Funding Restrictions",
       "id": "R-051",
       "applies_to_tracks": [],
       "section_link": null,
@@ -576,10 +576,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "The purchase of new equipment must be justified in the budget justification.",
-      "source_quote": "Purchase of new equipment is allowable but must be justified in the budget justification.",
-      "source_heading": "Budget Requirements",
+      "category": "supplementary_documents",
+      "text": "Applicants must follow the instructions for post-submission materials as defined in the referenced policy.",
+      "source_quote": "Applicants are required to follow the instructions for post-submission materials, as described in [the policy](//grants.nih.gov/grants/guide/url_redirect.php?id=82299)",
+      "source_heading": "Post Submission Materials",
       "id": "R-052",
       "applies_to_tracks": [],
       "section_link": null,
@@ -587,10 +587,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Equipment costing over $25,000 requires pre-award approval.",
-      "source_quote": "Equipment over $25,000 requires pre-award approval.",
-      "source_heading": "Budget Requirements",
+      "category": "supplementary_documents",
+      "text": "Any additional instructions provided in this section must also be followed.",
+      "source_quote": "Any instructions provided here are in addition to the instructions in the policy.",
+      "source_heading": "Post Submission Materials",
       "id": "R-053",
       "applies_to_tracks": [],
       "section_link": null,
@@ -598,10 +598,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "General institutional overhead cannot exceed the negotiated indirect cost rate (ICR).",
-      "source_quote": "General institutional overhead beyond the negotiated indirect cost rate (ICR).",
-      "source_heading": "Budget Requirements",
+      "category": "merit_review",
+      "text": "Applicants must address the significance and innovation of the proposed research.",
+      "source_quote": "Factor 1. Importance of the Research (Significance and Innovation)",
+      "source_heading": "1. Criteria",
       "id": "R-054",
       "applies_to_tracks": [],
       "section_link": null,
@@ -609,10 +609,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Tuition remission is unallowable unless directly related to research training and approved in the budget.",
-      "source_quote": "Tuition remission for students unless directly related to research training and approved in the budget.",
-      "source_heading": "Budget Requirements",
+      "category": "merit_review",
+      "text": "Applicants must provide scientific background, including prior literature and/or preliminary data, to justify the proposed study.",
+      "source_quote": "Evaluate the rationale for undertaking the study, the rigor of the scientific background for the work (e.g., prior literature and/or preliminary data) and whether the scientific background justifies the proposed study.",
+      "source_heading": "1. Criteria",
       "id": "R-055",
       "applies_to_tracks": [],
       "section_link": null,
@@ -620,10 +620,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Indirect costs are capped at 26.8% of Modified Total Direct Costs (MTDC) regardless of the institution\u2019s negotiated rate for awards starting in FY2026.",
-      "source_quote": "NHLBI imposes a hard cap on indirect costs at **26.8%** of MTDC regardless of the institution\u2019s negotiated rate, effective for awards starting in FY2026.",
-      "source_heading": "Budget Requirements",
+      "category": "merit_review",
+      "text": "Applicants must ensure their experimental design includes appropriate controls and is rigorous enough to produce unbiased, reproducible, robust data.",
+      "source_quote": "Evaluate the rigor of experimental design and whether appropriate controls are in place.",
+      "source_heading": "1. Criteria",
       "id": "R-056",
       "applies_to_tracks": [],
       "section_link": null,
@@ -631,10 +631,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Voluntary cost sharing is not required and will not be used as a review criterion; if included voluntarily, it must be documented and committed to the budget.",
-      "source_quote": "Cost sharing (voluntary or mandatory) is **not required** and will not be used as a review criterion.",
-      "source_heading": "Budget Requirements",
+      "category": "merit_review",
+      "text": "Applicants must provide a sufficient and well-justified sample size.",
+      "source_quote": "Evaluate whether the sample size is sufficient and well-justified.",
+      "source_heading": "1. Criteria",
       "id": "R-057",
       "applies_to_tracks": [],
       "section_link": null,
@@ -642,10 +642,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "If cost sharing is included voluntarily, it must be documented and committed to the budget.",
-      "source_quote": "If cost sharing is included voluntarily, it must be documented and committed to the budget.",
-      "source_heading": "Budget Requirements",
+      "category": "merit_review",
+      "text": "Applicants must include adequate plans for the analysis, interpretation, and reporting of results.",
+      "source_quote": "Assess the quality of the plans for analysis, interpretation, and reporting of results.",
+      "source_heading": "1. Criteria",
       "id": "R-058",
       "applies_to_tracks": [],
       "section_link": null,
@@ -654,9 +654,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The project must address an important problem or critical barrier to progress in the field.",
-      "source_quote": "Does the project address an important problem or critical barrier to progress in the field?",
-      "source_heading": "Merit Review Criteria",
+      "text": "Applicants must present adequate plans to address relevant biological variables, such as sex or age, in the design, analysis, and reporting.",
+      "source_quote": "Evaluate whether the investigators presented adequate plans to address relevant biological variables, such as sex or age, in the design, analysis, and reporting.",
+      "source_heading": "1. Criteria",
       "id": "R-059",
       "applies_to_tracks": [],
       "section_link": null,
@@ -665,9 +665,9 @@
     },
     {
       "category": "merit_review",
-      "text": "There must be a strong rationale for why stepped mobilization and sedation minimization are necessary interventions.",
-      "source_quote": "Is there a strong rationale for why stepped mobilization and sedation minimization are necessary interventions?",
-      "source_heading": "Merit Review Criteria",
+      "text": "Applicants must demonstrate that their proposed approach is sound, achievable, and includes plans to address potential problems or challenges.",
+      "source_quote": "Evaluate whether the proposed approach is sound and achievable, including plans to address problems or new challenges that emerge in the work.",
+      "source_heading": "1. Criteria",
       "id": "R-060",
       "applies_to_tracks": [],
       "section_link": null,
@@ -676,9 +676,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The results must potentially shift concepts, methods, technologies, treatments, services, or preventative interventions.",
-      "source_quote": "Will the results potentially shift concepts, methods, technologies, treatments, services, or preventative interventions?",
-      "source_heading": "Merit Review Criteria",
+      "text": "For human subjects research, applicants must demonstrate an adequate and feasible plan to recruit and retain a study population that appropriately models the target population, considering age, race, ethnicity, and sex.",
+      "source_quote": "evaluate the adequacy and feasibility of the plan to recruit and retain a study population that appropriately models the target population. Additionally, evaluate the likelihood of successfully achieving the proposed enrollment based on age, race, ethnicity, and sex.",
+      "source_heading": "1. Criteria",
       "id": "R-061",
       "applies_to_tracks": [],
       "section_link": null,
@@ -687,9 +687,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The PI and co-PIs must be appropriately trained and experienced to carry out the proposed work.",
-      "source_quote": "Are the PI and co-PIs appropriately trained and experienced to carry out the proposed work?",
-      "source_heading": "Merit Review Criteria",
+      "text": "For clinical trial applications, applicants must demonstrate that the study timeline and milestones are feasible.",
+      "source_quote": "For clinical trial applications, evaluate whether the study timeline and milestones are feasible.",
+      "source_heading": "1. Criteria",
       "id": "R-062",
       "applies_to_tracks": [],
       "section_link": null,
@@ -698,9 +698,9 @@
     },
     {
       "category": "merit_review",
-      "text": "Applicants must demonstrate expertise in critical care research, physical therapy science, and sedation pharmacology.",
-      "source_quote": "Do they demonstrate expertise in critical care research, physical therapy science, and sedation pharmacology?",
-      "source_heading": "Merit Review Criteria",
+      "text": "Applicants must demonstrate appropriate background, training, and expertise for their career stage to conduct the proposed work.",
+      "source_quote": "Evaluate whether the investigator(s) have demonstrated background, training, and expertise, as appropriate for their career stage, to conduct the proposed work.",
+      "source_heading": "1. Criteria",
       "id": "R-063",
       "applies_to_tracks": [],
       "section_link": null,
@@ -709,9 +709,9 @@
     },
     {
       "category": "merit_review",
-      "text": "There must be evidence of prior successful implementation of similar protocols.",
-      "source_quote": "Is there evidence of prior successful implementation of similar protocols?",
-      "source_heading": "Merit Review Criteria",
+      "text": "For Multiple Principal Investigator (MPI) applications, applicants must outline a quality leadership plan to facilitate coordination and collaboration.",
+      "source_quote": "For Multiple Principal Investigator (MPI) applications, assess the quality of the leadership plan to facilitate coordination and collaboration.",
+      "source_heading": "1. Criteria",
       "id": "R-064",
       "applies_to_tracks": [],
       "section_link": null,
@@ -720,9 +720,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The application must challenge and seek to shift current paradigms.",
-      "source_quote": "Does the application challenge and seek to shift current paradigms?",
-      "source_heading": "Merit Review Criteria",
+      "text": "Applicants must show that institutional resources are appropriate to ensure successful execution of the proposed work.",
+      "source_quote": "Evaluate whether the institutional resources are appropriate to ensure the successful execution of the proposed work.",
+      "source_heading": "1. Criteria",
       "id": "R-065",
       "applies_to_tracks": [],
       "section_link": null,
@@ -731,9 +731,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The mobilization protocols must be novel or significantly improved upon existing standards.",
-      "source_quote": "Are the mobilization protocols novel or significantly improved upon existing standards?",
-      "source_heading": "Merit Review Criteria",
+      "text": "For non-exempt human subjects research, applicants must justify involvement and propose protections addressing risk to subjects, adequacy of protection, potential benefits, importance of knowledge gained, and data safety monitoring.",
+      "source_quote": "evaluate the justification for involvement of human subjects and the proposed protections from research risk relating to their participation according to the following five review criteria: 1) risk to subjects; 2) adequacy of protection against risks; 3) potential benefits to the subjects and others; 4) importance of the knowledge to be gained; and 5) data and safety monitoring for clinical trials.",
+      "source_heading": "1. Criteria",
       "id": "R-066",
       "applies_to_tracks": [],
       "section_link": null,
@@ -742,9 +742,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The approach to sedation minimization must be innovative.",
-      "source_quote": "Is the approach to sedation minimization innovative (e.g., use of biomarkers, digital phenotyping, or new pharmacological agents)?",
-      "source_heading": "Merit Review Criteria",
+      "text": "For exempt human subjects research, applicants must justify the exemption, describe human subjects involvement and characteristics, and list sources of materials.",
+      "source_quote": "evaluate: 1) the justification for the exemption; 2) human subjects involvement and characteristics; and 3) sources of materials.",
+      "source_heading": "1. Criteria",
       "id": "R-067",
       "applies_to_tracks": [],
       "section_link": null,
@@ -753,9 +753,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The research design, methods, and analyses must be well reasoned and appropriate for the aims.",
-      "source_quote": "Are the research design, methods, and analyses well reasoned and appropriate for the aims?",
-      "source_heading": "Merit Review Criteria",
+      "text": "For vertebrate animal research, applicants must describe proposed procedures (species, strains, ages, sex, number), justify use of animals vs alternatives and species appropriateness, describe interventions to minimize discomfort/pain/injury, and justify euthanasia methods if not consistent with AVMA Guidelines.",
+      "source_quote": "evaluate the involvement of live vertebrate animals according to the following criteria: (1) description of proposed procedures involving animals, including species, strains, ages, sex, and total number to be used; (2) justifications for the use of animals versus alternative models and for the appropriateness of the species proposed; (3) interventions to minimize discomfort, distress, pain and injury; and (4) justification for euthanasia method if NOT consistent with the AVMA Guidelines for the Euthanasia of Animals.",
+      "source_heading": "1. Criteria",
       "id": "R-068",
       "applies_to_tracks": [],
       "section_link": null,
@@ -764,9 +764,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The statistical power calculation must be adequate.",
-      "source_quote": "Is the statistical power calculation adequate?",
-      "source_heading": "Merit Review Criteria",
+      "text": "For research involving biohazards, applicants must evaluate whether materials/procedures are significantly hazardous and propose adequate protection.",
+      "source_quote": "evaluate whether specific materials or procedures that will be used are significantly hazardous to research personnel and/or the environment, and whether adequate protection is proposed.",
+      "source_heading": "1. Criteria",
       "id": "R-069",
       "applies_to_tracks": [],
       "section_link": null,
@@ -775,9 +775,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The inclusion/exclusion criteria for patient populations must be clearly defined.",
-      "source_quote": "Are the inclusion/exclusion criteria for patient populations clearly defined?",
-      "source_heading": "Merit Review Criteria",
+      "text": "Applicants must ensure the budget and requested period of support are fully justified and reasonable relative to the proposed research.",
+      "source_quote": "Evaluate whether the budget and the requested period of support are fully justified and reasonable in relation to the proposed research.",
+      "source_heading": "1. Criteria",
       "id": "R-070",
       "applies_to_tracks": [],
       "section_link": null,
@@ -786,9 +786,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The mobilization milestones must be objectively measurable.",
-      "source_quote": "Are the mobilization milestones objectively measurable?",
-      "source_heading": "Merit Review Criteria",
+      "text": "Applicants involving key biological and/or chemical resources must propose brief plans for identifying and ensuring the validity of those resources.",
+      "source_quote": "evaluate the brief plans proposed for identifying and ensuring the validity of those resources.",
+      "source_heading": "1. Criteria",
       "id": "R-071",
       "applies_to_tracks": [],
       "section_link": null,
@@ -797,9 +797,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The plan for monitoring adverse events must be robust.",
-      "source_quote": "Is the plan for monitoring adverse events (e.g., hemodynamic instability during mobilization) robust?",
-      "source_heading": "Merit Review Criteria",
+      "text": "Resubmissions must be evaluated as a full application.",
+      "source_quote": "As applicable, evaluate the full application as now presented.",
+      "source_heading": "1. Criteria",
       "id": "R-072",
       "applies_to_tracks": [],
       "section_link": null,
@@ -808,9 +808,9 @@
     },
     {
       "category": "merit_review",
-      "text": "The scientific environment must contribute to the probability of success.",
-      "source_quote": "Will the scientific environment contribute to the probability of success?",
-      "source_heading": "Merit Review Criteria",
+      "text": "Renewals must address progress made in the last funding period.",
+      "source_quote": "As applicable, evaluate the progress made in the last funding period.",
+      "source_heading": "1. Criteria",
       "id": "R-073",
       "applies_to_tracks": [],
       "section_link": null,
@@ -819,9 +819,9 @@
     },
     {
       "category": "merit_review",
-      "text": "Facilities, equipment, and clinical infrastructure must be adequate for conducting critical care research.",
-      "source_quote": "Are the facilities, equipment, and clinical infrastructure adequate for conducting critical care research?",
-      "source_heading": "Merit Review Criteria",
+      "text": "Revisions must justify the proposed expansion of the scope of the project.",
+      "source_quote": "As applicable, evaluate the appropriateness of the proposed expansion of the scope of the project.",
+      "source_heading": "1. Criteria",
       "id": "R-074",
       "applies_to_tracks": [],
       "section_link": null,
@@ -830,9 +830,9 @@
     },
     {
       "category": "merit_review",
-      "text": "There must be access to a sufficient patient population with acute critical illness to recruit within the timeline.",
-      "source_quote": "Is there access to a sufficient patient population with acute critical illness to recruit within the timeline?",
-      "source_heading": "Merit Review Criteria",
+      "text": "Applicants should understand that applications are evaluated for scientific and technical merit by Scientific Review Groups according to NIH peer review policies.",
+      "source_quote": "Applications will be evaluated for scientific and technical merit by (an) appropriate Scientific Review Group(s) in accordance with NIH peer review policies and practices, using the stated review criteria.",
+      "source_heading": "2. Review and Selection Process",
       "id": "R-075",
       "applies_to_tracks": [],
       "section_link": null,
@@ -840,10 +840,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Progress reports must include a summary of research accomplishments for the period.",
-      "source_quote": "A summary of research accomplishments during the period.",
-      "source_heading": "Reporting Requirements",
+      "category": "merit_review",
+      "text": "Only applications deemed to have the highest scientific and technical merit (generally the top half) will be discussed and assigned an overall impact score.",
+      "source_quote": "Applications may undergo a selection process in which only those applications deemed to have the highest scientific and technical merit (generally the top half of applications under review) will be discussed and assigned an overall impact score.",
+      "source_heading": "2. Review and Selection Process",
       "id": "R-076",
       "applies_to_tracks": [],
       "section_link": null,
@@ -851,10 +851,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Progress reports must describe any deviations from the approved protocol, such as changes in patient population, mobilization protocols, or sedation strategies.",
-      "source_quote": "Any deviations from the approved protocol, including changes in patient population, mobilization protocols, or sedation strategies.",
-      "source_heading": "Reporting Requirements",
+      "category": "merit_review",
+      "text": "Funding decisions consider three specific factors: scientific/technical merit, fund availability, and relevance to program priorities.",
+      "source_quote": "The following will be considered in making funding decisions:\n\n* Scientific and technical merit of the proposed project as determined by scientific peer review.\n* Availability of funds.\n* Relevance of the proposed project to program priorities.",
+      "source_heading": "2. Review and Selection Process",
       "id": "R-077",
       "applies_to_tracks": [],
       "section_link": null,
@@ -862,10 +862,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Progress reports must include the status of recruitment targets comparing actual results to projected numbers.",
-      "source_quote": "Status of recruitment targets (actual vs. projected).",
-      "source_heading": "Reporting Requirements",
+      "category": "merit_review",
+      "text": "NIH reviews the applicant's federal award history in SAM.gov to ensure sound business practices prior to making an award.",
+      "source_quote": "Prior to making an award, NIH reviews an applicant\u2019s federal award history in SAM.gov to ensure sound business practices.",
+      "source_heading": "2. Review and Selection Process",
       "id": "R-078",
       "applies_to_tracks": [],
       "section_link": null,
@@ -873,10 +873,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Progress reports must include preliminary data supporting the validity of the approach.",
-      "source_quote": "Preliminary data supporting the validity of the approach.",
-      "source_heading": "Reporting Requirements",
+      "category": "merit_review",
+      "text": "NIH will use comments from the applicant regarding Responsibility/Qualification records in SAM.gov to assess integrity, ethics, and performance.",
+      "source_quote": "NIH will consider any comments by the applicant in the Responsibility/Qualification records in SAM.gov to ascertain the applicant\u2019s integrity, business ethics, and performance record of managing Federal awards per 2 CFR Part 200.206 \u201cFederal awarding agency review of risk posed by applicants.\u201d",
+      "source_heading": "2. Review and Selection Process",
       "id": "R-079",
       "applies_to_tracks": [],
       "section_link": null,
@@ -884,10 +884,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Progress reports must identify any anticipated delays or problems and propose corrective actions.",
-      "source_quote": "Identification of any anticipated delays or problems and proposed corrective actions.",
-      "source_heading": "Reporting Requirements",
+      "category": "supplementary_documents",
+      "text": "Register and submit results information for applicable clinical trials on ClinicalTrials.gov.",
+      "source_quote": "the \"responsible party\" must register and submit results information for certain \u201capplicable clinical trials\u201d on the ClinicalTrials.gov Protocol Registration and Results System Information Website",
+      "source_heading": "1. Award Notices",
       "id": "R-080",
       "applies_to_tracks": [],
       "section_link": null,
@@ -895,10 +895,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Progress reports are due 30 days after the end of each four-month period.",
-      "source_quote": "Reports are due 30 days after the end of each four-month period.",
-      "source_heading": "Reporting Requirements",
+      "category": "supplementary_documents",
+      "text": "Ensure all protocols are reviewed by an Institutional Review Board (IRB) or Independent Ethics Committee (IEC).",
+      "source_quote": "Recipient institutions must ensure that all protocols are reviewed by their IRB or IEC.",
+      "source_heading": "1. Award Notices",
       "id": "R-081",
       "applies_to_tracks": [],
       "section_link": null,
@@ -906,10 +906,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "A final progress report is due within 120 days after the end of the project period.",
-      "source_quote": "Due within 120 days after the end of the project period.",
-      "source_heading": "Reporting Requirements",
+      "category": "supplementary_documents",
+      "text": "Provide NIH copies of documents related to major changes in the status of ongoing protocols.",
+      "source_quote": "the recipient must provide NIH copies of documents related to all major changes in the status of ongoing protocols.",
+      "source_heading": "1. Award Notices",
       "id": "R-082",
       "applies_to_tracks": [],
       "section_link": null,
@@ -917,10 +917,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "The final progress report must include a comprehensive summary of findings, statistical analyses, and conclusions.",
-      "source_quote": "Must include a comprehensive summary of findings, statistical analyses, and conclusions.",
-      "source_heading": "Reporting Requirements",
+      "category": "budget",
+      "text": "Bear the risk for any costs incurred before receipt of the Notice of Award.",
+      "source_quote": "Any pre-award costs incurred before receipt of the NoA are at the applicant's own risk.",
+      "source_heading": "1. Award Notices",
       "id": "R-083",
       "applies_to_tracks": [],
       "section_link": null,
@@ -928,10 +928,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "The final progress report must detail how any unused funds were disposed of.",
-      "source_quote": "Must detail the disposition of any unused funds.",
-      "source_heading": "Reporting Requirements",
+      "category": "formatting",
+      "text": "Where the Data Management and Sharing Plan Format Page requires a 'Yes or No' response, no additional narrative is allowed.",
+      "source_quote": "Where the DMS Plan Format Page requires a \u201cYes or No\u201d response, no additional narrative is allowed.",
+      "source_heading": "2. Administrative and National Policy Requirements",
       "id": "R-084",
       "applies_to_tracks": [],
       "section_link": null,
@@ -939,10 +939,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Awardees must submit a final data management plan update within 60 days of project completion.",
-      "source_quote": "Awardees must submit a final data management plan update within 60 days of project completion.",
-      "source_heading": "Reporting Requirements",
+      "category": "budget",
+      "text": "Discretionary awards cannot be used to fund activities that promote racial preferences, deny the sex binary in humans, support illegal immigration, or compromise public safety.",
+      "source_quote": "Accordingly, discretionary awards shall not be used to fund, promote, encourage, subsidize, or facilitate; racial preferences or other forms of racial discrimination by the recipient, including activities where race or intentional proxies for race will be used as a selection criterion for employment or program participation; denial by the recipient of the sex binary in humans, or the belief that sex is a chosen or mutable characteristic; illegal immigration; or any other initiatives that compromise public safety.",
+      "source_heading": "2. Administrative and National Policy Requirements",
       "id": "R-085",
       "applies_to_tracks": [],
       "section_link": null,
@@ -950,10 +950,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "All de-identified patient-level data generated under the award must be deposited in an NIH-approved public repository (e.g., dbGaP) within 12 months of collection, subject to HIPAA and IRB constraints.",
-      "source_quote": "All de-identified patient-level data generated under this award must be deposited in an NIH-approved public repository (e.g., dbGaP) within 12 months of collection, subject to HIPAA and IRB constraints.",
-      "source_heading": "Reporting Requirements",
+      "category": "project_description",
+      "text": "Applications involving substance abuse must not support harm reduction.",
+      "source_quote": "For applications involving substance abuse, the application must not support harm reduction.",
+      "source_heading": "2. Administrative and National Policy Requirements",
       "id": "R-086",
       "applies_to_tracks": [],
       "section_link": null,
@@ -961,11 +961,132 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "SF-270 (Outlay Report) must be submitted quarterly by the institution\u2019s grants management office.",
-      "source_quote": "**SF-270 (Outlay Report):** Submitted quarterly by the institution\u2019s grants management office.",
-      "source_heading": "Reporting Requirements",
+      "category": "project_description",
+      "text": "Funding for Medication-Assisted Treatment (MAT) or medications for opioid use disorder (MOUD) must provide comprehensive treatment and recovery support services, not medication-only models.",
+      "source_quote": "For applications involving funding Medication-Assisted Treatment (MAT) or medications for opioid use disorder (MOUD), this funding should be used to provide comprehensive treatment and recovery support services rather than medication-only models for opioid use disorder.",
+      "source_heading": "2. Administrative and National Policy Requirements",
       "id": "R-087",
+      "applies_to_tracks": [],
+      "section_link": null,
+      "verification": "agent",
+      "human_reviewed": false
+    },
+    {
+      "category": "budget",
+      "text": "The provisions relating to indirect costs in 45 CFR Part 75 continue to apply to NIH awards under the Consolidated Appropriations Act for FY 2026, rather than the updated thresholds in 2 CFR Part 200.",
+      "source_quote": "However, for NIH, under the Consolidated Appropriations Act for FY 2026, ([P.L. 119-75](https://www.congress.gov/bill/119th-congress/house-bill/7148), Division B, Title II, Sec. 224), the provisions relating to indirect costs in 45 CFR 75 continue to apply to NIH awards.",
+      "source_heading": "2. Administrative and National Policy Requirements",
+      "id": "R-088",
+      "applies_to_tracks": [],
+      "section_link": null,
+      "verification": "agent",
+      "human_reviewed": false
+    },
+    {
+      "category": "project_description",
+      "text": "Recipients must develop an inventory of all assets and accounts with access to HHS owned systems or which obtain PII or PHI for the purposes of the award.",
+      "source_quote": "- **Identify:**\n\n* Develop an inventory of all assets and accounts with access to HHS owned and operated information or operational technology systems or which obtain PII or PHI for the purposes of the award.",
+      "source_heading": "2. Administrative and National Policy Requirements",
+      "id": "R-089",
+      "applies_to_tracks": [],
+      "section_link": null,
+      "verification": "agent",
+      "human_reviewed": false
+    },
+    {
+      "category": "project_description",
+      "text": "Recipients must limit access to HHS owned systems to only those who need access to complete award activities.",
+      "source_quote": "- **Protect:**\n\n* Limit access to HHS owned and operated systems to only those in need of access to complete reward activities.",
+      "source_heading": "2. Administrative and National Policy Requirements",
+      "id": "R-090",
+      "applies_to_tracks": [],
+      "section_link": null,
+      "verification": "agent",
+      "human_reviewed": false
+    },
+    {
+      "category": "project_description",
+      "text": "All staff must complete annual cybersecurity and privacy awareness training.",
+      "source_quote": "* Require all staff to complete annual cybersecurity and privacy awareness training.",
+      "source_heading": "2. Administrative and National Policy Requirements",
+      "id": "R-091",
+      "applies_to_tracks": [],
+      "section_link": null,
+      "verification": "agent",
+      "human_reviewed": false
+    },
+    {
+      "category": "project_description",
+      "text": "Recipients must regularly backup sensitive data and test backups.",
+      "source_quote": "* Regularly backup sensitive data and test backups.",
+      "source_heading": "2. Administrative and National Policy Requirements",
+      "id": "R-092",
+      "applies_to_tracks": [],
+      "section_link": null,
+      "verification": "agent",
+      "human_reviewed": false
+    },
+    {
+      "category": "project_description",
+      "text": "Recipients must develop an incident response plan.",
+      "source_quote": "- **Respond:**\n\n* Develop an incident response plan.",
+      "source_heading": "2. Administrative and National Policy Requirements",
+      "id": "R-093",
+      "applies_to_tracks": [],
+      "section_link": null,
+      "verification": "agent",
+      "human_reviewed": false
+    },
+    {
+      "category": "project_description",
+      "text": "Recipients must have procedures to notify the relevant HHS awarding agency of a cybersecurity incident within 48 hours of discovery.",
+      "source_quote": "* Have cybersecurity incident reporting procedures that ensure the relevant HHS awarding agencies are notified of a cybersecurity incident within 48 hours of discovery.",
+      "source_heading": "2. Administrative and National Policy Requirements",
+      "id": "R-094",
+      "applies_to_tracks": [],
+      "section_link": null,
+      "verification": "agent",
+      "human_reviewed": false
+    },
+    {
+      "category": "supplementary_documents",
+      "text": "Recipients must submit financial statements as specified in the NIH Grants Policy Statement.",
+      "source_quote": "financial statements as required in the [NIH Grants Policy Statement Section 8.4.1 Reporting.]",
+      "source_heading": "4. Reporting",
+      "id": "R-095",
+      "applies_to_tracks": [],
+      "section_link": null,
+      "verification": "agent",
+      "human_reviewed": false
+    },
+    {
+      "category": "supplementary_documents",
+      "text": "A final RPPR is required for award closeout.",
+      "source_quote": "A final RPPR, invention statement, and the expenditure data portion of the Federal Financial Report are required for closeout of an award",
+      "source_heading": "4. Reporting",
+      "id": "R-096",
+      "applies_to_tracks": [],
+      "section_link": null,
+      "verification": "agent",
+      "human_reviewed": false
+    },
+    {
+      "category": "supplementary_documents",
+      "text": "An invention statement is required for award closeout.",
+      "source_quote": "A final RPPR, invention statement, and the expenditure data portion of the Federal Financial Report are required for closeout of an award",
+      "source_heading": "4. Reporting",
+      "id": "R-097",
+      "applies_to_tracks": [],
+      "section_link": null,
+      "verification": "agent",
+      "human_reviewed": false
+    },
+    {
+      "category": "supplementary_documents",
+      "text": "The expenditure data portion of the Federal Financial Report is required for award closeout.",
+      "source_quote": "A final RPPR, invention statement, and the expenditure data portion of the Federal Financial Report are required for closeout of an award",
+      "source_heading": "4. Reporting",
+      "id": "R-098",
       "applies_to_tracks": [],
       "section_link": null,
       "verification": "agent",
@@ -973,24 +1094,61 @@
     }
   ],
   "extraction": {
-    "sections_scanned": 7,
-    "candidates": 87,
-    "discarded_unverifiable_quote": 2,
-    "after_dedupe": 87,
+    "sections_scanned": 33,
+    "candidates": 103,
+    "discarded_unverifiable_quote": 25,
+    "after_dedupe": 98,
     "model": "qwen3.6:35b",
     "prompt_version": "2"
   },
-  "synthetic": true,
+  "synthetic": false,
+  "budget_rules": {
+    "cap_usd": {
+      "value": null,
+      "quote": "Application budgets are not limited but need to reflect the actual needs of the proposed project.",
+      "source": "https://grants.nih.gov/grants/guide/pa-files/PA-25-305.html"
+    },
+    "max_years": {
+      "value": 5,
+      "quote": "The maximum project period is 5 years.",
+      "source": "https://grants.nih.gov/grants/guide/pa-files/PA-25-305.html"
+    },
+    "salary_cap_usd": {
+      "value": 228000,
+      "quote": "January 1, 2026 through September 30, 2026 (Executive Level II): $228,000",
+      "source": "https://grants.nih.gov/policy-and-compliance/policy-topics/nih-fiscal-policies/salary-cap-summary"
+    },
+    "subaward_mtdc_limit_usd": {
+      "value": 25000,
+      "quote": "\"the provisions relating to indirect costs in 45 CFR 75 continue to apply to NIH awards.\" 45 CFR 75.2: MTDC includes \"up to the first $25,000 of each subaward\".",
+      "source": "https://www.ecfr.gov/on/2025-09-30/title-45/part-75/section-75.2"
+    },
+    "prior_approval_direct_usd": {
+      "value": 500000,
+      "quote": "\"any applicant requesting $500,000 or more in direct costs (excluding consortium F&A costs) in any one budget period ... is required to contact the NIH Institute or Center (IC) Program Official\"",
+      "source": "https://grants.nih.gov/grants/guide/notice-files/NOT-OD-17-005.html"
+    }
+  },
   "sections": [
     {
       "id": "specific_aims",
-      "title": "Specific Aims Page",
-      "word_target": "1 page limit (typically 300-400 words)"
+      "title": "Specific Aims",
+      "word_target": "1 page"
     },
     {
-      "id": "significance_innovation_approach",
-      "title": "Significance, Innovation, and Approach Sections",
-      "word_target": "12 pages combined limit (approx. 6,000-7,000 words total)"
+      "id": "significance",
+      "title": "Significance",
+      "word_target": "1-3 pages"
+    },
+    {
+      "id": "innovation",
+      "title": "Innovation",
+      "word_target": "1-3 pages"
+    },
+    {
+      "id": "approach",
+      "title": "Approach",
+      "word_target": "10-12 pages"
     }
   ]
 }

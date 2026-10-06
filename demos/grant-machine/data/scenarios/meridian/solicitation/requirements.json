@@ -1,24 +1,24 @@
 {
-  "solicitation_id": "MERIDIAN-26-001",
-  "program": "Compound Flood Forecasting for Under-Instrumented Estuaries Program",
-  "source_url": "",
-  "retrieved_at": "2026-09-21T16:24:32.994069+00:00",
-  "source_sha256": "4eba75213d06fe81f84f35b6101abddb0df3c946a9fd7c456a66e316e323d609",
+  "solicitation_id": "NSF 26-516",
+  "program": "Geosciences Core Research: Atmospheric, Geospace, Earth and Ocean Sciences (GEO Core)",
+  "source_url": "https://www.nsf.gov/funding/opportunities/geo-core-geosciences-core-research-atmospheric-geospace-earth-ocean/nsf26-516/solicitation",
+  "retrieved_at": "2026-09-29T23:59:54.266961+00:00",
+  "source_sha256": "b2a1f691e0255131cdafe7ea7a3a032cd539764db2c8ebf62a8634f33de68a79",
   "tracks": {
     "track_2": {
-      "name": "Projects",
-      "max_total_usd": 1000000,
-      "max_years": 3
+      "name": "Ocean Sciences",
+      "max_total_usd": null,
+      "max_years": 5
     }
   },
   "deadline_rule": "",
   "demo_deadline": "2026-11-05",
   "requirements": [
     {
-      "category": "program_specific",
-      "text": "Proposals must address the development, implementation, and evaluation of novel hydrodynamic modeling frameworks that leverage sparse data, remote sensing, and machine learning techniques for compound flood forecasting in under-instrumented estuaries.",
-      "source_quote": "The primary goal of this programme is to fund the development, implementation, and evaluation of novel hydrodynamic modeling frameworks that leverage sparse data, remote sensing, and machine learning techniques to generate high-fidelity compound flood forecasts in these data-poor regions.",
-      "source_heading": "1. Programme Description",
+      "category": "formatting",
+      "text": "Proposals must be submitted following the rules in the funding opportunity and the Proposal & Award Policies & Procedures Guide (PAPPG).",
+      "source_quote": "All proposals must be submitted in accordance with the requirements specified in the funding opportunity and in the [Proposal & Award Policies & Procedures Guide (PAPPG) and its supplements](/policies/pappg \"NSF Proposal & Award Policies & Procedures Guide (PAPPG)\").",
+      "source_heading": "Important information for proposers and award recipients",
       "id": "R-001",
       "applies_to_tracks": [],
       "section_link": null,
@@ -26,10 +26,10 @@
       "human_reviewed": false
     },
     {
-      "category": "program_specific",
-      "text": "Proposals must demonstrate a clear pathway to improving public safety and infrastructure resilience by providing actionable forecast products for communities lacking real-time monitoring capabilities.",
-      "source_quote": "Proposals must demonstrate a clear pathway to improving public safety and infrastructure resilience by providing actionable forecast products for communities lacking real-time monitoring capabilities.",
-      "source_heading": "1. Programme Description",
+      "category": "supplementary_documents",
+      "text": "Proposals must comply with the standard NSF award terms and conditions applicable to grants and cooperative agreements.",
+      "source_quote": "All NSF grants and cooperative agreements are subject to the applicable set of NSF [award terms and conditions](/awards/terms-conditions \"Award Terms and Conditions\").",
+      "source_heading": "Important information for proposers and award recipients",
       "id": "R-002",
       "applies_to_tracks": [],
       "section_link": null,
@@ -38,9 +38,9 @@
     },
     {
       "category": "program_specific",
-      "text": "Research must focus on the physical mechanisms of compound flooding specific to estuarine geometries, including tidal dynamics, bathymetric complexity, and land-use interactions.",
-      "source_quote": "Research must focus on the physical mechanisms of compound flooding specific to estuarine geometries, including tidal dynamics, bathymetric complexity, and land-use interactions.",
-      "source_heading": "1. Programme Description",
+      "text": "Proposals must adhere to NSF's updated research security policies for funded projects.",
+      "source_quote": "NSF has updated its [research security policies](/notices/important/important-notice-no-149-updates-nsf-research-security/in149 \"Important Notice No. 149: Updates to NSF Research Security Policies\") for NSF funded projects.",
+      "source_heading": "Important information for proposers and award recipients",
       "id": "R-003",
       "applies_to_tracks": [],
       "section_link": null,
@@ -48,10 +48,10 @@
       "human_reviewed": false
     },
     {
-      "category": "program_specific",
-      "text": "The programme prioritizes interdisciplinary teams that integrate oceanography, hydrology, data science, and social science.",
-      "source_quote": "The programme prioritizes interdisciplinary teams that integrate oceanography, hydrology, data science, and social science to ensure forecasts are not only scientifically robust but also operationally useful for local emergency management agencies.",
-      "source_heading": "1. Programme Description",
+      "category": "formatting",
+      "text": "Full proposals are due by 5 p.m. at the submitting organization's local time.",
+      "source_quote": "**Full Proposal Deadline(s)** (due by 5 p.m. submitting organization's local time):",
+      "source_heading": "Program Solicitation NSF 26-516",
       "id": "R-004",
       "applies_to_tracks": [],
       "section_link": null,
@@ -59,10 +59,10 @@
       "human_reviewed": false
     },
     {
-      "category": "program_specific",
-      "text": "Successful projects will deliver open-source modeling tools.",
-      "source_quote": "Successful projects will deliver open-source modeling tools",
-      "source_heading": "1. Programme Description",
+      "category": "formatting",
+      "text": "Proposals must be prepared in accordance with the NSF Proposal & Award Policies & Procedures Guide (PAPPG).",
+      "source_quote": "Proposals must be prepared in accordance with the *[NSF Proposal & Award Policies & Procedures Guide (PAPPG)](https://www.nsf.gov/policies/pappg)*.",
+      "source_heading": "Important Information and Revision Notes",
       "id": "R-005",
       "applies_to_tracks": [],
       "section_link": null,
@@ -70,10 +70,10 @@
       "human_reviewed": false
     },
     {
-      "category": "program_specific",
-      "text": "Successful projects will deliver validated forecast products.",
-      "source_quote": "validated forecast products",
-      "source_heading": "1. Programme Description",
+      "category": "formatting",
+      "text": "The version of the guide used must be the one in effect on the proposal's due date.",
+      "source_quote": "Use the version of the guide that is in effect on the proposal's due date.",
+      "source_heading": "Important Information and Revision Notes",
       "id": "R-006",
       "applies_to_tracks": [],
       "section_link": null,
@@ -81,10 +81,10 @@
       "human_reviewed": false
     },
     {
-      "category": "program_specific",
-      "text": "Successful projects will deliver community-engaged dissemination plans.",
-      "source_quote": "community-engaged dissemination plans",
-      "source_heading": "1. Programme Description",
+      "category": "merit_review",
+      "text": "The proposal must demonstrate intellectually ambitious and potentially transformative research.",
+      "source_quote": "NSF is especially interested in intellectually ambitious and potentially transformative research",
+      "source_heading": "NSF Priorities",
       "id": "R-007",
       "applies_to_tracks": [],
       "section_link": null,
@@ -92,10 +92,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "The total budget for a single award cannot exceed $1,000,000 over the entire project period.",
-      "source_quote": "**Award Ceiling:** The total budget for any single award shall not exceed **$1,000,000** over the entire project period.",
-      "source_heading": "2. Award Information",
+      "category": "merit_review",
+      "text": "The proposal should create opportunities for exceptional early-career investigators.",
+      "source_quote": "work that creates opportunities for exceptional early-career investigators",
+      "source_heading": "NSF Priorities",
       "id": "R-008",
       "applies_to_tracks": [],
       "section_link": null,
@@ -103,10 +103,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "Proposals must request a project duration of no more than 36 months.",
-      "source_quote": "**Project Duration:** Awards will be made for a maximum period of **36 months (3 years)**.",
-      "source_heading": "2. Award Information",
+      "category": "merit_review",
+      "text": "If using emerging technologies like AI or advanced computation, their use must be scientifically justified rather than incidental.",
+      "source_quote": "The use of these tools should be scientifically justified rather than incidental.",
+      "source_heading": "NSF Priorities",
       "id": "R-009",
       "applies_to_tracks": [],
       "section_link": null,
@@ -114,10 +114,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "If requesting a project duration shorter than 36 months, the proposal must include a justification explaining why this duration is sufficient to meet all scientific objectives and deliverables.",
-      "source_quote": "Proposals requesting less than 36 months must provide a justification demonstrating why the shorter duration is sufficient to meet all scientific objectives and deliverables.",
-      "source_heading": "2. Award Information",
+      "category": "merit_review",
+      "text": "The proposal must adhere to standards of scientific rigor, transparency, reproducibility, and research integrity.",
+      "source_quote": "NSF also expects the highest standards of scientific rigor, transparency, reproducibility, research integrity",
+      "source_heading": "NSF Priorities",
       "id": "R-010",
       "applies_to_tracks": [],
       "section_link": null,
@@ -125,10 +125,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "Projects are expected to start on or after July 1, 2027.",
-      "source_quote": "**Anticipated Start Date:** Projects are expected to begin no earlier than **July 1, 2027**.",
-      "source_heading": "2. Award Information",
+      "category": "merit_review",
+      "text": "The proposal must adhere to the tenets of Gold Standard Science as appropriate for the field and modality.",
+      "source_quote": "and adherence to tenets of [Gold Standard Science](https://www.nsf.gov/policies/gold-standard-science) in proposals, as appropriate for the field of science and research modality.",
+      "source_heading": "NSF Priorities",
       "id": "R-011",
       "applies_to_tracks": [],
       "section_link": null,
@@ -136,10 +136,10 @@
       "human_reviewed": false
     },
     {
-      "category": "eligibility",
-      "text": "Proposals must be submitted by eligible entities such as U.S. academic institutions, non-profit organizations for scientific/educational purposes, or domestic firms with substantial R&D that partner with an eligible academic or non-profit institution.",
-      "source_quote": "Proposals may be submitted by the following eligible entities:\n*   U.S. academic institutions (including community colleges and historically black colleges and universities).\n*   Non-profit organizations, including non-profit museums and observatories, that are organized for scientific or educational purposes.\n*   Domestic firms or industries, provided they include a substantial research and development component relevant to the programme goals and partner with an eligible academic or non-profit institution.",
-      "source_heading": "3.1. Who May Apply",
+      "category": "project_description",
+      "text": "The proposal should challenge prevailing paradigms, ask important questions, or develop new theories/methods.",
+      "source_quote": "NSF places particular emphasis on projects that challenge prevailing paradigms, ask important questions, develop new theories or methods",
+      "source_heading": "NSF Priorities",
       "id": "R-012",
       "applies_to_tracks": [],
       "section_link": null,
@@ -147,10 +147,10 @@
       "human_reviewed": false
     },
     {
-      "category": "eligibility",
-      "text": "International partners cannot serve as the prime recipient of NSF funds.",
-      "source_quote": "International partners may be included as subawardees or collaborators but cannot serve as the prime recipient of NSF funds.",
-      "source_heading": "3.1. Who May Apply",
+      "category": "project_description",
+      "text": "The proposal should create research tools or datasets that enable further research.",
+      "source_quote": "create research tools or datasets that enable further research",
+      "source_heading": "NSF Priorities",
       "id": "R-013",
       "applies_to_tracks": [],
       "section_link": null,
@@ -158,10 +158,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Costs associated with international travel must be justified in the budget and comply with NSF\u2019s travel policies.",
-      "source_quote": "Costs associated with international travel must be justified in the budget and comply with NSF\u2019s travel policies.",
-      "source_heading": "3.1. Who May Apply",
+      "category": "project_description",
+      "text": "The proposal should open new lines of inquiry.",
+      "source_quote": "or open new lines of inquiry.",
+      "source_heading": "NSF Priorities",
       "id": "R-014",
       "applies_to_tracks": [],
       "section_link": null,
@@ -169,10 +169,10 @@
       "human_reviewed": false
     },
     {
-      "category": "eligibility",
-      "text": "The applicant organization must have a valid DUNS number or UEI registered with SAM.gov.",
-      "source_quote": "The applicant organization must maintain a valid DUNS (Data Universal Numbering System) number or UEI (Unique Entity Identifier) registered with SAM.gov.",
-      "source_heading": "3.2. Institutional Requirements",
+      "category": "project_description",
+      "text": "NSF strongly encourages novel connections across scientific domains (interdisciplinary work).",
+      "source_quote": "it therefore strongly encourages proposals that forge novel connections across scientific domains.",
+      "source_heading": "NSF Priorities",
       "id": "R-015",
       "applies_to_tracks": [],
       "section_link": null,
@@ -180,10 +180,10 @@
       "human_reviewed": false
     },
     {
-      "category": "supplementary_documents",
-      "text": "Institutions that have not submitted required financial or programmatic reports for previous NSF awards are ineligible until those reports are resolved.",
-      "source_quote": "Proposals from institutions that have not submitted required financial or programmatic reports for previous NSF awards are ineligible until such reports are resolved.",
-      "source_heading": "3.2. Institutional Requirements",
+      "category": "project_description",
+      "text": "The proposal should leverage emerging technologies to make new modes, methods, or scales of science possible.",
+      "source_quote": "proposals that leverage emerging technologies, including AI, advanced computation, and automation, to make new modes, methods, or scales of science possible.",
+      "source_heading": "NSF Priorities",
       "id": "R-016",
       "applies_to_tracks": [],
       "section_link": null,
@@ -191,10 +191,10 @@
       "human_reviewed": false
     },
     {
-      "category": "eligibility",
-      "text": "An individual can be listed as a Principal Investigator (PI) or Co-Principal Investigator (Co-PI) on a maximum of two active NSF proposals in a single submission cycle.",
-      "source_quote": "An individual may serve as PI or Co-PI on no more than **two** active NSF proposals in any given submission cycle.",
-      "source_heading": "3.3. Principal Investigator (PI) Limits",
+      "category": "project_description",
+      "text": "Use of tools should open fundamentally new scientific questions, reveal invisible patterns, or enable new capabilities beyond accelerating workflows.",
+      "source_quote": "Beyond accelerating existing workflows, such tools open fundamentally new scientific questions, reveal patterns invisible to prior methods, and enable experimental and analytical capabilities.",
+      "source_heading": "NSF Priorities",
       "id": "R-017",
       "applies_to_tracks": [],
       "section_link": null,
@@ -202,10 +202,10 @@
       "human_reviewed": false
     },
     {
-      "category": "eligibility",
-      "text": "A person who is the PI on an active award under this program cannot submit a new proposal as PI to the same program during the current competition window.",
-      "source_quote": "A person who is the PI on an active award under this specific programme cannot submit another proposal as PI to this same programme during the current competition window.",
-      "source_heading": "3.3. Principal Investigator (PI) Limits",
+      "category": "budget",
+      "text": "For ambitious, transformative research, proposals requesting up to five years of support are encouraged.",
+      "source_quote": "NSF encourages proposals requesting up to five years of support.",
+      "source_heading": "NSF Priorities",
       "id": "R-018",
       "applies_to_tracks": [],
       "section_link": null,
@@ -213,10 +213,10 @@
       "human_reviewed": false
     },
     {
-      "category": "eligibility",
-      "text": "A person who is currently a PI on an active award under this program may serve as a Co-PI on one additional proposal submitted by another institution.",
-      "source_quote": "However, they may serve as a Co-PI on one additional proposal submitted by another institution.",
-      "source_heading": "3.3. Principal Investigator (PI) Limits",
+      "category": "formatting",
+      "text": "For preliminary or time-sensitive work, investigators should consider using specific mechanisms like Planning Proposal, RAPID, EAGER, and RAISE.",
+      "source_quote": "For preliminary or time-sensitive work, NSF encourages investigators to use mechanisms such as Planning Proposal, RAPID, EAGER, and RAISE",
+      "source_heading": "NSF Priorities",
       "id": "R-019",
       "applies_to_tracks": [],
       "section_link": null,
@@ -224,10 +224,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Proposals must adhere strictly to the specified formatting and content requirements.",
-      "source_quote": "Proposals must adhere strictly to the following formatting and content requirements.",
-      "source_heading": "4. Proposal Preparation Instructions",
+      "category": "eligibility",
+      "text": "NSF welcomes submissions from all researchers, particularly those earlier in their careers.",
+      "source_quote": "NSF welcomes submissions from all researchers, particularly those earlier in their careers",
+      "source_heading": "NSF Priorities",
       "id": "R-020",
       "applies_to_tracks": [],
       "section_link": null,
@@ -235,10 +235,10 @@
       "human_reviewed": false
     },
     {
-      "category": "merit_review",
-      "text": "Non-compliant proposals will be withdrawn without review.",
-      "source_quote": "Non-compliant proposals will be withdrawn without review.",
-      "source_heading": "4. Proposal Preparation Instructions",
+      "category": "formatting",
+      "text": "If submitting via Research.gov, proposals must follow PAPPG guidelines.",
+      "source_quote": "For proposals submitted via Research.gov, *[PAPPG](https://www.nsf.gov/policies/pappg)* guidelines apply.",
+      "source_heading": "Proposal Preparation and Submission Instructions",
       "id": "R-021",
       "applies_to_tracks": [],
       "section_link": null,
@@ -247,9 +247,9 @@
     },
     {
       "category": "formatting",
-      "text": "The project summary must not exceed 300 words.",
-      "source_quote": "A concise summary not exceeding **300 words**.",
-      "source_heading": "4.1. Required Sections",
+      "text": "If submitting via Grants.gov, proposals must follow the NSF Grants.gov Application Guide guidelines.",
+      "source_quote": "For proposals submitted via Grants.gov, *[NSF Grants.gov Application Guide](https://www.nsf.gov/policies/document/nsf-grantsgov-application-guide)* guidelines apply.",
+      "source_heading": "Proposal Preparation and Submission Instructions",
       "id": "R-022",
       "applies_to_tracks": [],
       "section_link": null,
@@ -257,10 +257,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "The project summary must clearly state the objectives, methodology, and expected outcomes of the proposed research.",
-      "source_quote": "It must clearly state the objectives, methodology, and expected outcomes of the proposed research.",
-      "source_heading": "4.1. Required Sections",
+      "category": "budget",
+      "text": "Voluntary committed cost sharing is not allowed in the proposal.",
+      "source_quote": "Inclusion of voluntary committed cost sharing is prohibited.",
+      "source_heading": "Proposal Preparation and Submission Instructions",
       "id": "R-023",
       "applies_to_tracks": [],
       "section_link": null,
@@ -269,9 +269,9 @@
     },
     {
       "category": "project_description",
-      "text": "The project description must address the specific aims, significance, approach, and innovation of the project.",
-      "source_quote": "It must address the specific aims, significance, approach, and innovation of the project.",
-      "source_heading": "4.1. Required Sections",
+      "text": "Proposals can be submitted at any time; there is no fixed deadline.",
+      "source_quote": "Proposals Accepted Anytime",
+      "source_heading": "Proposal Preparation and Submission Instructions",
       "id": "R-024",
       "applies_to_tracks": [],
       "section_link": null,
@@ -279,10 +279,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "The project description must explicitly detail how the project addresses the 'under-instrumented' nature of the target estuaries.",
-      "source_quote": "The description must explicitly detail how the project addresses the \"under-instrumented\" nature of the target estuaries",
-      "source_heading": "4.1. Required Sections",
+      "category": "program_specific",
+      "text": "If a project spans multiple programs, investigators must select the program that best aligns with the project's primary focus.",
+      "source_quote": "In cases where projects span multiple programs, investigators should select the program that best aligns with the project's primary focus.",
+      "source_heading": "II. Program Description",
       "id": "R-025",
       "applies_to_tracks": [],
       "section_link": null,
@@ -291,9 +291,9 @@
     },
     {
       "category": "project_description",
-      "text": "The project description must propose specific solutions for data scarcity.",
-      "source_quote": "proposes specific solutions for data scarcity.",
-      "source_heading": "4.1. Required Sections",
+      "text": "Proposals are encouraged to advance translational impacts, such as innovations and patents, that benefit the American people.",
+      "source_quote": "The programs encourage foundational research in the geosciences that lead to translational impacts, including innovations and patents, that benefit the American people.",
+      "source_heading": "II. Program Description",
       "id": "R-026",
       "applies_to_tracks": [],
       "section_link": null,
@@ -301,10 +301,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "If the broader impacts are not integrated per NSF guidelines, they must be a separate section clearly labeled as such.",
-      "source_quote": "A separate section (if not integrated per current NSF general guidelines, but clearly labeled)",
-      "source_heading": "4.1. Required Sections",
+      "category": "project_description",
+      "text": "Proposals should involve collaborations with industry, national laboratories, international partners, and public-sector organizations.",
+      "source_quote": "The programs support projects that involve collaborations with industry, national laboratories, international partners, and public-sector organizations.",
+      "source_heading": "II. Program Description",
       "id": "R-027",
       "applies_to_tracks": [],
       "section_link": null,
@@ -313,9 +313,9 @@
     },
     {
       "category": "project_description",
-      "text": "The broader impacts section must detail educational activities.",
-      "source_quote": "detailing the broader societal benefits, including educational activities,",
-      "source_heading": "4.1. Required Sections",
+      "text": "Proposals are encouraged to leverage appropriate cyberinfrastructure or physical research infrastructure.",
+      "source_quote": "Projects may leverage research infrastructure \u2013 cyberinfrastructure or physical infrastructure \u2013 as appropriate.",
+      "source_heading": "II. Program Description",
       "id": "R-028",
       "applies_to_tracks": [],
       "section_link": null,
@@ -323,10 +323,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "The broader impacts section must detail public engagement efforts.",
-      "source_quote": "public engagement,",
-      "source_heading": "4.1. Required Sections",
+      "category": "eligibility",
+      "text": "NSF GEO encourages proposal submissions from institutions in EPSCoR jurisdictions.",
+      "source_quote": "NSF GEO encourages proposal submissions from institutions in the [Established Program to Stimulate Competitive Research (EPSCoR) jurisdictions](https://www.nsf.gov/funding/initiatives/epscor/state-websites).",
+      "source_heading": "II. Program Description",
       "id": "R-029",
       "applies_to_tracks": [],
       "section_link": null,
@@ -334,10 +334,10 @@
       "human_reviewed": false
     },
     {
-      "category": "project_description",
-      "text": "The broader impacts section must detail partnerships with local emergency management agencies in the target communities.",
-      "source_quote": "and partnerships with local emergency management agencies in the target communities.",
-      "source_heading": "4.1. Required Sections",
+      "category": "merit_review",
+      "text": "Proposals should advance one or more of the following measures of success: peer-reviewed publications/scholarly outputs, creation/curation/expansion of publicly accessible data sets, or development of new methods/tools/models/instrumentation.",
+      "source_quote": "**Proposals should advance one or more of the following measures of success:**\n\n* Peer-reviewed publications and other scholarly outputs that advance knowledge in the geosciences\n* Creation, curation, or expansion of publicly accessible data sets that enable further scientific research\n* Development of new methods, tools, models, or instrumentation that improve the understanding of geoscience systems",
+      "source_heading": "II. Program Description",
       "id": "R-030",
       "applies_to_tracks": [],
       "section_link": null,
@@ -345,10 +345,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "The combined Project Summary and Project Description must not exceed 15 pages.",
-      "source_quote": "The Project Summary and Project Description combined must not exceed **15 pages**.",
-      "source_heading": "4.2. Page Limits and Formatting",
+      "category": "eligibility",
+      "text": "Proposers must be entities eligible to submit proposals to the NSF as defined in the PAPPG Chapter I.E.",
+      "source_quote": "The categories of proposers eligible to submit proposals to the National Science Foundation are identified in the *NSF Proposal & Award Policies & Procedures Guide* [(PAPPG), Chapter I.E](https://www.nsf.gov/policies/pappg/eligibility).",
+      "source_heading": "IV. Eligibility Information",
       "id": "R-031",
       "applies_to_tracks": [],
       "section_link": null,
@@ -356,10 +356,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Text must be in a font no smaller than 10-point type.",
-      "source_quote": "Text must be in a font no smaller than 10-point type",
-      "source_heading": "4.2. Page Limits and Formatting",
+      "category": "eligibility",
+      "text": "Unaffiliated individuals are not eligible to submit proposals.",
+      "source_quote": "Unaffiliated individuals are not eligible to submit proposals in response to this solicitation.",
+      "source_heading": "IV. Eligibility Information",
       "id": "R-032",
       "applies_to_tracks": [],
       "section_link": null,
@@ -368,9 +368,9 @@
     },
     {
       "category": "formatting",
-      "text": "Margins must be at least 0.25 inches on all sides.",
-      "source_quote": "Margins must be at least 0.25 inches on all sides.",
-      "source_heading": "4.2. Page Limits and Formatting",
+      "text": "Collaborative proposals submitted as separate submissions from multiple organizations must use Research.gov for submission.",
+      "source_quote": "All collaborative proposals submitted as separate submissions from multiple organizations must be submitted via Research.gov.",
+      "source_heading": "A. Proposal Preparation Instructions",
       "id": "R-033",
       "applies_to_tracks": [],
       "section_link": null,
@@ -378,10 +378,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Single spacing is permitted within paragraphs.",
-      "source_quote": "Single spacing is permitted within paragraphs",
-      "source_heading": "4.2. Page Limits and Formatting",
+      "category": "supplementary_documents",
+      "text": "Proposals involving off-site work must include a one-page description of safety protocols in the 'Special Information and Supplementary Documents' section.",
+      "source_quote": "The Off-Site Safety Protocol should be uploaded as a 1-page document in the \"Special Information and Supplementary Documents\" section.",
+      "source_heading": "A. Proposal Preparation Instructions",
       "id": "R-034",
       "applies_to_tracks": [],
       "section_link": null,
@@ -389,10 +389,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Double spacing may be used for block quotes or lists but does not extend the page limit allowance.",
-      "source_quote": "double spacing may be used for block quotes or lists but does not extend the page limit allowance.",
-      "source_heading": "4.2. Page Limits and Formatting",
+      "category": "supplementary_documents",
+      "text": "Proposals requiring access to community research platforms must upload a copy of the request filed with platform managers as a supplementary document.",
+      "source_quote": "file appropriate requests with the platform managers and upload a copy of the request as a supplementary document.",
+      "source_heading": "A. Proposal Preparation Instructions",
       "id": "R-035",
       "applies_to_tracks": [],
       "section_link": null,
@@ -400,10 +400,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "The list of references cited must be included in the main body.",
-      "source_quote": "The list of references cited must be included in the main body",
-      "source_heading": "4.2. Page Limits and Formatting",
+      "category": "supplementary_documents",
+      "text": "Proposals involving vessels from the Academic Research Fleet must include the UNOLS Science & Marine Equipment request form as a supplementary document.",
+      "source_quote": "include a University National Oceanographic Laboratory System Science & Marine Equipment (SME) [request form](https://www.unols.org/document/unols-ship-time-requests-ship-scheduling-and-shared-use-equipment) as a supplementary document.",
+      "source_heading": "A. Proposal Preparation Instructions",
       "id": "R-036",
       "applies_to_tracks": [],
       "section_link": null,
@@ -411,10 +411,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "The list of references cited does not count toward the 15-page limit.",
-      "source_quote": "does not count** toward the 15-page limit.",
-      "source_heading": "4.2. Page Limits and Formatting",
+      "category": "supplementary_documents",
+      "text": "If approval for permits has been obtained, the approval should be included in the 'Special Information and Supplementary Documents' section.",
+      "source_quote": "If approval has been obtained, it should be included in the \"Special Information and Supplementary Documents\" section.",
+      "source_heading": "A. Proposal Preparation Instructions",
       "id": "R-037",
       "applies_to_tracks": [],
       "section_link": null,
@@ -422,10 +422,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "References must be formatted according to standard scientific citation practices.",
-      "source_quote": "formatted according to standard scientific citation practices.",
-      "source_heading": "4.2. Page Limits and Formatting",
+      "category": "project_description",
+      "text": "The Project Description must describe how permitting for collecting, destroying (if applicable), and importing/exporting samples will be addressed.",
+      "source_quote": "Principal investigators are required to describe in the \"Project Description\" how permitting for collecting, destroying (if applicable) and importing/exporting samples will be addressed.",
+      "source_heading": "A. Proposal Preparation Instructions",
       "id": "R-038",
       "applies_to_tracks": [],
       "section_link": null,
@@ -433,10 +433,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "The current and pending support list must include the source, amount, and dates for each project.",
-      "source_quote": "including source, amount, and dates.",
-      "source_heading": "4.3. Required Supplementary Documents",
+      "category": "merit_review",
+      "text": "The Data Management and Sharing Plan must describe how the proposal meets NSF GEO's requirement to deposit final data sets, metadata, derived products, software/code, and physical samples in a long-lived public archive upon publication or within two years of collection.",
+      "source_quote": "How the proposal will meet that requirement must be described in the \"Data Management and Sharing Plan.\"",
+      "source_heading": "A. Proposal Preparation Instructions",
       "id": "R-039",
       "applies_to_tracks": [],
       "section_link": null,
@@ -444,10 +444,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Each biographical sketch must not exceed 10 pages.",
-      "source_quote": "(10 pages max per person)",
-      "source_heading": "4.3. Required Supplementary Documents",
+      "category": "merit_review",
+      "text": "If full compliance with data deposition is impracticable or inadvisable, the Data Management and Sharing Plan must describe the extent of compliance and justify limits on accessibility and sharing.",
+      "source_quote": "Where full compliance is impracticable or inadvisable, the plan must describe the extent of compliance and justify any limits on accessibility and sharing.",
+      "source_heading": "A. Proposal Preparation Instructions",
       "id": "R-040",
       "applies_to_tracks": [],
       "section_link": null,
@@ -455,10 +455,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "The Data Management Plan must address metadata standards.",
-      "source_quote": "The DMP must address metadata standards",
-      "source_heading": "4.3. Required Supplementary Documents",
+      "category": "eligibility",
+      "text": "Proposals must be submitted through Research.gov or Grants.gov unless explicitly noted otherwise.",
+      "source_quote": "You can submit proposals in response to this solicitation through Research.gov or Grants.gov, unless otherwise noted.",
+      "source_heading": "C. Research.gov/Grants.gov Requirements",
       "id": "R-041",
       "applies_to_tracks": [],
       "section_link": null,
@@ -466,10 +466,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "The Data Management Plan must address storage security.",
-      "source_quote": ", storage security,",
-      "source_heading": "4.3. Required Supplementary Documents",
+      "category": "merit_review",
+      "text": "Proposals must be evaluated based on the two National Science Board-approved merit review criteria: Intellectual Merit and Broader Impacts.",
+      "source_quote": "All NSF proposals are evaluated through use of the two National Science Board-approved merit review criteria:",
+      "source_heading": "A. Merit Review Principles and Criteria",
       "id": "R-042",
       "applies_to_tracks": [],
       "section_link": null,
@@ -477,10 +477,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "The Data Management Plan must address public access timelines, typically within 12 months of publication.",
-      "source_quote": "and public access timelines (typically within 12 months of publication).",
-      "source_heading": "4.3. Required Supplementary Documents",
+      "category": "merit_review",
+      "text": "All proposals must pass an initial compliance check before proceeding to review.",
+      "source_quote": "After a proposal passes an initial compliance check",
+      "source_heading": "B. Review and Selection Process",
       "id": "R-043",
       "applies_to_tracks": [],
       "section_link": null,
@@ -488,10 +488,10 @@
       "human_reviewed": false
     },
     {
-      "category": "formatting",
-      "text": "Letters of support do not count toward the page limit.",
-      "source_quote": "These letters do not count toward the page limit.",
-      "source_heading": "4.3. Required Supplementary Documents",
+      "category": "merit_review",
+      "text": "If all else is equal after merit review, preference may be given to institutions with lower indirect cost rates.",
+      "source_quote": "all else being equal after merit review, NSF may give preference to institutions with lower indirect cost rates.",
+      "source_heading": "B. Review and Selection Process",
       "id": "R-044",
       "applies_to_tracks": [],
       "section_link": null,
@@ -499,10 +499,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Summer salary support is only allowable if directly related to the project\u2019s summer research period or consistent with institutional policy.",
-      "source_quote": "Summer salary support is allowable only if directly related to the project\u2019s summer research period or if consistent with institutional policy.",
-      "source_heading": "5.1. Allowable Costs",
+      "category": "program_specific",
+      "text": "Recipients must adhere to pass-through entity requirements when establishing and managing subawards.",
+      "source_quote": "recipients of NSF awards must adhere to the requirements for pass-through entities in establishing and managing subawards issued ensuring alignment with Administration and NSF policies and priorities.",
+      "source_heading": "B. Award Conditions",
       "id": "R-045",
       "applies_to_tracks": [],
       "section_link": null,
@@ -510,10 +510,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Prior approval from the Program Officer is required for international travel.",
-      "source_quote": "International travel requires prior approval from the Program Officer.",
-      "source_heading": "5.1. Allowable Costs",
+      "category": "program_specific",
+      "text": "Proposers should be aware that awards may include termination for convenience provisions.",
+      "source_quote": "proposers should be aware that NSF awards offered under this funding opportunity may include termination for convenience provisions.",
+      "source_heading": "B. Award Conditions",
       "id": "R-046",
       "applies_to_tracks": [],
       "section_link": null,
@@ -521,10 +521,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Items costing $5,000 or more per unit must be justified as essential to the scientific mission to be considered equipment.",
-      "source_quote": "Items over this threshold must be justified as essential to the scientific mission.",
-      "source_heading": "5.1. Allowable Costs",
+      "category": "supplementary_documents",
+      "text": "The principal investigator must submit annual project reports.",
+      "source_quote": "NSF requires the principal investigator of every grant to submit annual project reports",
+      "source_heading": "C. Reporting Requirements",
       "id": "R-047",
       "applies_to_tracks": [],
       "section_link": null,
@@ -532,10 +532,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Funds cannot be used for building construction, laboratories, or permanent infrastructure.",
-      "source_quote": "Funds may not be used for the construction of buildings, laboratories, or permanent infrastructure.",
-      "source_heading": "5.2. Unallowable Costs",
+      "category": "supplementary_documents",
+      "text": "The principal investigator must submit a project outcomes report for the general public.",
+      "source_quote": "and a project outcomes report for the general public.",
+      "source_heading": "C. Reporting Requirements",
       "id": "R-048",
       "applies_to_tracks": [],
       "section_link": null,
@@ -543,10 +543,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Minor renovations that are specifically required for the project are allowable costs if they are justified.",
-      "source_quote": "Minor renovations required specifically for the project (e.g., installing sensor mounts) are allowable if justified.",
-      "source_heading": "5.2. Unallowable Costs",
+      "category": "supplementary_documents",
+      "text": "Annual and final project reports must include data and sample management activities as designated in the Data Management and Sharing Plan.",
+      "source_quote": "Annual and final project reports shall include data and sample management activities as designated in the [Data Management and Sharing Plan]",
+      "source_heading": "C. Reporting Requirements",
       "id": "R-049",
       "applies_to_tracks": [],
       "section_link": null,
@@ -554,10 +554,10 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "Costs that are not directly attributable to the project are prohibited.",
-      "source_quote": "Costs that are not directly attributable to the project.",
-      "source_heading": "5.2. Unallowable Costs",
+      "category": "supplementary_documents",
+      "text": "Data and sample management activities must be included in the Project Outcomes Report.",
+      "source_quote": "Data and sample management activities shall also be included in the Project Outcomes Report",
+      "source_heading": "C. Reporting Requirements",
       "id": "R-050",
       "applies_to_tracks": [],
       "section_link": null,
@@ -565,429 +565,11 @@
       "human_reviewed": false
     },
     {
-      "category": "budget",
-      "text": "No funds can be used for charitable contributions, gifts, or donations.",
-      "source_quote": "No funds may be used for charitable contributions.",
-      "source_heading": "5.2. Unallowable Costs",
+      "category": "supplementary_documents",
+      "text": "Products must be indexed in the NSF Public Access Repository (NSF-PAR).",
+      "source_quote": "products shall be indexed in the [NSF Public Access Repository (NSF-PAR)]",
+      "source_heading": "C. Reporting Requirements",
       "id": "R-051",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "budget",
-      "text": "Indirect costs must be calculated using the institution's negotiated rate agreement.",
-      "source_quote": "Indirect costs will be calculated based on the institution\u2019s negotiated rate agreement.",
-      "source_heading": "5.3. Indirect Costs (F&A)",
-      "id": "R-052",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "budget",
-      "text": "If an institution does not have a current negotiated indirect cost rate, they must use the de minimis rate of 10% of modified total direct costs.",
-      "source_quote": "For institutions without a current negotiated rate, the de minimis indirect cost rate of **10% of modified total direct costs (MTDC)** applies.",
-      "source_heading": "5.3. Indirect Costs (F&A)",
-      "id": "R-053",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "budget",
-      "text": "The combined total of direct and indirect costs in the budget must not exceed $1,000,000.",
-      "source_quote": "The total budget (direct + indirect) must not exceed the $1,000,000 ceiling.",
-      "source_heading": "5.3. Indirect Costs (F&A)",
-      "id": "R-054",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "budget",
-      "text": "Voluntary cost sharing is not permitted for this program.",
-      "source_quote": "Voluntary cost sharing is **not permitted** for this programme.",
-      "source_heading": "5.4. Cost Sharing",
-      "id": "R-055",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "budget",
-      "text": "Any commitment of funds or resources from non-NSF sources will be counted toward the total project cost.",
-      "source_quote": "Any commitment of funds or resources from non-NSF sources will be counted toward the total project cost",
-      "source_heading": "5.4. Cost Sharing",
-      "id": "R-056",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "budget",
-      "text": "Including such commitments may jeopardize the award if it causes the budget to exceed the ceiling.",
-      "source_quote": "may jeopardize the award if it causes the budget to exceed the ceiling.",
-      "source_heading": "5.4. Cost Sharing",
-      "id": "R-057",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "budget",
-      "text": "In-kind contributions are not allowed as part of the proposal budget.",
-      "source_quote": "In-kind contributions (e.g., donated time, space, or equipment) are not allowed as part of the proposal budget.",
-      "source_heading": "5.4. Cost Sharing",
-      "id": "R-058",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "merit_review",
-      "text": "The project must address a critical gap in understanding compound flooding in under-instrumented estuaries.",
-      "source_quote": "Does the project address a critical gap in understanding compound flooding in under-instrumented estuaries?",
-      "source_heading": "6.1. Intellectual Merit",
-      "id": "R-059",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "merit_review",
-      "text": "The methods for handling sparse data must be scientifically sound and innovative.",
-      "source_quote": "Are the methods for handling sparse data (e.g., machine learning, data assimilation, remote sensing integration) scientifically sound and innovative?",
-      "source_heading": "6.1. Intellectual Merit",
-      "id": "R-060",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "budget",
-      "text": "The work plan must be realistic within a 3-year timeframe.",
-      "source_quote": "Is the work plan realistic within the 3-year timeframe",
-      "source_heading": "6.1. Intellectual Merit",
-      "id": "R-061",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "budget",
-      "text": "The work plan must be realistic within a $1M budget.",
-      "source_quote": "$1M budget?",
-      "source_heading": "6.1. Intellectual Merit",
-      "id": "R-062",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "eligibility",
-      "text": "The team must have the expertise to execute the proposed modeling framework.",
-      "source_quote": "Does the team have the expertise to execute the proposed modeling framework?",
-      "source_heading": "6.1. Intellectual Merit",
-      "id": "R-063",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "merit_review",
-      "text": "The proposal must adequately address the quantification of uncertainty in forecasts derived from under-instrumented data.",
-      "source_quote": "Does the proposal adequately address the quantification of uncertainty in forecasts derived from under-instrumented data?",
-      "source_heading": "6.1. Intellectual Merit",
-      "id": "R-064",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "merit_review",
-      "text": "Proposals must address how the project will engage with local stakeholders and emergency managers to ensure forecasts are usable and trusted.",
-      "source_quote": "**Community Engagement:** How will the project engage with local stakeholders and emergency managers to ensure the forecasts are usable and trusted?",
-      "source_heading": "6.2. Broader Impacts",
-      "id": "R-065",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "merit_review",
-      "text": "Proposals must provide a clear plan for open-source code, data, and model outputs.",
-      "source_quote": "**Dissemination:** Is there a clear plan for open-source code, data, and model outputs?",
-      "source_heading": "6.2. Broader Impacts",
-      "id": "R-066",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "merit_review",
-      "text": "Proposals must include activities that broaden participation of underrepresented groups in STEM or enhance research training.",
-      "source_quote": "**Education:** Does the project include activities that broaden participation of underrepresented groups in STEM or enhance research training?",
-      "source_heading": "6.2. Broader Impacts",
-      "id": "R-067",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "merit_review",
-      "text": "Proposals must describe the tangible benefit to communities at risk and explain how the forecast capability reduces economic or social vulnerability.",
-      "source_quote": "**Resilience Benefit:** What is the tangible benefit to communities at risk? How does the forecast capability reduce economic or social vulnerability?",
-      "source_heading": "6.2. Broader Impacts",
-      "id": "R-068",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "merit_review",
-      "text": "Reviewers will assign scores from 1 (lowest) to 5 (highest) for each criterion, and the final merit review score will be a weighted combination of these criteria.",
-      "source_quote": "Reviewers will assign scores from 1 (lowest) to 5 (highest) for each criterion. The final merit review score will be a weighted combination of these criteria",
-      "source_heading": "6.2. Broader Impacts",
-      "id": "R-069",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "merit_review",
-      "text": "The Intellectual Merit typically carries greater weight than the Broader Impacts unless specified otherwise by the program officer.",
-      "source_quote": "typically with Intellectual Merit carrying greater weight unless specified otherwise by the program officer.",
-      "source_heading": "6.2. Broader Impacts",
-      "id": "R-070",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "formatting",
-      "text": "Awardees must follow the specified reporting schedule and content guidelines.",
-      "source_quote": "Awardees must adhere to the following reporting schedule and content requirements:",
-      "source_heading": "7. Reporting Requirements",
-      "id": "R-071",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "formatting",
-      "text": "The proposer must submit one annual report for each budget period.",
-      "source_quote": "One annual report is required for each budget period.",
-      "source_heading": "7.1. Annual Progress Report",
-      "id": "R-072",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "formatting",
-      "text": "The annual report must be submitted within 60 days after the end of the fiscal year (September 30).",
-      "source_quote": "Due within 60 days after the end of the fiscal year (September 30).",
-      "source_heading": "7.1. Annual Progress Report",
-      "id": "R-073",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "The report must include a narrative summary of accomplishments.",
-      "source_quote": "narrative summary of accomplishments",
-      "source_heading": "7.1. Annual Progress Report",
-      "id": "R-074",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "The report must include publications.",
-      "source_quote": "publications",
-      "source_heading": "7.1. Annual Progress Report",
-      "id": "R-075",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "The report must include data products generated.",
-      "source_quote": "data products generated",
-      "source_heading": "7.1. Annual Progress Report",
-      "id": "R-076",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "The report must detail any changes to the project scope or personnel.",
-      "source_quote": "any changes to the project scope or personnel",
-      "source_heading": "7.1. Annual Progress Report",
-      "id": "R-077",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "The report must detail the status of broader impacts activities.",
-      "source_quote": "status of broader impacts activities",
-      "source_heading": "7.1. Annual Progress Report",
-      "id": "R-078",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "Submit a final technical report within 120 days after the end of the final budget period.",
-      "source_quote": "Due within 120 days after the end of the final budget period.",
-      "source_heading": "7.2. Final Technical Report",
-      "id": "R-079",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "Include a comprehensive summary of all research results in the report.",
-      "source_quote": "A comprehensive summary of all research results",
-      "source_heading": "7.2. Final Technical Report",
-      "id": "R-080",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "Include final model performance metrics in the report.",
-      "source_quote": "final model performance metrics",
-      "source_heading": "7.2. Final Technical Report",
-      "id": "R-081",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "Include validation against independent data sets in the report.",
-      "source_quote": "validation against independent data sets",
-      "source_heading": "7.2. Final Technical Report",
-      "id": "R-082",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "Include documentation of open-source tools in the report.",
-      "source_quote": "documentation of open-source tools",
-      "source_heading": "7.2. Final Technical Report",
-      "id": "R-083",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "Confirm that all data management plan obligations have been met in the report.",
-      "source_quote": "confirm that all data management plan obligations have been met",
-      "source_heading": "7.2. Final Technical Report",
-      "id": "R-084",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "Researchers must deposit all underlying research data in an NSF-approved repository within 12 months of publication.",
-      "source_quote": "All research data underlying the published results must be deposited in an NSF-approved repository (e.g., NSF Data Network, PANGAEA, or domain-specific archives) within **12 months** of publication.",
-      "source_heading": "7.3. Data Submission",
-      "id": "R-085",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "Awardees are required to include persistent identifiers (DOIs) for all datasets in their final report and annual progress reports.",
-      "source_quote": "Awaardees must provide persistent identifiers (DOIs) for all datasets in the final report and annual progress reports.",
-      "source_heading": "7.3. Data Submission",
-      "id": "R-086",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "Submit an SF-272 (Federal Cash Transaction Report) if receiving advances of funds.",
-      "source_quote": "*   **SF-272 (Federal Cash Transaction Report):** Required if the awardee receives advances of funds.",
-      "source_heading": "7.4. Financial Reporting",
-      "id": "R-087",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "supplementary_documents",
-      "text": "Submit a Final Financial Status Report (SF-425) within 120 days after the end of the award period.",
-      "source_quote": "*   **Final Financial Status Report (SF-425):** Due within 120 days after the end of the award period.",
-      "source_heading": "7.4. Financial Reporting",
-      "id": "R-088",
-      "applies_to_tracks": [],
-      "section_link": null,
-      "verification": "agent",
-      "human_reviewed": false
-    },
-    {
-      "category": "eligibility",
-      "text": "Failure to submit required reports on time may result in debarment from future NSF funding opportunities until compliance is achieved.",
-      "source_quote": "Failure to submit required reports on time will result in a suspension of payments and may lead to debarment from future NSF funding opportunities until compliance is achieved.",
-      "source_heading": "7.4. Financial Reporting",
-      "id": "R-089",
       "applies_to_tracks": [],
       "section_link": null,
       "verification": "agent",
@@ -996,28 +578,60 @@
   ],
   "extraction": {
     "sections_scanned": 21,
-    "candidates": 89,
-    "discarded_unverifiable_quote": 4,
-    "after_dedupe": 89,
+    "candidates": 51,
+    "discarded_unverifiable_quote": 0,
+    "after_dedupe": 51,
     "model": "qwen3.6:35b",
     "prompt_version": "2"
   },
-  "synthetic": true,
+  "synthetic": false,
+  "budget_rules": {
+    "cap_usd": {
+      "value": null,
+      "quote": "NSF seeks proposals spanning a wide range of funding levels and project durations. (No award ceiling is stated.)",
+      "source": "https://www.nsf.gov/funding/opportunities/geo-core-geosciences-core-research-atmospheric-geospace-earth-ocean/nsf26-516/solicitation"
+    },
+    "max_years": {
+      "value": 5,
+      "quote": "\"The Foundation encourages proposers to request funding for durations of three to five years when such durations are necessary for completion of the proposed work\"",
+      "source": "https://www.nsf.gov/policies/pappg/24-1/ch-2-proposal-preparation"
+    },
+    "cost_share": {
+      "value": "prohibited",
+      "quote": "Inclusion of voluntary committed cost sharing is prohibited.",
+      "source": "https://www.nsf.gov/funding/opportunities/geo-core-geosciences-core-research-atmospheric-geospace-earth-ocean/nsf26-516/solicitation"
+    },
+    "equipment_threshold_usd": {
+      "value": 10000,
+      "quote": "revised to increase the equipment threshold from $5,000 to $10,000 to align with updates provided in Title 2 CFR \u00a7 200.",
+      "source": "https://www.nsf.gov/policies/document/pappg24-1-supplement-1"
+    },
+    "subaward_mtdc_limit_usd": {
+      "value": 50000,
+      "quote": "2 CFR 200.1: MTDC includes \"up to the first $50,000 of each subaward (regardless of the period of performance of the subawards under the award)\".",
+      "source": "https://www.ecfr.gov/current/title-2/section-200.1"
+    },
+    "requires_mentoring_plan": {
+      "value": true,
+      "quote": "\"each proposal that requests funding to support postdoctoral scholars or graduate students must upload under 'Mentoring Plan' in the supplementary documentation section\"",
+      "source": "https://www.nsf.gov/policies/pappg/24-1/ch-2-proposal-preparation"
+    }
+  },
   "sections": [
     {
       "id": "project_summary",
       "title": "Project Summary",
-      "word_target": "300 words max"
+      "word_target": "1 page"
     },
     {
       "id": "project_description",
       "title": "Project Description",
-      "word_target": "10-12 pages (approx. 5000-6000 words, excluding references)"
+      "word_target": "15 pages"
     },
     {
-      "id": "broader_impacts",
-      "title": "Broader Impacts",
-      "word_target": "Part of Project Description page limit (Integrated or Separate Section)"
+      "id": "data_management_and_sharing_plan",
+      "title": "Data Management and Sharing Plan",
+      "word_target": "2 pages"
     }
   ]
 }

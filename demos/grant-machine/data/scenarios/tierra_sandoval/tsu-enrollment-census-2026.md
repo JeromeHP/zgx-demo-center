@@ -5,59 +5,28 @@ doc_type: md
 date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: 138e0dbbc699a2afbfa964acbd0e620e0180bc5807210344456734c20093323d
+seed_sha256: 3280cd85a3e7ef5cf2d1f04d1d7ddb3452efaa56671bd206123038a5da26ef05
 ---
-## Official Enrollment Census — Fall 2026
+## Institutional Profile and Enrollment Census
 
-**Issuing Office:** Office of the Registrar
-**Institution:** Tierra Sandoval University
-**Date of Issuance:** September 15, 2026
-**Reporting Period:** Fall Semester 2026
+Tierra Sandoval University operates as a public regional comprehensive university situated within the inland Southwest service area. As an institution dedicated to expanding access to higher education for underrepresented populations, Tierra Sandoval holds the official designation of a Hispanic-Serving Institution (HSI). This status is critical to our mission and is rigorously maintained through continuous demographic monitoring and compliance reporting. The following data represents the Registrar’s Official Enrollment Census for Fall 2026, serving as the primary verification document for institutional eligibility claims regarding federal grant programs that require HSI designation.
 
-### Executive Summary
+The total enrolled student body at Tierra Sandoval for the Fall 2026 term is recorded at 9,420 students. This figure encompasses both full-time and part-time enrollees across all undergraduate and graduate divisions. The institution’s commitment to equitable access is reflected in its broader demographic composition: Pell Grant recipients constitute 58 percent of the total enrollment, and first-generation college students account for 63 percent of the student body. These metrics underscore the university’s role as a primary engine of social mobility within the region.
 
-This document serves as the official enrollment census for Tierra Sandoval University for the Fall 2026 term. It is prepared to verify institutional demographics and eligibility status for federal reporting purposes, including compliance with Hispanic-Serving Institution (HSI) designation requirements under Title III, Part B of the Higher Education Act.
+## Hispanic-Serving Institution Eligibility Verification
 
-### Total Institutional Enrollment
+Central to our current grant applications is the verification of our HSI status under federal guidelines. The specific metric governing this designation is the percentage of full-time-equivalent (FTE) enrollees who identify as Hispanic or Latino. According to the Fall 2026 Official Enrollment Census, the Hispanic or Latino full-time-equivalent enrolment is precisely 26.4 percent.
 
-The total headcount enrollment for Tierra Sandoval University in Fall 2026 is **9,420** students. This figure includes all undergraduate and graduate students enrolled in credit-bearing courses across the university’s main campus and regional extension sites. The full-time-equivalent (FTE) enrollment, calculated using standard federal conversion factors, aligns with this headcount for the purposes of demographic percentage calculations.
+This figure must be compared against the statutory requirement for HSI designation, which mandates that an institution have at least 25 percent of its full-time equivalent undergraduate students identify as Hispanic or Latino. Tierra Sandoval exceeds this threshold by 1.4 percentage points. Consequently, the institution’s eligibility status is confirmed as Eligible; the designation has been officially confirmed for the current cycle. No rounding of the enrollment percentage has been applied in this report to ensure strict adherence to the census data. The value remains at 26.4 percent.
 
-### Demographic Breakdown
+## Academic Leadership and Prior Performance
 
-Tierra Sandoval University serves a diverse student body within the Inland Southwest service area. The following demographic data reflects the composition of the Fall 2026 enrolled population:
+The administration of Tierra Sandoval’s research portfolio is overseen by a dedicated team led by President Dr. Esperanza Quintanilla-Boyd. Day-to-day oversight of grant compliance and student success initiatives is managed by Dr. Nayeli Arbuthnot, Associate Provost for Student Success, in collaboration with Dr. Elias Vorderman, Chair of the Department of Computer Information Systems. Marisela Thorncroft serves as the Director of Grants and Contracts, ensuring that all financial reporting aligns with federal regulations.
 
-*   **Hispanic or Latino:** 2,486 students (26.4% of total enrollment)
-*   **White:** 3,768 students (40.0%)
-*   **Black or African American:** 1,413 students (15.0%)
-*   **Asian:** 942 students (10.0%)
-*   **Two or More Races:** 565 students (6.0%)
-*   **Other/Unknown:** 246 students (2.6%)
+Tierra Sandoval has a demonstrated history of successful grant execution. The institution previously received funding under award ID TSU-FICT-HSI-2022, titled "Pathways to Computing Degrees for Transfer Students," funded by the NSF Improving Undergraduate STEM Education: HSI Program (fictional prior award). This project, active from September 1, 2022, to August 31, 2025, with a total amount of $449,800, achieved significant outcomes. These included serving 214 students, facilitating 61 transfer completions, developing four new courses, and providing 320 hours of faculty professional development. Furthermore, the project resulted in the signing of two articulation agreements with partner institutions and the planning of five additional agreements.
 
-### Hispanic-Serving Institution Designation Verification
+## Current Project Scope and Collaborative Framework
 
-Federal regulations require that an institution have an undergraduate enrollment of at least 25 percent Hispanic or Latino students to qualify for HSI designation.
+Building upon this prior success, Tierra Sandoval is now proposing a new six-year initiative titled "Bridging Computing Pathways for Rural Transfer Students" (BCP). This project falls under Track 2 (Implementation Projects) of the NSF Scholarships in Science, Technology, Engineering, and Mathematics Program (S-STEM), solicitation ID NSF 25-514. The project is scheduled to commence on August 1, 2027, with a capacity to support 11 scholars per year.
 
-The official census data confirms that the Hispanic or Latino full-time-equivalent enrolment is **26.4 percent**. This figure is derived directly from the verified student information system records for Fall 2026 and is presented without rounding or estimation.
-
-The 25 percent threshold required for the institution's designation is met, as 26.4 percent exceeds the minimum statutory requirement of 25.0 percent. Consequently, Tierra Sandoval University maintains its status as an eligible Hispanic-Serving Institution for the current federal fiscal cycle. This determination is based solely on the certified enrollment counts provided in this census and does not account for projected changes in spring term or future years.
-
-### Methodology and Data Integrity
-
-All percentages reported herein are calculated using total headcount as the denominator, consistent with U.S. Department of Education reporting guidelines for HSI eligibility determinations. The data has been audited by the Institutional Research Office and certified by the Registrar’s Office to ensure accuracy against source records. No provisional or estimated figures are included in this official census.
-
-This document is intended for use in grant applications, federal compliance reports, and institutional accreditation reviews where current enrollment demographics must be verified. Any discrepancy between this census and other institutional reports should be resolved by referencing this certified record as the authoritative source for Fall 2026 enrollment data.
-
-### Certification
-
-I certify that the information contained in this document is true, accurate, and complete to the best of my knowledge.
-
-**Dr. Esperanza Quintanilla-Boyd**
-President
-Tierra Sandoval University
-
-**Marisela Thorncroft**
-Director of Grants and Contracts
-Tierra Sandoval University
-
-**Office of the Registrar**
-Tierra Sandoval University
+The BCP initiative relies on strong community partnerships to ensure rural student retention and success. Formal letters of support have been secured from Cordillera Basin Community College (dated August 11, 2026) and the Saltbush Regional Workforce Board (dated August 19, 2026), both explicitly referencing the BCP project. The total budget requested for this six-year period is $1,753,458, distributed evenly at $292,243 per year. Financial calculations utilize a fringe benefit rate of 29.6 percent and an indirect cost rate of 41.5 percent on Modified Total Direct Costs (MTDC), as stipulated in the institutional rate agreement for fiscal year 2026. This proposal aligns directly with the university’s HSI eligibility and prior performance record, demonstrating a sustained commitment to computing education access.

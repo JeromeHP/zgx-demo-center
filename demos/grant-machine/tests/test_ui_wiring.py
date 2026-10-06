@@ -32,10 +32,10 @@ def test_every_inline_handler_names_a_real_function():
     assert sorted(h for h in handlers if h not in defined) == []
 
 
-@pytest.mark.parametrize("mode", ["story", "explore", "discover", "grade", "replay"])
+@pytest.mark.parametrize("mode", ["draft", "discover", "grade", "replay"])
 def test_every_mode_in_the_selector_has_its_controls(mode):
     assert f'<option value="{mode}">' in HTML
-    if mode in ("explore", "discover", "grade", "replay"):
+    if mode in ("draft", "discover", "grade", "replay"):
         assert f'id="{mode}-group"' in HTML, f"{mode} has no control group to show"
 
 
@@ -83,3 +83,15 @@ def test_autoscroll_is_conditional_on_the_reader_being_at_the_bottom():
         context = JS[max(0, line_start - 400):call.end()]
         assert "traceAutoScroll" in context or "jump-to-live" in context, \
             f"unguarded stickTraceToBottom near: {JS[line_start:call.end()][:120]!r}"
+
+
+def test_the_retired_mode_names_are_gone_from_the_ui():
+    """Draft replaced Story and Explore; Discover is shown as Find Funding. Comments
+    may still say where a name went, but no option, label or visible string may."""
+    visible = re.sub(r"<!--.*?-->", "", HTML, flags=re.S)
+    visible = re.sub(r"<[^>]+>", " ", visible)
+    for word in ("Story", "Explore", "Discover"):
+        assert not re.search(rf"\b{word}\b", visible), f"{word!r} is still visible in index.html"
+    strings = re.findall(r'"[^"\n]*"|`[^`]*`', re.sub(r"//[^\n]*", "", JS))
+    leaked = [s for s in strings if re.search(r"\b(Story|Explore|Discover)\b", s)]
+    assert leaked == [], leaked

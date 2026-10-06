@@ -1,5 +1,5 @@
 {
-  "note": "Sample inputs so Discover, Explore and Grade have something to run without the operator producing a document first. Entries reference files already in the repo wherever possible rather than duplicating them, so there is one copy of each document and one provenance row in DATA_SOURCES.md. Paths are relative to the repository root and are resolved under data/ only.",
+  "note": "Sample inputs so Find Funding (mode id discover), Draft and Grade have something to run without the operator producing a document first. Entries reference files already in the repo wherever possible rather than duplicating them, so there is one copy of each document and one provenance row in DATA_SOURCES.md. The mode tag explore predates Draft: the UI offers explore samples carrying a solicitation under Draft's uploaded solicitation, and the rest under its uploaded evidence. Paths are relative to the repository root and are resolved under data/ only.",
   "samples": [
     {
       "id": "discover-harrow-creek",
@@ -204,7 +204,7 @@
         "grade"
       ],
       "synthetic": true,
-      "description": "A research proposal written to fail: an over-cap budget, a fringe rate disagreeing with the rate agreement, publication and student counts its own final report contradicts, a support letter naming the previous project, and a PI already committed past 100% effort. Ships with the records needed to catch them. Note: with no solicitation loaded it is graded against the built-in NSF ATE requirements, which a coastal-science proposal does not fit — and it says so. Load a solicitation alongside it to grade against that instead.",
+      "description": "An NSF Ocean Sciences proposal (NSF 26-516) written with PAPPG mistakes: all eight planned field campaigns claimed when five were completed, a PI already committed past 100% effort, $4,200 pressure loggers budgeted as equipment, and a postdoc and graduate student funded with no Mentoring Plan. Ships with the records its claims are checked against.",
       "files": [
         {
           "path": "data/samples/files/cffue-proposal-draft.md",
@@ -215,7 +215,7 @@
           "kind": "documents"
         },
         {
-          "path": "data/scenarios/meridian/cics-rate-agreement-fy2026.md",
+          "path": "data/scenarios/meridian/cics-prior-outcomes-data.csv",
           "kind": "documents"
         },
         {
@@ -223,11 +223,11 @@
           "kind": "documents"
         },
         {
-          "path": "data/scenarios/meridian/cics-letter-vanlee-2021.md",
+          "path": "data/scenarios/meridian/cics-proposal-document-checklist-2026.md",
           "kind": "documents"
         },
         {
-          "path": "data/scenarios/meridian/cics-prior-outcomes-data.csv",
+          "path": "data/scenarios/meridian/cics-rate-agreement-fy2026.md",
           "kind": "documents"
         },
         {
@@ -299,7 +299,7 @@
         "grade"
       ],
       "synthetic": true,
-      "description": "An NIH R01 resubmission written to fail as a resubmission does: inflated publication and trainee counts, all three aims claimed complete when two were, a PI already committed past 100% effort, subaward F&A applied to the whole subaward instead of the first $25,000, an over-cap budget, a wrong fringe rate — and no introduction responding to the prior review. Ships with the records its claims are checked against.",
+      "description": "An NIH R01 resubmission (PA-25-301) written to fail as a resubmission does: no introduction responding to the prior review, an inflated publication count, a PI already committed past 100% effort, subaward F&A applied to the whole subaward instead of the first $25,000, and year-one direct costs over $500,000 with no agreement from NIH to accept the application. Ships with the records its claims are checked against.",
       "files": [
         {
           "path": "data/samples/files/mqc-proposal-draft.md",
@@ -330,7 +330,7 @@
           "kind": "documents"
         },
         {
-          "path": "data/scenarios/vantcross/vsu-letter-tessaly-2021.md",
+          "path": "data/scenarios/vantcross/vsu-nih-program-official-correspondence-2026.md",
           "kind": "documents"
         },
         {
@@ -402,7 +402,7 @@
         "grade"
       ],
       "synthetic": true,
-      "description": "An NSF HSI-programme proposal whose central error is the one that matters most for a designation-based programme: it claims 31% Hispanic enrollment where the registrar's census records 26.4%. Eligibility rests on that figure. Also inflates students served and transfer completions, claims articulation agreements that were never signed, and carries an over-cap budget with the wrong fringe rate. Ships with the records its claims are checked against.",
+      "description": "An NSF S-STEM Track 2 proposal (NSF 25-514) with the scholarship programme's classic mistakes: scholarships above the $15,000 maximum, F&A charged on the scholarships, an evaluation run in-house where S-STEM requires an external evaluator, and Hispanic enrolment overstated against the registrar's census. Ships with the records its claims are checked against.",
       "files": [
         {
           "path": "data/samples/files/bcp-proposal-draft.md",
@@ -413,23 +413,15 @@
           "kind": "documents"
         },
         {
+          "path": "data/scenarios/tierra_sandoval/tsu-evaluation-plan-framework.md",
+          "kind": "documents"
+        },
+        {
           "path": "data/scenarios/tierra_sandoval/tsu-prior-award-final-report-2025.md",
           "kind": "documents"
         },
         {
-          "path": "data/scenarios/tierra_sandoval/tsu-transfer-articulation-inventory-2026.md",
-          "kind": "documents"
-        },
-        {
           "path": "data/scenarios/tierra_sandoval/tsu-rate-agreement-fy2026.md",
-          "kind": "documents"
-        },
-        {
-          "path": "data/scenarios/tierra_sandoval/tsu-letter-ocotillo-2022.md",
-          "kind": "documents"
-        },
-        {
-          "path": "data/scenarios/tierra_sandoval/tsu-prior-outcomes-data.csv",
           "kind": "documents"
         },
         {
@@ -497,7 +489,7 @@
         "grade"
       ],
       "synthetic": true,
-      "description": "A clinical trial proposal that fails on regulation rather than arithmetic: it says IRB approval is current when it expired in March, says a data safety monitoring board is in place when the plan records it as not yet convened, claims it hit a 450-participant target that the record shows was 288, and projects accrual its own feasibility analysis does not support. Ships with the records its claims are checked against.",
+      "description": "An NIH clinical trial R01 (PA-25-305) written to fail as clinical trials do: an IRB approval described as current that lapsed in March, a data safety monitoring board described as in place that has not been constituted, an accrual projection the prior trial's record does not support, prior-trial results never posted to ClinicalTrials.gov, and the PI's salary budgeted above the NIH cap. Ships with the records its claims are checked against.",
       "files": [
         {
           "path": "data/samples/files/smsm-proposal-draft.md",
@@ -512,23 +504,23 @@
           "kind": "documents"
         },
         {
-          "path": "data/scenarios/ashgrove/aumc-enrollment-feasibility-analysis.md",
-          "kind": "documents"
-        },
-        {
           "path": "data/scenarios/ashgrove/aumc-data-safety-monitoring-plan.md",
           "kind": "documents"
         },
         {
-          "path": "data/scenarios/ashgrove/aumc-rate-agreement-fy2026.md",
+          "path": "data/scenarios/ashgrove/aumc-enrollment-feasibility-analysis.md",
           "kind": "documents"
         },
         {
-          "path": "data/scenarios/ashgrove/aumc-letter-brightmoor-2021.md",
+          "path": "data/scenarios/ashgrove/aumc-bio-achterberg.md",
           "kind": "documents"
         },
         {
           "path": "data/scenarios/ashgrove/aumc-prior-outcomes-data.csv",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/ashgrove/aumc-rate-agreement-fy2026.md",
           "kind": "documents"
         },
         {
@@ -596,14 +588,26 @@
         "grade"
       ],
       "synthetic": true,
-      "description": "A consortium proposal with the failure modes of a multi-campus application: it claims all four campuses participated in the prior award when three did, says $250,000 cost share is confirmed when the register shows half of it pending, and says all four campuses provided letters of commitment when only two current letters exist. Ships with the records its claims are checked against.",
+      "description": "An EPSCoR E-CORE consortium proposal (NSF 25-523) that breaks the programme's rules: $250,000 of committed cost share on a new award, a letter of support where only letters of collaboration are allowed, F&A charged on equipment, and all four campuses claimed as committed when two have no current letter. Ships with the records its claims are checked against.",
       "files": [
         {
           "path": "data/samples/files/ssi-proposal-draft.md",
           "kind": "proposal"
         },
         {
-          "path": "data/scenarios/sablecreek/ssus-shared-infrastructure-inventory.md",
+          "path": "data/scenarios/sablecreek/ssus-cost-share-commitment-register.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-letter-support-agcommission-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-letter-harlow-2026.md",
+          "kind": "documents"
+        },
+        {
+          "path": "data/scenarios/sablecreek/ssus-letter-grier-2026.md",
           "kind": "documents"
         },
         {
@@ -611,23 +615,7 @@
           "kind": "documents"
         },
         {
-          "path": "data/scenarios/sablecreek/ssus-cost-share-commitment-register.md",
-          "kind": "documents"
-        },
-        {
-          "path": "data/scenarios/sablecreek/ssus-subaward-structure-note.md",
-          "kind": "documents"
-        },
-        {
           "path": "data/scenarios/sablecreek/ssus-rate-agreement-fy2026.md",
-          "kind": "documents"
-        },
-        {
-          "path": "data/scenarios/sablecreek/ssus-letter-pellamy-2021.md",
-          "kind": "documents"
-        },
-        {
-          "path": "data/scenarios/sablecreek/ssus-prior-outcomes-data.csv",
           "kind": "documents"
         },
         {

@@ -16,7 +16,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # allow `from app...` when run as a script
 
-from app.checks.budget import check_budget  # noqa: E402
+from app.checks.budget import BudgetRules, check_budget  # noqa: E402
 from app.ingest.loaders import LoaderError, load  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -101,6 +101,14 @@ def check_seed_declared_facts(errors: ValidationErrors, seed: dict[str, Any]) ->
         for needle in needles:
             if str(needle) not in text:
                 errors.add(f"key facts: {doc_id} does not contain expected fact {str(needle)!r}")
+
+    # A letter's date is part of its evidence: generated scenarios once dated every
+    # letter "today", and the agent rightly flagged a partner letter signed on the day
+    # of submission -- an issue nobody planted.
+    for collab in seed.get("collaborators") or []:
+        fm = _doc_front_matter(collab["letter_doc"])
+        if fm and str(fm.get("date")) != str(collab["letter_date"]):
+            errors.add(f"{collab['letter_doc']}: front matter date {fm.get('date')!r} != seed letter_date {collab['letter_date']!r}")
 
     for doc_id, forbidden in (seed.get("must_not_contain") or {}).items():
         text = _doc_text(doc_id)
@@ -204,19 +212,52 @@ def check_key_facts(errors: ValidationErrors, seed: dict[str, Any]) -> None:
             errors.add(f"{emp['letter_doc']}: front matter date {fm.get('date')!r} != seed {emp['letter_date']!r}")
 
 
+def _scenario_budget_rules() -> dict[str, Any]:
+    """requirements.json "budget_rules" for the vault being validated, if curated.
+
+    Harrow Creek's live at data/solicitation/ and declare none, so it keeps the
+    historical $1,000,000 / three-year checks.
+    """
+    for path in (VAULT_DIR / "solicitation" / "requirements.json",):
+        if path.is_file():
+            return (json.loads(path.read_text(encoding="utf-8")) or {}).get("budget_rules") or {}
+    return {}
+
+
+def _run_check_budget(seed: dict[str, Any]):
+    rules = _scenario_budget_rules()
+    if not rules:
+        return check_budget(VAULT_DIR, cap_usd=1_000_000, track_years=seed["new_project"]["years"])
+    value = lambda k: rules[k].get("value") if isinstance(rules.get(k), dict) else rules.get(k)  # noqa: E731
+    return check_budget(
+        VAULT_DIR,
+        cap_usd=value("cap_usd"),
+        track_years=value("max_years") or seed["new_project"]["years"],
+        rules=BudgetRules.from_dict(rules),
+    )
+
+
 def check_budget_arithmetic(errors: ValidationErrors, seed: dict[str, Any]) -> None:
     budget_id = (seed.get("csv_documents") or {}).get("budget", "budget-satp-draft")
     if not (VAULT_DIR / f"{budget_id}.csv").is_file():
         errors.add(f"{budget_id}.csv not found")
         return
-    result = check_budget(VAULT_DIR, cap_usd=1_000_000, track_years=seed["new_project"]["years"])
-    if result.total_usd != seed["new_project"]["budget_total_usd"]:
+    result = _run_check_budget(seed)
+    if seed.get("budget"):
+        # Declared budgets are computed, not solved to a target: the CSV must be exactly
+        # what the seed's lines produce.
+        from app.budget_builder import build as build_declared
+
+        expected = build_declared(seed)[2]["grand_total_usd"]
+        if result.total_usd != expected:
+            errors.add(f"budget grand total {result.total_usd} != {expected} computed from the seed's budget lines")
+    elif result.total_usd != seed["new_project"]["budget_total_usd"]:
         errors.add(f"budget grand total {result.total_usd} != seed budget_total_usd {seed['new_project']['budget_total_usd']}")
     if "YEAR_SUM_MISMATCH" in {i.code for i in result.issues}:
         errors.add("budget CSV year sums do not add up to the grand total")
 
 
-def check_planted_issues(errors: ValidationErrors) -> None:
+def check_planted_issues(errors: ValidationErrors, seed: dict[str, Any]) -> None:
     if not PLANTED_ISSUES_PATH.is_file():
         errors.add(f"missing {PLANTED_ISSUES_PATH}")
         return
@@ -227,11 +268,15 @@ def check_planted_issues(errors: ValidationErrors) -> None:
                 errors.add(f"planted issue {issue['id']}: evidence doc {doc_id!r} does not exist in the vault")
 
     deterministic_codes = {i["code"] for i in planted if i["detection"] == "deterministic"}
-    result = check_budget(VAULT_DIR, cap_usd=1_000_000, track_years=3)
-    actual_codes = {i.code for i in result.issues}
+    actual_codes = {i.code for i in _run_check_budget(seed).issues}
     missing = deterministic_codes - actual_codes
     if missing:
         errors.add(f"deterministic planted issues not detected by check_budget: {sorted(missing)}")
+    # And the reverse: a budget error nobody planted is a bug in the seed, and would
+    # show up on stage as an issue the presenter cannot explain.
+    unplanted = actual_codes - deterministic_codes
+    if unplanted:
+        errors.add(f"check_budget finds issues that were not planted: {sorted(unplanted)}")
 
 
 def check_denylist(errors: ValidationErrors) -> None:
@@ -274,7 +319,7 @@ def main() -> int:
     check_front_matter(errors)
     check_key_facts(errors, seed)
     check_budget_arithmetic(errors, seed)
-    check_planted_issues(errors)
+    check_planted_issues(errors, seed)
     check_denylist(errors)
     check_scenario_isolation(errors, seed)
 

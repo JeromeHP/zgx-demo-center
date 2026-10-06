@@ -55,6 +55,9 @@ def narrative_specs(seed: dict[str, Any]) -> list["NarrativeSpec"]:
     declared = seed.get("documents")
     if not declared:
         return NARRATIVE_DOCS
+    # A letter is dated by the seed's collaborator list unless the entry says otherwise:
+    # left to default, every letter was dated "today", stale 2021 letters included.
+    letter_dates = {c["letter_doc"]: c["letter_date"] for c in seed.get("collaborators") or [] if c.get("letter_doc")}
     specs: list[NarrativeSpec] = []
     for entry in declared:
         specs.append(
@@ -63,7 +66,7 @@ def narrative_specs(seed: dict[str, Any]) -> list["NarrativeSpec"]:
                 entry["title"],
                 tuple(entry.get("word_range", (500, 800))),
                 " ".join(str(entry.get("brief", "")).split()),
-                entry.get("date"),
+                entry.get("date") or letter_dates.get(entry["doc_id"]),
             )
         )
     return specs
@@ -217,12 +220,21 @@ def build_budget_rows(seed: dict[str, Any]) -> tuple[list[BudgetRow], dict[str, 
 
 
 def write_budget_csv(seed: dict[str, Any]) -> dict[str, Any]:
-    rows, summary = build_budget_rows(seed)
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["year", "category", "line_item", "amount_usd", "fringe_applied", "indirect_applied", "notes"])
-    for r in rows:
-        writer.writerow([r.year, r.category, r.line_item, r.amount_usd, r.fringe_applied, r.indirect_applied, r.notes])
+    if seed.get("budget"):
+        # The seed declares its own lines (scaled from real comparable awards).
+        from app.budget_builder import build as build_declared
+
+        header, declared_rows, summary = build_declared(seed)
+        writer.writerow(header)
+        for r in declared_rows:
+            writer.writerow([r.get(col, "") for col in header])
+    else:
+        rows, summary = build_budget_rows(seed)
+        writer.writerow(["year", "category", "line_item", "amount_usd", "fringe_applied", "indirect_applied", "notes"])
+        for r in rows:
+            writer.writerow([r.year, r.category, r.line_item, r.amount_usd, r.fringe_applied, r.indirect_applied, r.notes])
 
     front_matter = {
         "doc_id": csv_doc_ids(seed)["budget"],
@@ -236,8 +248,11 @@ def write_budget_csv(seed: dict[str, Any]) -> dict[str, Any]:
     path = VAULT_DIR / f"{csv_doc_ids(seed)['budget']}.csv"
     text = "\n".join(f"# {k}: {json_scalar(v)}" for k, v in front_matter.items()) + "\n" + buf.getvalue()
     path.write_text(text, encoding="utf-8")
-    print(f"Wrote {path} (grand total ${summary['grand_total_usd']:,}, over cap by ${summary['over_cap_by_usd']:,})")
-    print(f"  total_if_agreement_fringe_usd = ${summary['total_if_agreement_fringe_usd']:,}")
+    if "over_cap_by_usd" in summary:
+        print(f"Wrote {path} (grand total ${summary['grand_total_usd']:,}, over cap by ${summary['over_cap_by_usd']:,})")
+        print(f"  total_if_agreement_fringe_usd = ${summary['total_if_agreement_fringe_usd']:,}")
+    else:
+        print(f"Wrote {path} (grand total ${summary['grand_total_usd']:,}, by year {summary['by_year_usd']})")
     return {"doc_id": csv_doc_ids(seed)["budget"], "path": str(path.relative_to(REPO_ROOT)), **front_matter, "summary": summary}
 
 
@@ -558,8 +573,43 @@ def _drafter_client():
     return LLMClient(settings)
 
 
+def _facts_for_prompt(seed: dict[str, Any]) -> dict[str, Any]:
+    """The seed as the drafting model should see it: facts, not the answer key.
+
+    The whole seed used to go in, planted_issues and all, and the model obligingly
+    wrote the answers into the documents -- a rate agreement noting that "active
+    proposals have incorrectly utilized a fringe rate of 28.0%". Withheld: the planted
+    issues and the validator's guards; every other document's brief (they carry
+    instructions like "a reviewer is supposed to notice this"); the numbers a draft will
+    falsely claim; and the budget's lines, whose flags mark the planted errors. The
+    budget is summarised instead.
+    """
+    hidden = {"planted_issues", "must_not_contain", "key_facts", "documents", "budget"}
+
+    def scrub(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: scrub(v) for k, v in value.items() if not str(k).endswith("_claimed_in_draft")}
+        if isinstance(value, list):
+            return [scrub(v) for v in value]
+        return value
+
+    facts = {k: scrub(v) for k, v in seed.items() if k not in hidden}
+    if seed.get("budget"):
+        from app.budget_builder import build as build_declared
+
+        summary = build_declared(seed)[2]
+        facts["budget_summary"] = {
+            "total_requested_usd": summary["grand_total_usd"],
+            "requested_by_year_usd": summary["by_year_usd"],
+            "fringe_rate_pct": summary["fringe_rate_used_pct"],
+            "indirect_rate_pct": summary["indirect_rate_pct"],
+        }
+    return facts
+
+
 def generate_narrative_doc(client, seed: dict[str, Any], spec: NarrativeSpec) -> str:
-    seed_yaml = yaml.dump(seed, sort_keys=False)
+    # Seeds without a declared budget (Harrow Creek) keep the prompt they were built with.
+    seed_yaml = yaml.dump(_facts_for_prompt(seed) if seed.get("budget") else seed, sort_keys=False)
     prompt = (
         "You are drafting a synthetic institutional document for a fictional grant-writing software demo.\n"
         f"Institution: {seed['institution']['name']} ({seed['institution']['short_name']})\n\n"

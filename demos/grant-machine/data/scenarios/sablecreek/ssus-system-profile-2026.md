@@ -5,48 +5,63 @@ doc_type: md
 date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: fc83c04a9c4cb8a28fdc7f1dac8a65c84226a837aab4a3543d8628f8edc012b0
+seed_sha256: 7d9981293c97085141c474296487cb2841330da8fd0e74742d170279455a55c2
 ---
-## System Overview and Institutional Context
+## System Overview and Governance
 
-The Sablecreek State University System (Sablecreek System) operates as a public, multi-campus higher education entity serving the northern plains region. Comprising four distinct campuses, the System is dedicated to expanding access to high-quality education, fostering regional economic development, and advancing research that addresses the unique environmental and agricultural challenges of the Great Plains. With a total system enrollment of 47,500 students, Sablecreek System functions as a critical hub for workforce preparation and scholarly inquiry in one of the nation’s most vital agricultural regions.
+The Sablecreek State University System (Sablecreek System) is a public higher education entity serving the Northern plains region through four distinct campuses. As an institution dedicated to expanding educational access and research capacity, the System maintains a total enrollment of 47,500 students. The administrative structure is anchored by the System Office, which provides centralized oversight while allowing member institutions to maintain specialized academic missions. Dr. Ingrid Velásquez-Moor serves as the Chancellor of the Sablecreek System, providing strategic leadership across the network.
 
-The System office provides centralized administrative oversight while respecting the distinct missions of its member institutions. The four campuses are:
-*   **Sablecreek State University — Harlow Bend:** The flagship liberal arts and sciences campus, focusing on foundational research and teacher education.
-*   **Sablecreek State University — Pellamy:** A comprehensive university emphasizing undergraduate instruction and regional service.
-*   **Sablecreek State Polytechnic — Grier Falls:** A technical institute specializing in engineering, applied sciences, and industrial partnerships.
-*   **Sablecreek Community and Technical College — Ondrak:** An open-access college providing associate degrees and workforce training.
+The System comprises four member campuses, each contributing to the collective educational and research landscape:
+*   **Sablecreek State University — Harlow Bend**: The flagship liberal arts and sciences institution within the System.
+*   **Sablecreek State University — Pellamy**: A comprehensive university focused on regional workforce development and applied sciences.
+*   **Sablecreek State Polytechnic — Grier Falls**: A technical institute emphasizing engineering, technology, and industrial partnerships.
+*   **Sablecreek Community and Technical College — Ondrak**: An open-access college providing foundational education and vocational training.
 
-The System’s combined annual research expenditure stands at $96,000,000 USD. This substantial investment reflects a strategic commitment to building capacity across all four campuses, particularly in areas that intersect with public policy, environmental sustainability, and rural health. The System operates under a negotiated indirect cost rate of 47.0% on modified total direct costs (MTDC) and a fringe benefit rate of 30.4%, as detailed in the FY2026 Rate Agreement.
+## Research Profile and Institutional Capacity
 
-## Research Administration and Governance
+The Sablecreek System is a significant contributor to regional research activity, with an annual combined research expenditure of $96,000,000. This substantial investment in scholarly inquiry is coordinated through the System’s Office of Research, led by Dr. Augustin Rieckhoff, who serves as the System Vice Chancellor for Research. Dr. Rieckhoff oversees the strategic alignment of research priorities across all four campuses, ensuring that institutional strengths are leveraged to address regional challenges.
 
-Sponsored programs are administered through a collaborative framework between the System office and individual campuses. The System Vice Chancellor for Research, Dr. Augustin Rieckhoff, oversees the strategic alignment of research initiatives across the institution. Day-to-day administration is managed by the System Director of Sponsored Programs, Delphine Okonkwo-Barr, who ensures compliance with federal regulations and institutional policies.
+The administration of sponsored programs is a collaborative effort between the System Office and individual campuses. Delphine Okonkwo-Barr serves as the System Director of Sponsored Programs, managing the compliance, financial reporting, and administrative infrastructure required for federal and private grant management. This centralized support ensures that all member institutions adhere to uniform fiscal standards while maintaining operational flexibility.
 
-Each campus maintains its own sponsored programs office but adheres to System-wide financial controls for multi-campus projects. For consortium activities, the System office typically serves as the lead applicant, distributing funds via subaward agreements to participating campuses. This structure allows for centralized reporting while leveraging the specialized infrastructure and faculty expertise located at each site. The governance model emphasizes shared decision-making through an executive committee comprising representatives from each campus, ensuring that resource allocation reflects the collective strategic priorities of the System.
+The indirect cost rate agreement for fiscal year 2026 is established at 47.0% on Modified Total Direct Costs (MTDC), governed by the document *ssus-rate-agreement-fy2026*. The fringe benefit rate is set at 30.4%, as detailed in *ssus-rate-agreement-fy2026*. These rates reflect the System’s commitment to recovering necessary administrative and support costs while remaining competitive in federal solicitations.
 
-## Prior Award Performance and Lessons Learned
+## Precedent for Collaboration: EPSCoR Success
 
-The Sablecreek System previously received support under NSF EPSCoR Award SSUS-FICT-EPSCOR-2021, titled "Statewide Research Infrastructure for Precision Agriculture" (September 1, 2021 – August 31, 2026). This award aimed to strengthen research capacity in precision agriculture across the region. The final report indicates that the project engaged 47 faculty members and supported 22 graduate students. Six shared instruments were deployed, leading to five external follow-on awards.
+The Sablecreek System has a proven track record of successful collaboration on federally funded initiatives. The prior award **SSUS-FICT-EPSCOR-2021**, titled *Statewide Research Infrastructure for Precision Agriculture*, demonstrates the System’s capacity to execute complex, multi-campus projects. Funded by the National Science Foundation (NSF) under the EPSCoR Research Infrastructure Improvement program, this award ran from September 1, 2021, to August 31, 2026, with a total amount of $3,200,000.
 
-It is important to note that while four campuses were planned for participation, only three actively participated in the prior award. The fourth campus, Sablecreek State University — Pellamy, did not participate due to a leadership transition and an unresolved dispute regarding indirect cost distribution during the initial implementation phase. This shortfall highlights the need for clearer upfront agreements on cost-sharing and administrative burden in future multi-campus collaborations.
+Key outcomes from this prior project include:
+*   Participation from three campuses, with plans for full four-campus engagement finalized in the final year.
+*   Engagement of 47 faculty members across the System.
+*   Deployment of six shared research instruments to enhance experimental capabilities.
+*   Support for 22 graduate students through stipends and tuition waivers.
+*   Generation of five external follow-on awards, indicating sustained impact beyond the initial funding period.
 
-## Current Project Context: Shared Sensing Infrastructure
+This precedent establishes a robust framework for the current proposal, leveraging existing relationships and infrastructure to maximize efficiency and impact.
 
-The proposed project, "Shared Sensing Infrastructure for Working Lands Across the System" (SSI), seeks to address these previous challenges by establishing a robust, system-wide sensing network. The project spans three years (September 1, 2027 – August 31, 2030) with a total budget of $1,038,450 USD.
+## Proposed Project: Shared Sensing Infrastructure for Working Lands
 
-To ensure equitable participation, the System has secured current Letters of Commitment from two key campuses:
-*   **Harlow Bend Campus:** Provided on August 7, 2026, this letter confirms the availability of specific faculty personnel and laboratory facilities for data analysis and sensor calibration.
-*   **Grier Falls Campus:** Provided on August 15, 2026, this letter details the Polytechnic’s contribution of specialized sensing instrumentation and engineering support.
+The Sablecreek System is pleased to submit this application under **NSF 25-523**, the *EPSCoR Collaborations for Optimizing Research Ecosystems (E-CORE)* program. The proposed project, titled **Shared Sensing Infrastructure for Working Lands Across the System** (short name: SSI), seeks to establish a unified sensing network to support agricultural and environmental research across the Northern plains.
 
-Pellamy Campus provided a Letter of Support in June 2021, which referenced only the previous precision agriculture award. As that document is outdated and does not address the current SSI project, a new commitment is required to ensure accurate representation of institutional capacity. Similarly, Ondrak Campus has not yet provided a letter of commitment for this specific initiative.
+### Project Scope and Timeline
+The SSI initiative is a four-year project commencing on September 1, 2027, and concluding in August 2031. It falls under Track 2 of the E-CORE solicitation, focusing on collaborative infrastructure development. The total requested amount for this period is **$9,644,873**.
 
-## Cost Share and Financial Commitments
+The budget is distributed across the four years as follows:
+*   **Year 1**: $2,808,568
+*   **Year 2**: $2,397,938
+*   **Year 3**: $2,199,997
+*   **Year 4**: $2,238,370
 
-The proposal includes a cost-share commitment of $250,000 USD. However, institutional records clarify the status of these funds. The Cost Share Commitment Register confirms that $125,000 is currently confirmed by signed campus commitments. The remaining balance is pending final approval from the respective campus governing boards. It is critical to distinguish between committed and pending funds for accurate budget justification.
+The System has committed a cost share of **$250,000**, demonstrating institutional investment in the project’s success. All financial calculations utilize the approved fringe rate of 30.4% and indirect rate of 47.0%. The detailed budget breakdown is available in the document *ssus-budget-ssi-draft*.
 
-The budget utilizes a fringe rate of 28.0% for calculation purposes; however, applicants must note that this differs from the System’s negotiated fringe benefit rate of 30.4%. Any discrepancies in rate application will be reconciled during the financial review process to ensure compliance with the FY2026 Rate Agreement.
+### Leadership and Collaboration
+The project is led by Dr. Augustin Rieckhoff (System Vice Chancellor for Research) as Principal Investigator, with Dr. Marlowe Sandoval-Teague (Campus Research Lead, Grier Falls) serving as Co-Principal Investigator. This leadership structure ensures both systemic oversight and campus-level operational expertise.
 
-## Conclusion
+Collaborative support has been secured from key stakeholders:
+*   **Sablecreek State University — Harlow Bend**: Provided a letter of support dated August 7, 2026 (*ssus-letter-harlow-2026*).
+*   **Sablecreek State Polytechnic — Grier Falls**: Provided a letter of support dated August 15, 2026 (*ssus-letter-grier-2026*).
+*   **Northern Plains Agricultural Commission**: Provided an external letter of support dated August 26, 2026 (*ssus-letter-support-agcommission-2026*), affirming the project’s relevance to regional agricultural needs.
 
-The Sablecreek State University System brings a unique blend of liberal arts, technical expertise, and community college outreach to this project. By learning from the operational challenges of the prior EPSCoR award, the current proposal emphasizes clear governance, accurate cost-sharing documentation, and inclusive participation across all four campuses. The System remains committed to delivering impactful research infrastructure that serves the working lands and communities of the northern plains.
+### Evaluation and Impact
+Project evaluation will be conducted by **Ridgeline Systems Evaluation**, led by Dr. Theodora Vasquez-Lund. Their independent assessment will track progress against predefined metrics, ensuring accountability and transparency. Data on prior outcomes is maintained in *ssus-prior-outcomes-data*, which informs the baseline for this proposal.
+
+The SSI project aims to optimize the research ecosystem by integrating sensing technologies across all four campuses. By building upon the infrastructure established during the EPSCoR 2021 award, the System will enhance data sharing, improve faculty collaboration, and expand graduate student opportunities in precision agriculture and environmental science. This proposal aligns with the NSF’s goal of fostering collaborative research ecosystems that drive innovation and regional economic development.

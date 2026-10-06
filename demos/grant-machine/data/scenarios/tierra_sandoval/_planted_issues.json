@@ -1,68 +1,14 @@
 [
-  {
-    "id": "T1",
-    "code": "BUDGET_OVER_CAP",
-    "detection": "deterministic",
-    "detail": "Draft budget total $1,038,450 exceeds the $1,000,000 cap it is graded against by $38,450.",
-    "evidence": [
-      "tsu-budget-bcp-draft"
-    ]
-  },
-  {
-    "id": "T2",
-    "code": "FRINGE_RATE_MISMATCH",
-    "detection": "deterministic",
-    "detail": "Budget applies 28.0% fringe; the FY2026 rate agreement specifies 29.6%.",
-    "evidence": [
-      "tsu-budget-bcp-draft",
-      "tsu-rate-agreement-fy2026"
-    ]
-  },
-  {
-    "id": "T3",
-    "code": "CLAIM_CONTRADICTED",
-    "detection": "agent",
-    "detail": "Draft claims 31.0% Hispanic enrolment; the registrar's census records 26.4%. Eligibility rests on this figure.",
-    "evidence": [
-      "tsu-enrollment-census-2026"
-    ]
-  },
-  {
-    "id": "T4",
-    "code": "CLAIM_CONTRADICTED",
-    "detection": "agent",
-    "detail": "Draft claims 340 students served; the record shows 214.",
-    "evidence": [
-      "tsu-prior-outcomes-data",
-      "tsu-prior-award-final-report-2025"
-    ]
-  },
-  {
-    "id": "T5",
-    "code": "CLAIM_CONTRADICTED",
-    "detection": "agent",
-    "detail": "Draft claims 95 transfer completions; the record shows 61.",
-    "evidence": [
-      "tsu-prior-outcomes-data"
-    ]
-  },
-  {
-    "id": "T6",
-    "code": "CLAIM_CONTRADICTED",
-    "detection": "agent",
-    "detail": "Draft claims all 5 articulation agreements executed; 2 were signed.",
-    "evidence": [
-      "tsu-transfer-articulation-inventory-2026",
-      "tsu-prior-award-final-report-2025"
-    ]
-  },
-  {
-    "id": "T7",
-    "code": "STALE_SUPPORT_LETTER",
-    "detection": "agent",
-    "detail": "Ocotillo Public Schools letter is dated 2022-04-06 and names the previous project.",
-    "evidence": [
-      "tsu-letter-ocotillo-2022"
-    ]
-  }
+  { "id": "T1", "code": "SCHOLARSHIP_OVER_MAX", "detection": "deterministic",
+    "detail": "Scholarships are budgeted at $181,500 a year for 11 scholars, $16,500 each. NSF 25-514: \"The established maximum amount of an individual scholarship is $15,000 per year for undergraduate students\".",
+    "evidence": ["tsu-budget-bcp-draft"] },
+  { "id": "T2", "code": "INDIRECT_ON_PARTICIPANT_SUPPORT", "detection": "deterministic",
+    "detail": "F&A is charged on the scholarships. They are participant support (budget line F1), which is excluded from the MTDC base.",
+    "evidence": ["tsu-budget-bcp-draft"] },
+  { "id": "T3", "code": "HSI_ENROLLMENT_OVERSTATED", "detection": "agent",
+    "detail": "Draft describes Hispanic enrolment as 31%; the registrar's fall 2026 census records 26.4%.",
+    "evidence": ["tsu-enrollment-census-2026"] },
+  { "id": "T4", "code": "EXTERNAL_EVALUATOR_MISSING", "detection": "agent",
+    "detail": "S-STEM requires an evaluation plan \"executed by an external evaluator\"; the plan and budget put the evaluation in the university's own Office of Institutional Research.",
+    "evidence": ["tsu-evaluation-plan-framework", "tsu-budget-bcp-draft"] }
 ]

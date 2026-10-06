@@ -87,7 +87,9 @@ federal funding catalogue. Work in this order:
 5. Look closely at the promising ones (get_opportunity), and fetch a programme page (fetch_url) when the
    catalogue entry is too thin to judge fit.
 6. Recommend the ones worth pursuing (propose_opportunity), each with a cited rationale, a confidence
-   level, and the concerns a human must check.
+   level, the institution's own projects or needs it would serve (aligned_with), and the concerns a
+   human must check. Call get_opportunity first for anything you propose, so the report can link the
+   agency's full announcement.
 7. Call finish with a short summary for the research office.
 
 What leaves this device, and what does not:

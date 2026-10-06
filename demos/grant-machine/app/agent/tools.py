@@ -27,7 +27,7 @@ from app.agent.state import (
     ReviewResult,
     RunState,
 )
-from app.checks.budget import check_budget as run_budget_check
+from app.checks.budget import BudgetRules, check_budget as run_budget_check
 from app.checks.citations import verify_citations as run_citation_check
 from app.checks.claims import check_claims as run_claim_check
 from app.ingest.chunker import chunk_document
@@ -390,6 +390,10 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
                     "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
                     "concerns": {"type": "array", "items": {"type": "string"},
                                  "description": "Eligibility or capacity problems a human must check."},
+                    "aligned_with": {"type": "array", "items": {"type": "string"},
+                                     "description": ("The institution's own projects, priorities or needs this "
+                                                     "opportunity would serve, each a short phrase from its "
+                                                     "documents, e.g. 'coastal flood forecasting programme'.")},
                 },
                 "required": ["opportunity_id", "fit_rationale", "confidence"],
                 "additionalProperties": False,
@@ -429,6 +433,9 @@ class ToolContext:
         default_factory=lambda: {"track_2": {"max_total_usd": 1_000_000, "max_years": 3}}
     )
     scope_sections: list[str] = field(default_factory=list)
+    # The scenario solicitation's money rules (requirements.json "budget_rules"): cap,
+    # duration, salary cap, subaward MTDC limit... Empty means the historical defaults.
+    budget_rules: dict[str, Any] = field(default_factory=dict)
     # -- discovery (v2 Phase 1). None in a proposal run; the discovery tools refuse
     # cleanly rather than crash if they are somehow reached without them.
     # Section titles/word targets for THIS run. Empty means the shipped NSF ATE
@@ -529,11 +536,22 @@ def tool_read_document(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]
     }
 
 
-def _track_cap(ctx: ToolContext, track: str) -> int:
+def _rule(ctx: ToolContext, key: str) -> Any:
+    raw = ctx.budget_rules.get(key)
+    return raw.get("value") if isinstance(raw, dict) else raw
+
+
+def _track_cap(ctx: ToolContext, track: str) -> int | None:
+    # A scenario's curated rules win; "cap_usd": null means the call has no ceiling.
+    if "cap_usd" in ctx.budget_rules:
+        cap = _rule(ctx, "cap_usd")
+        return int(cap) if cap is not None else None
     return int(ctx.tracks.get(track, {}).get("max_total_usd", 1_000_000))
 
 
 def _track_years(ctx: ToolContext, track: str) -> int:
+    if _rule(ctx, "max_years") is not None:
+        return int(_rule(ctx, "max_years"))
     return int(ctx.tracks.get(track, {}).get("max_years", 3))
 
 
@@ -544,6 +562,7 @@ def tool_check_budget(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         cap_usd=_track_cap(ctx, track),
         track_years=_track_years(ctx, track),
         equipment_threshold_usd=ctx.settings.budget.equipment_threshold_usd,
+        rules=BudgetRules.from_dict(ctx.budget_rules) if ctx.budget_rules else None,
     )
     for issue in result.issues:
         state_issue = Issue(
@@ -1013,7 +1032,10 @@ def _remember_opportunities(ctx: ToolContext, opportunities: list[dict[str, Any]
     for opp in opportunities:
         oid = str(opp.get("opportunity_id") or "")
         if oid:
-            ctx.state.opportunities_seen[oid] = opp
+            # Merge, not replace: a later search hit is a thin synopsis and must not wipe
+            # the detail (announcement link, ceiling, cost sharing) get_opportunity fetched.
+            prior = ctx.state.opportunities_seen.get(oid) or {}
+            ctx.state.opportunities_seen[oid] = {**prior, **{k: v for k, v in opp.items() if v not in ("", None, [])}}
 
 
 def tool_search_grants(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -1112,6 +1134,10 @@ def tool_propose_opportunity(ctx: ToolContext, args: dict[str, Any]) -> dict[str
         citations=citations,
         confidence=str(args.get("confidence") or "medium"),
         concerns=[c for c in (args.get("concerns") or []) if isinstance(c, str)],
+        aligned_with=[a.strip() for a in (args.get("aligned_with") or []) if isinstance(a, str) and a.strip()],
+        announcement_url=str(known.get("announcement_url") or ""),
+        award_ceiling=str(known.get("award_ceiling") or ""),
+        cost_sharing=known.get("cost_sharing") if isinstance(known.get("cost_sharing"), bool) else None,
     )
     ctx.state.proposals = [p for p in ctx.state.proposals if p.opportunity_id != oid]
     ctx.state.proposals.append(proposal)

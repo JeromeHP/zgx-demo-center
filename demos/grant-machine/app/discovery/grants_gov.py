@@ -14,6 +14,7 @@ text into an outbound field.
 from __future__ import annotations
 
 import html
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -48,6 +49,9 @@ class Opportunity:
     cost_sharing: bool | None = None
     applicant_types: list[str] = field(default_factory=list)
     url: str = ""
+    # The agency's own full announcement, when the catalogue links one. The grants.gov
+    # record is a synopsis; the announcement is what a human actually has to read.
+    announcement_url: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -67,11 +71,36 @@ class Opportunity:
             "cost_sharing": self.cost_sharing,
             "applicant_types": self.applicant_types,
             "url": self.url,
+            "announcement_url": self.announcement_url,
         }
 
 
 def _opportunity_url(opportunity_id: str) -> str:
     return f"https://grants.gov/search-results-detail/{opportunity_id}"
+
+
+def _https(value: Any) -> str:
+    """An agency link from the catalogue, upgraded to https; blank if it is not a URL."""
+    url = str(value or "").strip()
+    if url.startswith("http://"):
+        url = "https://" + url[len("http://"):]
+    return url if url.startswith("https://") else ""
+
+
+_NIH_NUMBER = re.compile(r"^(PA|PAR|RFA|OTA|NOT)-[A-Z]{0,2}-?\d{2}-\d{3}$")
+
+
+def _nih_guide_url(number: str) -> str:
+    """The NIH Guide search for an announcement grants.gov gave no link to.
+
+    Not a guessed file path: older announcements sit at /grants/guide/pa-files/<n>.html,
+    but 2026-and-later ones do not (PAR-26-040 there is a 404), and a dead link in a
+    report handed to a research office is worse than none. The search always resolves.
+    """
+    n = number.strip().upper()
+    if not _NIH_NUMBER.match(n):
+        return ""
+    return f"https://grants.nih.gov/funding/searchguide/index.html#/?query={n}"
 
 
 def _clean(value: Any) -> str:
@@ -191,7 +220,9 @@ class GrantsGovClient:
             opportunity_id=oid,
             number=_clean(data.get("opportunityNumber")),
             title=_clean(data.get("opportunityTitle")),
-            agency=_clean(syn.get("agencyName")),
+            # synopsis.agencyName is sometimes the contact person ("Joseph Perez\nProgram
+            # Analyst" for a USDA-NIFA record); agencyDetails carries the agency itself.
+            agency=_clean((data.get("agencyDetails") or {}).get("agencyName") or syn.get("agencyName")),
             agency_code=_clean(syn.get("agencyCode")),
             close_date=str(syn.get("responseDate") or syn.get("responseDateDesc") or ""),
             open_date=str(syn.get("postingDateStr") or syn.get("postingDate") or ""),
@@ -206,5 +237,6 @@ class GrantsGovClient:
                 if isinstance(a, dict) and a.get("description")
             ],
             url=_opportunity_url(oid),
+            announcement_url=_https(syn.get("fundingDescLinkUrl")) or _nih_guide_url(_clean(data.get("opportunityNumber"))),
         )
         return {"opportunity": opp.as_dict()}

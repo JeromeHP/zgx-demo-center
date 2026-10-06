@@ -2,33 +2,39 @@
 doc_id: ssus-letter-grier-2026
 title: Letter of Commitment — Grier Falls Campus
 doc_type: md
-date: '2026-09-21'
+date: '2026-08-15'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: fc83c04a9c4cb8a28fdc7f1dac8a65c84226a837aab4a3543d8628f8edc012b0
+seed_sha256: 7d9981293c97085141c474296487cb2841330da8fd0e74742d170279455a55c2
 ---
-## Institutional Commitment from Sablecreek State Polytechnic — Grier Falls Campus
+## Letter of Commitment from Sablecreek State Polytechnic — Grier Falls Campus
 
-Sablecreek State Polytechnic (SSP), located on the Grier Falls campus, is pleased to provide this letter of commitment in support of the proposed project, *Shared Sensing Infrastructure for Working Lands Across the System* (SSI). As a core member of the Sablecreek State University System, SSP recognizes the critical need for robust, interoperable sensing technologies to advance precision agriculture and working lands research across our region. This commitment outlines the specific contributions of personnel, facilities, and instrumentation that Grier Falls will dedicate to the success of this three-year initiative.
+**To:** National Science Foundation, EPSCoR Program
+**Re:** Shared Sensing Infrastructure for Working Lands Across the System (SSI) | Solicitation NSF 25-523
+**Date:** August 15, 2026
+
+The administration of Sablecreek State Polytechnic — Grier Falls Campus hereby confirms its formal commitment to participate in the proposed project, *Shared Sensing Infrastructure for Working Lands Across the System* (SSI). As a core member institution within the Sablecreek State University System, Grier Falls recognizes that robust, collaborative research infrastructure is essential to advancing our collective mission in precision agriculture and environmental monitoring. This letter outlines our specific contributions, particularly regarding sensing instrumentation, and affirms our alignment with the project’s strategic goals.
+
+### Institutional Context and Prior Success
+
+The Sablecreek System, a public university system serving the northern plains with four campuses and an annual research expenditure of $96,000,000, has a proven track record of leveraging federal support for regional infrastructure development. Our participation in the prior NSF EPSCoR-funded award, *Statewide Research Infrastructure for Precision Agriculture* (SSUS-FICT-EPSCOR-2021), demonstrated the efficacy of this collaborative model. That three-year initiative engaged 47 faculty members and supported 22 graduate students across three participating campuses, deploying six shared instruments and resulting in five external follow-on awards. Building on this foundation, Grier Falls Campus is prepared to expand our technical contributions under the new SSI framework.
 
 ### Sensing Instrumentation Contribution
 
-The Grier Falls campus brings specialized expertise in agricultural sensor development and calibration. In support of SSI, SSP commits to providing access to its dedicated Environmental Sensor Laboratory, a facility equipped with high-precision atmospheric and soil moisture monitoring arrays. Specifically, the campus will contribute two (2) multi-spectral drone-mounted sensing units and one (1) ground-based hyper-spectral imaging station for system-wide calibration trials. These instruments, which were previously utilized in limited capacities during earlier infrastructure grants, are now fully integrated into our core research portfolio and available for immediate deployment under this new agreement.
+Grier Falls Campus, as a polytechnic institution, will serve as the primary hub for the deployment and maintenance of advanced sensing instrumentation critical to the SSI project. Our commitment includes:
 
-The polytechnic campus will ensure these assets are maintained according to manufacturer specifications and calibrated against national standards prior to each field deployment cycle. Dr. Marlowe Sandoval-Teague, Campus Research Lead, will oversee the technical integration of these instruments into the shared data infrastructure, ensuring compatibility with systems deployed at Harlow Bend and Pellamy campuses.
+1.  **Provision of Hardware:** The campus will allocate resources to procure and install high-fidelity soil moisture sensors, atmospheric data loggers, and multispectral imaging units at designated field sites across the system’s service area. These instruments will complement the existing infrastructure established under the prior EPSCoR award.
+2.  **Technical Maintenance and Calibration:** Dedicated engineering staff within the Grier Falls campus will be assigned to ensure the continuous operation and calibration of these sensing networks. This includes quarterly maintenance protocols and rapid response repair services to minimize data gaps, ensuring the integrity of the long-term monitoring dataset.
+3.  **Data Integration Infrastructure:** The campus will contribute its computational resources and expertise in data management to integrate sensor outputs into a unified system-wide platform. This effort aligns with the project’s objective of creating a cohesive research ecosystem for working lands.
 
-### Personnel and Administrative Support
+### Administrative and Financial Commitment
 
-Dr. Sandoval-Teague will serve as the primary point of contact for instrumentation logistics from Grier Falls. Additionally, SSP commits two (2) graduate research assistants to assist with sensor deployment, data quality assurance, and field maintenance during the project period. These personnel are already trained on the relevant hardware and will be supported by existing departmental funding for summer stipends.
+This commitment is supported by the endorsement of Dr. Marlowe Sandoval-Teague, Campus Research Lead at Grier Falls, and is coordinated through the System Director of Sponsored Programs, Delphine Okonkwo-Barr. The SSI project, spanning four years from September 1, 2027, to August 31, 2031, seeks a total of $9,644,873 in direct costs. Grier Falls Campus acknowledges the system’s commitment of $250,000 in cost share, which will be utilized to offset a portion of the instrumentation and personnel costs associated with this project.
 
-Administratively, the Grier Falls campus agrees to adhere to the system-wide governance structure outlined in the Consortium Governance and Data Management Plan. We confirm that our local institutional review board processes will accommodate the rapid deployment cycles required by the SSI timeline. The campus also acknowledges its share of the cost-share requirements as detailed in the Cost Share Commitment Register, specifically noting the confirmed portion of our contribution toward facility usage and personnel overhead.
+We are confident that the technical expertise and institutional support provided by Sablecreek State Polytechnic — Grier Falls Campus will significantly enhance the success of the Shared Sensing Infrastructure for Working Lands Across the System. We look forward to collaborating with our partners, including Sablecreek State University — Harlow Bend and the Northern Plains Agricultural Commission, to achieve the project’s objectives.
 
-### Alignment with System Priorities
-
-This commitment aligns directly with the Sablecreek State University System’s Research Strategy 2026-2031, particularly the priority area of shared research infrastructure. By leveraging Grier Falls’ polytechnic strengths in instrumentation engineering, we aim to bridge the gap between sensor development and practical agricultural application. We look forward to collaborating with Dr. Augustin Rieckhoff (System Vice Chancellor for Research) and our colleagues at the other participating campuses to ensure this infrastructure delivers measurable outcomes for our regional stakeholders.
-
-Respectfully submitted,
+Sincerely,
 
 Dr. Marlowe Sandoval-Teague
 Campus Research Lead
-Sablecreek State Polytechnic — Grier Falls
+Sablecreek State Polytechnic — Grier Falls Campus

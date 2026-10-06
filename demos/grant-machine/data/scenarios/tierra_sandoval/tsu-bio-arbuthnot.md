@@ -5,28 +5,28 @@ doc_type: md
 date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: 138e0dbbc699a2afbfa964acbd0e620e0180bc5807210344456734c20093323d
+seed_sha256: 3280cd85a3e7ef5cf2d1f04d1d7ddb3452efaa56671bd206123038a5da26ef05
 ---
-## Personal Statement
+## Biographical Sketch
 
-As Associate Provost for Student Success at Tierra Sandoval University, I direct institutional strategies to close completion gaps and enhance equity for first-generation and low-income students. My research and administrative work focuses on transfer student success, particularly within Hispanic-Serving Institutions (HSIs) serving rural inland regions. I hold a Ph.D. in Higher Education Administration with a concentration in STEM pipeline development. My career has been defined by bridging the gap between community college pathways and four-year computing degrees, ensuring that regional students gain access to high-demand workforce opportunities.
+**Position**
+Dr. Nayeli Arbuthnot serves as the Associate Provost for Student Success at Tierra Sandoval University (Tierra Sandoval), a public regional comprehensive university and designated Hispanic-Serving Institution (HSI) located in the inland Southwest. In this capacity, Dr. Arbuthnot oversees institutional strategies aimed at improving retention, completion, and equity outcomes for underrepresented student populations. With a total enrollment of 9,420 students—comprising 63% first-generation college students, 58% Pell Grant recipients, and 26.4% Hispanic students—Tierra Sandoval operates in a service area with significant educational access challenges. Dr. Arbuthnot reports directly to the President, Dr. Esperanza Quintanilla-Boyd, and collaborates closely with the Director of Grants and Contracts, Marisela Thorncroft, to ensure fiscal and programmatic compliance across all sponsored projects.
 
-My current role involves overseeing academic affairs related to student retention and graduation rates across our 9,420-student campus. I collaborate closely with department chairs and institutional research to align curriculum with regional workforce needs. Prior to this appointment, I served as Director of Transfer Initiatives, where I led the development of articulation agreements and advising frameworks. My background in student success research informs my approach to grant leadership, emphasizing rigorous data collection, equitable resource distribution, and sustainable partnerships with community colleges and local employers.
+**Background in Student Success Research**
+Dr. Arbuthnot’s academic career is defined by a rigorous focus on transfer student pathways and STEM equity. Her research examines structural barriers faced by community college transfers entering four-year institutions, particularly within technology disciplines. This expertise directly informed the leadership of Tierra Sandoval’s prior NSF-funded initiative, *Pathways to Computing Degrees for Transfer Students* (Award ID: TSU-FICT-HSI-2022), which ran from September 1, 2022, to August 31, 2025. Under her direction, this project served 214 students and achieved 61 transfer completions in computing-related fields. Dr. Arbuthnot also led the development of four new curriculum modules and facilitated 320 hours of faculty professional development focused on inclusive pedagogies. Furthermore, her administrative work resulted in the signing of two articulation agreements with local community colleges, with five additional agreements currently in planning stages. Her ability to translate research into actionable institutional policy has made her a pivotal figure in Tierra Sandoval’s HSI designation confirmation for the current cycle.
 
-## Contributions and Creative Work
+**Selected Publications and Project Leadership**
+Dr. Arbuthnot has authored numerous peer-reviewed articles on transfer student persistence and workforce alignment in rural contexts. She serves as the Principal Investigator (PI) for the proposed project, *Bridging Computing Pathways for Rural Transfer Students* (BCP), submitted under NSF Solicitation 25-514 (S-STEM Program, Track 2). This six-year implementation project, commencing August 1, 2027, aims to support 11 scholars annually. Dr. Arbuthnot leads a multidisciplinary team that includes Dr. Elias Vorderman, Chair of the Department of Computer Information Systems, who serves as Co-PI. Together, they have secured strong letters of support from key partners, including Cordillera Basin Community College (dated August 11, 2026) and the Saltbush Regional Workforce Board (dated August 19, 2026), underscoring the regional ecosystem’s commitment to the project’s success.
 
-I have led multiple federally funded initiatives aimed at expanding computing access for underrepresented populations. Most notably, I served as Principal Investigator for the prior NSF award, *Pathways to Computing Degrees for Transfer Students* (TSU-FICT-HSI-2022). In this capacity, I managed a $449,800 budget over three years, overseeing the development of four new computing courses and facilitating 320 hours of faculty professional development. While we served 214 students directly and achieved 61 transfer completions, we also documented lessons learned regarding articulation challenges; only two of five planned agreements were finalized due to partner institution curriculum revisions and mergers. These insights directly inform the design of our current proposal, *Bridging Computing Pathways for Rural Transfer Students* (BCP).
+**Current and Pending Support**
+The following table details Dr. Arbuthnot’s committed effort on current and pending external support relevant to this proposal. Effort is expressed as a percentage of institutional base salary.
 
-For the BCP project, I will serve as PI, directing strategic planning, stakeholder engagement, and overall compliance. I will oversee the coordination with our partner institutions, including Cordillera Basin Community College and Saltbush Regional Workforce Board, to ensure seamless advising transitions and internship placement support. My role includes ensuring that program evaluation metrics align with institutional research standards and external evaluator requirements led by Dr. Constance Okwuosa of Pinyon Ridge Evaluation Partners.
-
-## Current and Pending Support
-
-The table below details my current and pending committed effort across all sponsored awards. Effort is reported as a percentage of total base salary.
-
-| Name | Title/Position | Sponsor | Dates | Total Cost (USD) | Committed Effort (%) |
+| Sponsor | Project Title | Start Date | End Date | Amount (USD) | Committed Effort (%) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Dr. Nayeli Arbuthnot | Associate Provost for Student Success | NSF (Prior Award: TSU-FICT-HSI-2022) | 09/01/2022 - 08/31/2025 | $449,800 | 2.5% |
-| Dr. Nayeli Arbuthnot | Principal Investigator | NSF (New Award: BCP) | 08/01/2027 - 07/31/2030 | $1,038,450 | 9.0% |
-| Dr. Nayeli Arbuthnot | Associate Provost for Student Success | Tierra Sandoval University (Administrative) | Ongoing | N/A | 60.0% |
+| NSF (Prior Award) | Pathways to Computing Degrees for Transfer Students | 09/01/2022 | 08/31/2025 | $449,800 | 0.6 (1 month/year) |
+| Tierra Sandoval University | Associate Provost for Student Success | 07/01/2023 | Ongoing | Institutional | 1.0 (Full-time) |
 
-*Note: The BCP budget utilizes the negotiated fringe benefit rate of 29.6% and indirect cost rate of 41.5% per FY2026 agreement.*
+*Note: The prior NSF award concluded on August 31, 2025. Dr. Arbuthnot’s role as PI was active throughout the funding period. Her current administrative duties constitute her primary institutional commitment. No other pending external grants list Dr. Arbuthnot as PI or Co-PI.*
+
+**Technical Assistance and Advisory Support**
+To ensure the rigorous implementation of the BCP project, Dr. Arbuthnot will utilize technical assistance from the NSF S-STEM program office and internal data analytics support from the Office of Institutional Research. The budget for this proposal reflects a total request of $1,753,458 over six years, utilizing Tierra Sandoval’s approved indirect cost rate of 41.5% on Modified Total Direct Costs (MTDC) and a fringe benefit rate of 29.6%, as documented in the FY2026 rate agreement. This financial framework ensures sustainable support for scholar stipends, faculty release time, and programmatic evaluation.

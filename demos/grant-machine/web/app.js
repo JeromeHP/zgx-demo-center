@@ -21,7 +21,27 @@ function renderMarkdown(raw) {
   const lines = escaped.split("\n");
   const out = [];
   let inList = false;
+  let table = null; // rows of cells while inside a pipe table
+  const flushTable = () => {
+    if (!table) return;
+    const [head, ...body] = table;
+    const cells = (row, tag) => row.map((c) => `<${tag}>${inline(c)}</${tag}>`).join("");
+    out.push(`<div class="md-table-wrap"><table class="md-table"><thead><tr>${cells(head, "th")}</tr></thead>` +
+      `<tbody>${body.map((r) => `<tr>${cells(r, "td")}</tr>`).join("")}</tbody></table></div>`);
+    table = null;
+  };
   for (const line of lines) {
+    // Pipe tables: the loader turns every CSV (budgets, outcomes data) into one, and
+    // shown as paragraphs they were rows of bars nobody could read.
+    const row = line.match(/^\s*\|(.*)\|\s*$/);
+    if (row) {
+      if (inList) { out.push("</ul>"); inList = false; }
+      const cells = row[1].split("|").map((c) => c.trim());
+      if (cells.every((c) => /^:?-{3,}:?$/.test(c))) continue; // the header separator
+      (table = table || []).push(cells);
+      continue;
+    }
+    flushTable();
     const heading = line.match(/^(#{1,4})\s+(.*)$/);
     if (heading) {
       if (inList) { out.push("</ul>"); inList = false; }
@@ -43,6 +63,7 @@ function renderMarkdown(raw) {
     }
   }
   if (inList) out.push("</ul>");
+  flushTable();
   return out.join("\n");
 }
 
@@ -62,9 +83,9 @@ function inline(escapedText) {
 
 const state = {
   runId: null,
-  mode: "story",
+  mode: "draft",
   discoverSessionId: null,
-  exploreSessionId: null,
+  draftSessionId: null,
   gradeSessionId: null,
   samples: [],
   scenarios: [],
@@ -84,9 +105,11 @@ const state = {
   isReplay: false,
   traceAutoScroll: true,
   // Whether THIS session has institution documents, per mode. Not the same as having a
-  // session id: an Explore session usually holds only a solicitation, which does not
-  // displace the scenario's vault.
-  hasDocuments: { explore: false, discover: false, grade: false },
+  // session id: a Draft session may hold only a solicitation, which does not displace
+  // the scenario's vault.
+  hasDocuments: { draft: false, discover: false, grade: false },
+  hasSolicitation: false, // Draft: an uploaded solicitation is in the session
+  docs: null, // /api/scenarios/{id}/documents for the selected institution
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -387,7 +410,7 @@ function connectEvents(runId) {
     $("#replay-banner").hidden = !state.isReplay;
     $("#replay-date").textContent = data.started_at || "—";
     $("#replay-device").textContent = data.device_label || "—";
-    appendStepCard("run", "kind-run", `Run started (${data.mode}/${data.scope})`);
+    appendStepCard("run", "kind-run", `Run started (${MODE_LABELS[data.mode] || data.mode} · ${data.scope})`);
   });
 
   es.addEventListener("step_started", () => {
@@ -603,7 +626,10 @@ function connectEvents(runId) {
 
   es.addEventListener("run_finished", (e) => {
     const data = JSON.parse(e.data);
-    showRunSummary(data);
+    // A Find Funding run ends in the report a research office actually uses; every
+    // other run ends in the generic summary.
+    if (state.mode === "discover" || state.opportunities.length) openFundingReport(data);
+    else showRunSummary(data);
     setRunning(false);
     es.close();
   });
@@ -616,6 +642,172 @@ function showIssueToast(issue) {
   toast.textContent = `[${issue.severity}] ${issue.title}`;
   container.appendChild(toast);
   setTimeout(() => toast.remove(), 8000);
+}
+
+// -- the Find Funding report ------------------------------------------------------
+
+const CONFIDENCE_RANK = { high: 0, medium: 1, low: 2 };
+
+function safeHttps(url) {
+  // Links come from the catalogue, not the model -- still, only ever render https.
+  return typeof url === "string" && url.startsWith("https://") ? url : "";
+}
+
+function shortDate(dateText) {
+  // "Mar 05, 2029 12:00:00 AM EST" -> "Mar 05, 2029". Cut the text, never convert it:
+  // converting midnight Eastern to a Central browser moved a Dec 31 deadline to Dec 30.
+  return String(dateText).replace(/\s+\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?\s*[A-Z]{2,4}$/i, "").trim();
+}
+
+function daysUntil(dateText) {
+  const t = Date.parse(dateText);
+  if (Number.isNaN(t)) return null;
+  return Math.ceil((t - Date.now()) / 86400000);
+}
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function formatCeiling(raw) {
+  if (!raw || /^none$/i.test(raw)) return "";
+  const n = Number(String(raw).replace(/[$,]/g, ""));
+  return Number.isFinite(n) && n > 0 ? `ceiling $${n.toLocaleString()}` : `ceiling ${raw}`;
+}
+
+// A citation chip in the report names its source in words. The id stays on hover,
+// and the chip still opens the document in the reader.
+function citationLabel(docId) {
+  const known = ((state.docs && state.docs.documents) || []).find((d) => d.doc_id === docId);
+  if (known) return known.title;
+  if (docId.startsWith("web-")) return "web page: " + docId.slice(4).replace(/-[0-9a-f]{6,}$/, "").replace(/-/g, ".");
+  return docId.replace(/^[a-z]{2,5}-(?=[a-z])/, "").replace(/-/g, " ");
+}
+
+function tidyCitations(root) {
+  root.querySelectorAll(".citation").forEach((c) => {
+    c.title = c.textContent;
+    c.textContent = citationLabel(c.dataset.docId);
+  });
+}
+
+function openFundingReport(data) {
+  if (data) state.lastFinish = data;
+  renderFundingReport();
+  $("#funding-report").hidden = false;
+  $("#funding-report-close").focus();
+}
+
+function renderFundingReport() {
+  const finish = state.lastFinish || {};
+  const opps = [...state.opportunities].sort(
+    (a, b) => (CONFIDENCE_RANK[a.confidence] ?? 3) - (CONFIDENCE_RANK[b.confidence] ?? 3));
+  // Only name an institution we know this run was about. A replay does not say which
+  // one it was, and the picker's default showed up here as the wrong institution.
+  const sc = state.scenarios.find((x) => x.id === state.scenario);
+  const who = state.isReplay || state.mode === "replay" ? "the institution's documents"
+    : state.hasDocuments.discover ? "your uploaded documents" : (sc ? sc.label : "the institution's documents");
+  $("#funding-report-sub").textContent =
+    `${opps.length} opportunit${opps.length === 1 ? "y" : "ies"} recommended from ${state.tally.searches} ` +
+    `catalogue search${state.tally.searches === 1 ? "" : "es"}, matched against ${who}. ` +
+    "Every recommendation needs a person to confirm it before anyone applies.";
+
+  const body = $("#funding-report-body");
+  body.innerHTML = "";
+
+  if (finish.summary) {
+    const s = el("section", "report-summary");
+    s.append(el("div", "doc-group-label", "Summary for the research office"));
+    const p = el("div", "report-summary-text");
+    p.innerHTML = renderMarkdown(finish.summary);
+    tidyCitations(p);
+    s.appendChild(p);
+    body.appendChild(s);
+  }
+
+  if (!opps.length) {
+    body.appendChild(el("p", "empty-state",
+      "The agent found nothing it could honestly recommend. That is a result: a short, true list beats a padded one."));
+    return;
+  }
+
+  // At-a-glance table, then one card per opportunity.
+  const table = el("table", "md-table report-table");
+  table.innerHTML = "<thead><tr><th>#</th><th>Opportunity</th><th>Agency</th><th>Closes</th><th>Fit</th><th>Reviewed</th></tr></thead>";
+  const tbody = el("tbody");
+  opps.forEach((o, i) => {
+    const tr = el("tr");
+    const days = daysUntil(o.close_date);
+    tr.append(
+      el("td", null, String(i + 1)),
+      el("td", null, `${o.number || o.opportunity_id} — ${o.title || ""}`),
+      el("td", null, o.agency || "—"),
+      el("td", null, o.close_date ? `${shortDate(o.close_date)}${days != null ? ` (${days < 0 ? "closed" : `${days} days`})` : ""}` : "—"),
+    );
+    const fit = el("td"); fit.appendChild(el("span", `opp-confidence conf-${o.confidence}`, o.confidence));
+    const rev = el("td");
+    const box = document.createElement("input");
+    box.type = "checkbox"; box.checked = !!(state.reviewed && state.reviewed[o.opportunity_id]);
+    box.setAttribute("aria-label", `Mark ${o.number} reviewed`);
+    box.addEventListener("change", () => { (state.reviewed = state.reviewed || {})[o.opportunity_id] = box.checked; });
+    rev.appendChild(box);
+    tr.append(fit, rev);
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  const wrap = el("div", "md-table-wrap"); wrap.appendChild(table);
+  body.appendChild(wrap);
+
+  opps.forEach((o, i) => {
+    const card = el("section", "report-opp");
+    const head = el("div", "report-opp-head");
+    head.append(el("span", `opp-confidence conf-${o.confidence}`, `${o.confidence} fit`),
+                el("h3", null, `${i + 1}. ${o.title || o.number}`));
+    card.appendChild(head);
+
+    const facts = [o.number, o.agency, o.close_date ? `closes ${shortDate(o.close_date)}` : "",
+                   formatCeiling(o.award_ceiling),
+                   o.cost_sharing === true ? "cost sharing required" : o.cost_sharing === false ? "no cost sharing" : ""];
+    card.appendChild(el("div", "opp-meta", facts.filter(Boolean).join(" · ")));
+
+    if ((o.aligned_with || []).length) {
+      const serves = el("div", "report-serves");
+      serves.appendChild(el("span", "report-label", "Serves: "));
+      for (const a of o.aligned_with) serves.appendChild(el("span", "report-chip", a));
+      card.appendChild(serves);
+    }
+
+    card.appendChild(el("div", "report-label", "Why it fits"));
+    const why = el("div", "opp-rationale");
+    why.innerHTML = renderMarkdown(o.fit_rationale || ""); // escaped, citations become chips
+    tidyCitations(why);
+    card.appendChild(why);
+
+    if ((o.concerns || []).length) {
+      card.appendChild(el("div", "report-label report-label-warn", "A person must check before applying"));
+      const ul = el("ul", "opp-concerns");
+      for (const c of o.concerns) ul.appendChild(el("li", null, c));
+      card.appendChild(ul);
+    }
+
+    const links = el("div", "report-links");
+    const add = (href, label) => {
+      const url = safeHttps(href);
+      if (!url) return;
+      const a = el("a", "btn report-link", label);
+      a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      links.appendChild(a);
+    };
+    add(o.url, "Review on Grants.gov ↗");
+    add(o.announcement_url, (o.announcement_url || "").includes("/searchguide/")
+      ? "Find it in the NIH Guide ↗" : "Read the full announcement ↗");
+    if (!links.childElementCount) links.appendChild(el("span", "opp-meta", "No link was returned by the catalogue for this one."));
+    card.appendChild(links);
+    body.appendChild(card);
+  });
 }
 
 function showRunSummary(data) {
@@ -651,12 +843,18 @@ async function startRun() {
       scope,
       scenario: state.scenario,
       show_thinking: state.showReasoning,
-      // Discover reads the documents uploaded into this session, so the run has to be
-      // told which session that is.
+      // Find Funding reads the documents uploaded into this session, so the run has to
+      // be told which session that is.
       session_id: mode === "discover" ? state.discoverSessionId
-                : mode === "explore" ? state.exploreSessionId
+                : mode === "draft" ? state.draftSessionId
                 : mode === "grade" ? state.gradeSessionId
                 : undefined,
+      // Draft says which uploads it wants, so a file uploaded earlier cannot override
+      // "this institution's" after the presenter switches back to it.
+      ...(mode === "draft" ? {
+        use_uploaded_solicitation: draftSource("sol") === "upload",
+        use_uploaded_documents: draftSource("docs") === "upload",
+      } : {}),
     }),
   });
   if (resp.status === 409) {
@@ -691,6 +889,8 @@ function resetRunState() {
   state.drafts.clear();
   state.scoreHistory.clear();
   state.opportunities = [];
+  state.lastFinish = null;
+  state.reviewed = {};
   state.egress = [];
   state.budget = null;
   state.tally = { searches: 0, docsRead: new Set(), sectionsDrafted: new Set(), versionsBySection: new Map() };
@@ -718,9 +918,10 @@ async function resetAll(skipConfirm) {
   resetRunState();
   // /api/reset deletes runtime/sessions, so the id we were holding is now dangling.
   state.discoverSessionId = null;
-  state.exploreSessionId = null;
+  state.draftSessionId = null;
   state.gradeSessionId = null;
-  state.hasDocuments = { explore: false, discover: false, grade: false };
+  state.hasDocuments = { draft: false, discover: false, grade: false };
+  state.hasSolicitation = false;
   describeScenario();
   $("#grade-upload-status").textContent = "";
   $("#grade-sol-status").textContent = "";
@@ -728,6 +929,7 @@ async function resetAll(skipConfirm) {
   $$("[data-profile-status]").forEach((el) => { el.textContent = ""; });
   $$("[data-profile]").forEach((el) => { el.value = ""; });
   $("#discover-upload-status").textContent = "";
+  $("#draft-docs-status").textContent = "";
   $("#upload-status").textContent = "";
   $("#intake-progress").hidden = true;
   state.runId = null;
@@ -764,12 +966,11 @@ function init() {
 
   $("#mode-select").addEventListener("change", (e) => {
     state.mode = e.target.value;
-    $("#explore-group").hidden = state.mode !== "explore";
+    $("#draft-group").hidden = state.mode !== "draft";
     $("#discover-group").hidden = state.mode !== "discover";
     $("#grade-group").hidden = state.mode !== "grade";
     $("#replay-group").hidden = state.mode !== "replay";
-    // Discover has no sections to scope: it searches a catalogue, it does not draft.
-    // Neither Discover nor Grade has sections to scope: one searches a catalogue,
+    // Neither Find Funding nor Grade has sections to scope: one searches a catalogue,
     // the other reads whatever sections the submission actually has.
     $("#scope-group").hidden = ["replay", "discover", "grade"].includes(state.mode);
     $("#scenario-group").hidden = state.mode === "replay";
@@ -794,6 +995,41 @@ function init() {
   $("#scenario-select").addEventListener("change", (e) => {
     state.scenario = e.target.value;
     describeScenario();
+    loadScenarioDocuments();
+  });
+
+  // Draft's two source choices: each reveals its upload controls only when chosen.
+  $$('input[name="draft-sol"], input[name="draft-docs"]').forEach((r) => r.addEventListener("change", () => {
+    $("#draft-sol-upload").hidden = draftSource("sol") !== "upload";
+    $("#draft-docs-upload").hidden = draftSource("docs") !== "upload";
+    describeScenario();
+  }));
+
+  $("#btn-open-brief").addEventListener("click", openBrief);
+  $("#brief-close").addEventListener("click", closeBrief);
+  $("#brief-overlay").addEventListener("click", (e) => {
+    if (e.target.id === "brief-overlay") closeBrief();
+  });
+  // Two copies of one toggle: the panel's sits behind the brief once it is open.
+  let notesOn = false;
+  try { notesOn = localStorage.getItem("gm-presenter-notes") === "1"; } catch (_) { /* blocked storage: notes start off */ }
+  $("#presenter-notes").checked = $("#brief-presenter-notes").checked = notesOn;
+  const setPresenterNotes = (on) => {
+    $("#presenter-notes").checked = $("#brief-presenter-notes").checked = on;
+    try { localStorage.setItem("gm-presenter-notes", on ? "1" : "0"); } catch (_) { /* per-viewer nicety only */ }
+    renderScenarioDocuments();
+    if (!$("#brief-overlay").hidden) renderBrief();
+  };
+  $("#presenter-notes").addEventListener("change", (e) => setPresenterNotes(e.target.checked));
+  $("#brief-presenter-notes").addEventListener("change", (e) => setPresenterNotes(e.target.checked));
+  $("#scenario-docs-list").addEventListener("click", (e) => {
+    if (e.target.closest("[data-open-overview]")) { openOverview(); return; }
+    const row = e.target.closest("[data-open-doc]");
+    if (row) openSourceDrawer(row.dataset.openDoc);
+  });
+  $("#brief-body").addEventListener("click", (e) => {
+    const row = e.target.closest("[data-open-doc]");
+    if (row) openSourceDrawer(row.dataset.openDoc);
   });
   showBuild();
   loadScenarioList();
@@ -831,6 +1067,18 @@ function init() {
   });
 
   $("#source-drawer-close").addEventListener("click", () => { $("#source-drawer").hidden = true; });
+  $("#funding-report-close").addEventListener("click", () => { $("#funding-report").hidden = true; });
+  $("#funding-report").addEventListener("click", (e) => {
+    if (e.target.id === "funding-report") $("#funding-report").hidden = true;
+  });
+  $("#btn-open-funding-report").addEventListener("click", () => openFundingReport());
+  $("#btn-report-print").addEventListener("click", () => window.print());
+  $("#btn-report-packet").addEventListener("click", () => {
+    if (state.runId) window.open(`/api/runs/${state.runId}/packet.pdf`, "_blank");
+  });
+  $("#source-drawer").addEventListener("click", (e) => {
+    if (e.target.id === "source-drawer") $("#source-drawer").hidden = true;
+  });
 
   $("#btn-download-packet").addEventListener("click", () => {
     // .pdf, not .md: the markdown endpoint renders as unstyled plain text in a
@@ -848,9 +1096,9 @@ function init() {
     });
   });
 
-  // explore upload
+  // Draft: an uploaded solicitation
   const uploadZone = $("#upload-zone");
-  const uploadInput = $("#explore-upload");
+  const uploadInput = $("#draft-sol-input");
   uploadZone.addEventListener("click", () => uploadInput.click());
   uploadZone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") uploadInput.click(); });
   uploadZone.addEventListener("dragover", (e) => { e.preventDefault(); uploadZone.classList.add("dragover"); });
@@ -862,7 +1110,7 @@ function init() {
   });
   uploadInput.addEventListener("change", () => { if (uploadInput.files.length) uploadFile(uploadInput.files[0]); });
 
-  // Discover takes several documents into ONE session corpus, so these upload
+  // Find Funding takes several documents into ONE session corpus, so these upload
   // sequentially and carry the session id forward from the first response.
   const discoverZone = $("#discover-upload-zone");
   const discoverInput = $("#discover-upload");
@@ -886,10 +1134,10 @@ function init() {
   wireSingleUpload("#grade-upload-zone", "#grade-upload", "#grade-upload-status", "proposal", "gradeSessionId");
   wireSingleUpload("#grade-sol-zone", "#grade-solicitation-upload", "#grade-sol-status", "solicitation", "gradeSessionId");
 
-  // Explore may also carry the institution's own evidence, so an uploaded
-  // solicitation is not stuck being answered out of the shipped Harrow Creek vault.
-  const exDocsZone = $("#explore-docs-zone");
-  const exDocsInput = $("#explore-docs-upload");
+  // Draft may also carry the institution's own evidence, so an uploaded solicitation
+  // is not stuck being answered out of a shipped scenario's vault.
+  const exDocsZone = $("#draft-docs-zone");
+  const exDocsInput = $("#draft-docs-input");
   exDocsZone.addEventListener("click", () => exDocsInput.click());
   exDocsZone.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") exDocsInput.click();
@@ -899,10 +1147,10 @@ function init() {
   exDocsZone.addEventListener("drop", (e) => {
     e.preventDefault();
     exDocsZone.classList.remove("dragover");
-    if (e.dataTransfer.files.length) uploadSessionDocuments(e.dataTransfer.files, "explore");
+    if (e.dataTransfer.files.length) uploadSessionDocuments(e.dataTransfer.files, "draft");
   });
   exDocsInput.addEventListener("change", () => {
-    if (exDocsInput.files.length) uploadSessionDocuments(exDocsInput.files, "explore");
+    if (exDocsInput.files.length) uploadSessionDocuments(exDocsInput.files, "draft");
   });
 
   // theme toggle persisted per-viewer (best-effort; UI works fine if storage is unavailable)
@@ -933,6 +1181,7 @@ function updateEgressPill() {
 }
 
 function renderOpportunities() {
+  $("#btn-open-funding-report").hidden = state.opportunities.length === 0 && !state.lastFinish;
   const list = $("#opps-list");
   const badge = $("#opps-badge");
   list.innerHTML = "";
@@ -1045,15 +1294,20 @@ async function uploadFile(file) {
   form.append("file", file);
   try {
     // kind=solicitation: this upload is the call for proposals to extract
-    // requirements from, not the institution's evidence.
-    const resp = await fetch("/api/explore/upload?kind=solicitation", { method: "POST", body: form });
+    // requirements from, not the institution's evidence. It joins the Draft session
+    // so evidence uploaded before or after it is not stranded in another one.
+    const sid = state.draftSessionId;
+    const qs = "kind=solicitation" + (sid ? `&session_id=${encodeURIComponent(sid)}` : "");
+    const resp = await fetch(`/api/explore/upload?${qs}`, { method: "POST", body: form });
     if (!resp.ok) {
       const body = await resp.json().catch(() => ({}));
       status.textContent = `Upload failed: ${body.detail || resp.status}`;
       return;
     }
     const body = await resp.json();
-    state.exploreSessionId = body.session_id;
+    state.draftSessionId = body.session_id;
+    state.hasSolicitation = true;
+    describeScenario();
     status.textContent = `${body.filename} ready — Start to extract its requirements.`;
   } catch (e) {
     status.textContent = "Upload failed.";
@@ -1107,10 +1361,36 @@ function wireSingleUpload(zoneSel, inputSel, statusSel, kind, sessionKey) {
 // Each mode owns the session its uploads, samples and profile all land in, so a
 // sample and a typed profile combine rather than each starting a fresh session.
 const SESSION_KEY_BY_MODE = {
-  explore: "exploreSessionId",
+  draft: "draftSessionId",
   discover: "discoverSessionId",
   grade: "gradeSessionId",
 };
+
+// Draft splits one old sample list in two: solicitations go with "upload your own
+// solicitation", institution documents with "upload your own evidence". The manifest
+// still tags them "explore", the mode Draft replaced.
+const hasMode = (s, ...modes) => (s.modes || []).some((m) => modes.includes(m));
+const SAMPLE_PICKERS = {
+  "draft-sol": { mode: "draft", accepts: (s) => hasMode(s, "draft", "explore") && (s.kinds || []).includes("solicitation") },
+  "draft-docs": { mode: "draft", accepts: (s) => hasMode(s, "draft", "explore") && !(s.kinds || []).includes("solicitation") },
+  discover: { mode: "discover", accepts: (s) => hasMode(s, "discover") },
+  grade: { mode: "grade", accepts: (s) => hasMode(s, "grade") },
+};
+
+// Runs report the resolved server-side mode; saved replays say "story" or "explore".
+const MODE_LABELS = {
+  draft: "Draft",
+  story: "Draft",
+  explore: "Draft · uploaded solicitation",
+  discover: "Find Funding",
+  grade: "Grade",
+  replay: "Replay",
+};
+
+function draftSource(which) {
+  const checked = document.querySelector(`input[name="draft-${which}"]:checked`);
+  return checked ? checked.value : "scenario";
+}
 
 async function showBuild() {
   // Compare what this page was served with against what the server has now. They
@@ -1148,30 +1428,234 @@ async function loadScenarioList() {
     select.appendChild(opt);
   }
   describeScenario();
+  loadScenarioDocuments();
+}
+
+// -- the institution's documents: panel and brief ------------------------------
+
+async function loadScenarioDocuments() {
+  const id = state.scenario;
+  if (!id) return;
+  try {
+    const resp = await fetch(`/api/scenarios/${encodeURIComponent(id)}/documents`);
+    if (!resp.ok) throw new Error(String(resp.status));
+    const body = await resp.json();
+    if (state.scenario !== id) return; // the presenter switched again while this loaded
+    state.docs = body;
+  } catch (e) {
+    state.docs = null;
+  }
+  renderScenarioDocuments();
+  if (!$("#brief-overlay").hidden) renderBrief();
+}
+
+function presenterNotesOn() {
+  return $("#presenter-notes").checked;
+}
+
+// doc_id -> planted issues that cite it, for the flags presenter notes add.
+function plantedByDoc() {
+  const map = new Map();
+  for (const issue of (state.docs && state.docs.planted_issues) || []) {
+    for (const docId of issue.evidence || []) {
+      if (!map.has(docId)) map.set(docId, []);
+      map.get(docId).push(issue);
+    }
+  }
+  return map;
+}
+
+function docRow(doc, flags) {
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = "doc-row";
+  row.dataset.openDoc = doc.doc_id;
+  const title = document.createElement("span");
+  title.className = "doc-title";
+  title.textContent = doc.title;
+  const meta = document.createElement("span");
+  meta.className = "doc-meta";
+  meta.textContent = [doc.doc_type.toUpperCase(), doc.date].filter(Boolean).join(" · ");
+  row.append(title, meta);
+  if (flags && flags.length) {
+    const flag = document.createElement("span");
+    flag.className = "doc-flag";
+    flag.textContent = `⚑ ${flags.length}`;
+    flag.title = flags.map((i) => `${i.code}: ${i.detail}`).join("\n");
+    row.appendChild(flag);
+  }
+  return row;
+}
+
+function solicitationRow(sol) {
+  return docRow({
+    doc_id: "solicitation",
+    title: sol.title,
+    doc_type: sol.is_real ? "real" : "synthetic",
+    date: sol.solicitation_id || "",
+  });
+}
+
+// The scenario overview is not a vault document -- the agent never sees it -- so it
+// opens in the reader from what the panel already holds rather than by fetching.
+function overviewRow(sc) {
+  const row = docRow({ doc_id: "", title: "Scenario overview", doc_type: "summary", date: "" });
+  delete row.dataset.openDoc;
+  row.dataset.openOverview = "1";
+  row.classList.add("doc-row-overview");
+  return row;
+}
+
+function openOverview() {
+  const sc = state.docs && state.docs.scenario;
+  if (!sc) return;
+  $("#source-drawer-title").textContent = `${sc.label} (fictional) — overview`;
+  $("#source-drawer-body").innerHTML = renderMarkdown(sc.summary);
+  $("#source-drawer").hidden = false;
+}
+
+function renderScenarioDocuments() {
+  const list = $("#scenario-docs-list");
+  list.innerHTML = "";
+  const d = state.docs;
+  $("#scenario-docs-summary").textContent = d
+    ? `Documents (${d.documents.length}${d.solicitation ? " + solicitation" : ""})`
+    : "Documents";
+  if (!d) {
+    list.textContent = "Could not load this institution's documents.";
+    return;
+  }
+  const flags = presenterNotesOn() ? plantedByDoc() : new Map();
+  if (d.scenario.summary) {
+    const h = document.createElement("div");
+    h.className = "doc-group-label";
+    h.textContent = "Scenario";
+    list.append(h, overviewRow(d.scenario));
+  }
+  if (d.solicitation) {
+    const h = document.createElement("div");
+    h.className = "doc-group-label";
+    h.textContent = "Solicitation";
+    list.append(h, solicitationRow(d.solicitation));
+  }
+  for (const group of d.groups) {
+    const h = document.createElement("div");
+    h.className = "doc-group-label";
+    h.textContent = group;
+    list.appendChild(h);
+    for (const doc of d.documents.filter((x) => x.group === group)) {
+      list.appendChild(docRow(doc, flags.get(doc.doc_id)));
+    }
+  }
+}
+
+function openBrief() {
+  renderBrief();
+  $("#brief-overlay").hidden = false;
+  $("#brief-close").focus();
+}
+
+function closeBrief() {
+  $("#brief-overlay").hidden = true;
+}
+
+function renderBrief() {
+  const d = state.docs;
+  const body = $("#brief-body");
+  body.innerHTML = "";
+  if (!d) {
+    $("#brief-title").textContent = "Institution brief";
+    $("#brief-sub").textContent = "";
+    body.textContent = "Could not load this institution's documents.";
+    return;
+  }
+  const sc = d.scenario;
+  $("#brief-title").textContent = `${sc.label} (fictional)`;
+  $("#brief-sub").textContent = sc.type || "";
+
+  if (sc.summary) {
+    const about = document.createElement("section");
+    about.className = "brief-overview";
+    const label = document.createElement("div");
+    label.className = "doc-group-label";
+    label.textContent = "Scenario overview";
+    const text = document.createElement("p");
+    text.textContent = sc.summary;
+    about.append(label, text);
+    body.appendChild(about);
+  }
+
+  if (d.solicitation) {
+    const sol = document.createElement("section");
+    sol.className = "brief-solicitation";
+    const label = document.createElement("div");
+    label.className = "doc-group-label";
+    label.textContent = "Applying to";
+    const badge = document.createElement("span");
+    badge.className = `brief-badge ${d.solicitation.is_real ? "badge-real" : "badge-synthetic"}`;
+    badge.textContent = d.solicitation.is_real ? "Real, public solicitation" : "Synthetic, written for this scenario";
+    sol.append(label, solicitationRow(d.solicitation), badge);
+    body.appendChild(sol);
+  }
+
+  const notes = presenterNotesOn();
+  const flags = notes ? plantedByDoc() : new Map();
+  for (const group of d.groups) {
+    const section = document.createElement("section");
+    const h = document.createElement("div");
+    h.className = "doc-group-label";
+    h.textContent = group;
+    const grid = document.createElement("div");
+    grid.className = "brief-grid";
+    for (const doc of d.documents.filter((x) => x.group === group)) {
+      const card = docRow(doc, flags.get(doc.doc_id));
+      card.classList.add("brief-doc");
+      grid.appendChild(card);
+    }
+    section.append(h, grid);
+    body.appendChild(section);
+  }
+
+  if (notes && d.planted_issues.length) {
+    const section = document.createElement("section");
+    section.className = "brief-planted";
+    const h = document.createElement("div");
+    h.className = "doc-group-label";
+    h.textContent = `Planted issues — presenter only (${d.planted_issues.length})`;
+    const ul = document.createElement("ul");
+    const titles = new Map(d.documents.map((x) => [x.doc_id, x.title]));
+    for (const issue of d.planted_issues) {
+      const li = document.createElement("li");
+      const code = document.createElement("strong");
+      code.textContent = `${issue.code}`;
+      const detail = document.createElement("span");
+      detail.textContent = ` — ${issue.detail} `;
+      li.append(code, detail);
+      for (const docId of issue.evidence || []) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "brief-chip";
+        chip.dataset.openDoc = docId;
+        chip.textContent = titles.get(docId) || docId;
+        li.appendChild(chip);
+      }
+      ul.appendChild(li);
+    }
+    section.append(h, ul);
+    body.appendChild(section);
+  }
 }
 
 function describeScenario() {
   const sc = state.scenarios.find((x) => x.id === state.scenario);
   if (!sc) return;
-  const card = $("#scenario-card-text");
-  if (card) {
-    // The description may or may not end in a period; adding one unconditionally
-    // produced "...solicitation.. Applying to".
-    const desc = (sc.description || "").replace(/\s*\.\s*$/, "");
-    card.textContent =
-      `${sc.label} (fictional) — ${desc}. ` +
-      (sc.solicitation_is_real
-        ? "Applying to a real, public solicitation."
-        : "Applying to a synthetic solicitation written for this scenario.");
-  }
-
-  // Only Harrow Creek applies to the real NSF 24-584. Leaving NSF named in the footer
-  // under a synthetic solicitation attributes a document to an agency that did not
-  // write it.
+  // Name the agency only when the call really is theirs: leaving NSF named under a
+  // synthetic solicitation attributed a document to an agency that did not write it.
   const footer = $("#footer-solicitation");
   if (footer) {
+    const agency = sc.solicitation_agency || "the issuing agency";
     footer.textContent = sc.solicitation_is_real
-      ? "Solicitation text: NSF 24-584 (U.S. Government work) · Not affiliated with or endorsed by NSF"
+      ? `Solicitation text: ${sc.solicitation_id} (U.S. Government work) · Not affiliated with or endorsed by ${agency}`
       : "Solicitation: synthetic, written for this scenario";
   }
 
@@ -1182,9 +1666,18 @@ function describeScenario() {
   const uploaded = state.hasDocuments[state.mode];
   const base = `${sc.type} · ${sc.documents} documents · ` +
     (sc.solicitation_is_real ? "real solicitation" : "synthetic solicitation");
+  const solKind = sc.solicitation_is_real ? "real" : "synthetic";
+  $("#draft-sol-scenario-label").textContent = `This institution's (${solKind})`;
+  $("#draft-docs-scenario-label").textContent = `This institution's ${sc.documents} documents`;
   let scopeNote;
-  if (state.mode === "story") {
-    scopeNote = "Story runs use this institution's vault and its solicitation.";
+  if (state.mode === "draft") {
+    const sol = draftSource("sol") !== "upload" ? "its own solicitation"
+      : state.hasSolicitation ? "your uploaded solicitation"
+      : "its own solicitation (nothing uploaded yet)";
+    const docs = draftSource("docs") !== "upload" ? "this institution's documents"
+      : uploaded ? "your uploaded documents"
+      : "this institution's documents (nothing uploaded yet)";
+    scopeNote = `This run drafts to ${sol}, citing ${docs}.`;
   } else if (uploaded) {
     scopeNote = "Your uploaded documents are the corpus for this run; this institution supplies the solicitation only.";
   } else {
@@ -1202,13 +1695,13 @@ async function loadSampleList() {
     return; // no samples endpoint: the pickers stay empty and uploading still works
   }
   state.samples = samples;
-  for (const [mode] of Object.entries(SESSION_KEY_BY_MODE)) {
-    const select = document.getElementById(`sample-select-${mode}`);
+  for (const [picker, spec] of Object.entries(SAMPLE_PICKERS)) {
+    const select = document.getElementById(`sample-select-${picker}`);
     if (!select) continue;
-    const forMode = samples.filter((s) => (s.modes || []).includes(mode));
+    const forMode = samples.filter(spec.accepts);
     select.innerHTML = "";
     if (!forMode.length) {
-      $(`[data-sample-mode="${mode}"]`).hidden = true;
+      $(`[data-sample-mode="${picker}"]`).hidden = true;
       continue;
     }
     for (const s of forMode) {
@@ -1222,10 +1715,11 @@ async function loadSampleList() {
   }
 }
 
-async function loadSample(mode) {
-  const select = document.getElementById(`sample-select-${mode}`);
-  const status = $(`[data-sample-status="${mode}"]`);
+async function loadSample(picker) {
+  const select = document.getElementById(`sample-select-${picker}`);
+  const status = $(`[data-sample-status="${picker}"]`);
   if (!select || !select.value) return;
+  const mode = SAMPLE_PICKERS[picker].mode;
   const key = SESSION_KEY_BY_MODE[mode];
   const sid = state[key];
   status.textContent = "Loading…";
@@ -1241,6 +1735,7 @@ async function loadSample(mode) {
     const body = await resp.json();
     state[key] = body.session_id;
     if ((body.kinds || []).includes("documents")) state.hasDocuments[mode] = true;
+    if (mode === "draft" && (body.kinds || []).includes("solicitation")) state.hasSolicitation = true;
     describeScenario();
     const chosen = (state.samples || []).find((s) => s.id === body.sample_id);
     status.textContent = `Loaded ${body.files.length} file(s) — ${chosen ? chosen.label : body.sample_id}. Press Start.`;
@@ -1278,6 +1773,8 @@ async function saveProfile(mode) {
     }
     const body = await resp.json();
     state[key] = body.session_id;
+    state.hasDocuments[mode] = true; // the profile is saved as a session document
+    describeScenario();
     status.textContent = "Saved on this device — the agent can cite it as [[profile]].";
   } catch (e) {
     status.textContent = "Could not save the profile.";
@@ -1285,8 +1782,8 @@ async function saveProfile(mode) {
 }
 
 async function uploadSessionDocuments(fileList, mode) {
-  const status = $(mode === "explore" ? "#explore-docs-status" : "#discover-upload-status");
-  const sessionKey = mode === "explore" ? "exploreSessionId" : "discoverSessionId";
+  const status = $(mode === "draft" ? "#draft-docs-status" : "#discover-upload-status");
+  const sessionKey = SESSION_KEY_BY_MODE[mode];
   const files = Array.from(fileList);
   let uploaded = [];
 
@@ -1328,13 +1825,21 @@ async function openSourceDrawer(docId, chunkId) {
   $("#source-drawer-body").textContent = "Loading…";
   $("#source-drawer").hidden = false;
   try {
-    const url = chunkId ? `/api/vault/${docId}?chunk_id=${encodeURIComponent(chunkId)}` : `/api/vault/${docId}`;
+    // The scenario and session say where to look first: a doc id is only a file name,
+    // and it used to be looked up in Harrow Creek's vault whatever the run was for.
+    const params = new URLSearchParams();
+    if (chunkId) params.set("chunk_id", chunkId);
+    if (state.scenario) params.set("scenario", state.scenario);
+    const sid = state[SESSION_KEY_BY_MODE[state.mode]];
+    if (sid) params.set("session_id", sid);
+    const url = `/api/vault/${encodeURIComponent(docId)}?${params}`;
     const resp = await fetch(url);
     if (!resp.ok) {
       $("#source-drawer-body").textContent = "Document not found.";
       return;
     }
     const body = await resp.json();
+    if (body.title) $("#source-drawer-title").textContent = chunkId ? `${body.title} #${chunkId}` : body.title;
     $("#source-drawer-body").innerHTML = renderMarkdown(body.text);
   } catch (e) {
     $("#source-drawer-body").textContent = "Failed to load document.";
@@ -1342,6 +1847,13 @@ async function openSourceDrawer(docId, chunkId) {
 }
 
 function handleKeydown(e) {
+  // Esc closes the innermost layer: the drawer opened from the brief, then the brief.
+  if (e.key === "Escape") {
+    if (!$("#source-drawer").hidden) $("#source-drawer").hidden = true;
+    else if (!$("#funding-report").hidden) $("#funding-report").hidden = true;
+    else if (!$("#brief-overlay").hidden) closeBrief();
+    return;
+  }
   if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
   switch (e.key.toLowerCase()) {
     case "s":

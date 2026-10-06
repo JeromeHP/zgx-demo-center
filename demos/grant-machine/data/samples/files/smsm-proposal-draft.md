@@ -1,13 +1,15 @@
 ---
 title: "Stepped Mobilization and Sedation Minimization in Critical Illness — Clinical Trial Proposal Draft"
 institution: "Ashgrove University Medical Center"
+solicitation: "PA-25-305, NIH Research Project Grant (Parent R01 Clinical Trial Required)"
 status: "Internal draft circulated for review"
 date: '2026-11-14'
 ---
 
 # Stepped Mobilization and Sedation Minimization in Critical Illness (SMSM)
 
-A multi-site randomized clinical trial submitted to the National Institutes of Health.
+A multi-site randomized clinical trial submitted to the National Institutes of Health under
+PA-25-305, NIH Research Project Grant (Parent R01 Clinical Trial Required).
 
 ## Specific Aims
 
@@ -24,20 +26,21 @@ hospital length of stay.
 ## Results from Prior Support
 
 Under NIH award AUMC-FICT-R01-2021, "Early Mobilization Protocols in Mechanically
-Ventilated Patients" ($2,640,000, 2021–2026), the team enrolled 450 participants across
-7 activated sites and published 6 peer-reviewed papers. The trial met its enrollment
-target and completed on schedule.
+Ventilated Patients" ($2,640,000, 2021–2026), the team enrolled 288 participants at 4
+sites and published 6 peer-reviewed papers. The trial is registered as NCT-FICT-2021-014
+and reached primary completion on 30 June 2025.
 
 ## Study Design
 
 A pragmatic, multi-site, parallel-group randomized trial. Participants will be
 randomized 1:1 to the stepped protocol or usual care. Target enrollment is 600
-participants across six sites over 30 months.
+participants across three sites (Ashgrove, Wrenfield Regional Hospital, Calloway Valley
+Health) over five years.
 
 ## Enrollment Feasibility
 
-Based on our prior trial's performance, we project enrollment of 20 participants per
-site per month, which comfortably supports the target within the proposed period.
+Electronic health record screening supports enrollment of 20 participants per site per
+month, which comfortably supports the target within the proposed period.
 
 ## Human Subjects Protection
 
@@ -63,7 +66,9 @@ repository following publication of the primary results.
 
 ## Budget
 
-Total requested: $1,038,450 over three years. Fringe benefits are applied at 28.0%.
-Facilities and administrative costs are applied at the negotiated on-campus organised
-research rate against modified total direct cost. Costs include research coordinator
-effort at each site, data management, and participant reimbursement.
+Total requested: $3,706,990 over five years. The PI, Dr. Achterberg, is budgeted at 30%
+effort on her institutional base salary of $260,000 ($78,000 a year). Fringe benefits are
+applied at the negotiated 31.2% and facilities and administrative costs at 62.5% of
+modified total direct cost. Costs include research coordinator and nurse effort, data
+management, independent monitoring, participant compensation, and site subawards to
+Wrenfield Regional Hospital and Calloway Valley Health.

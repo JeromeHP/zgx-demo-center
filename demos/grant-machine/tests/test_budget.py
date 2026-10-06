@@ -63,7 +63,7 @@ def test_indirect_on_excluded_category_detected(tmp_path):
     ]
     _write_budget_csv(tmp_path, rows)
     result = check_budget(tmp_path, cap_usd=10_000_000)
-    assert "INDIRECT_ON_EXCLUDED" in [i.code for i in result.issues]
+    assert "INDIRECT_ON_EQUIPMENT" in [i.code for i in result.issues]
 
 
 def test_duration_over_limit_detected(tmp_path):
@@ -98,7 +98,7 @@ def test_real_generated_vault_has_exactly_the_planted_budget_issues():
     result = check_budget(vault_dir, cap_usd=1_000_000, track_years=3)
     codes = {i.code for i in result.issues}
     assert "BUDGET_OVER_CAP" in codes
-    assert "INDIRECT_ON_EXCLUDED" not in codes
+    assert not codes & {"INDIRECT_ON_EQUIPMENT", "INDIRECT_ON_PARTICIPANT_SUPPORT"}
     assert "YEAR_SUM_MISMATCH" not in codes
     assert "DURATION_OVER_LIMIT" not in codes
     if (vault_dir / "rate-agreement-fy2026.md").is_file():

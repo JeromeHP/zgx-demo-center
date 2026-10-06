@@ -1,4 +1,6 @@
-# Academic medical centre on an NIH clinical trial announcement.
+# Academic medical centre on the real NIH Parent R01, Clinical Trial Required
+# (PA-25-305). Budget scaled from real comparable R01 trials (data/anchors/ashgrove.json);
+# money rules quoted in data/scenarios/ashgrove/solicitation/budget_rules.yaml.
 #
 # Compliance-dominant rather than budget-dominant. The failure modes a clinical trials
 # office actually loses sleep over are regulatory: a lapsed IRB approval, a registration
@@ -30,13 +32,17 @@ prior_award:
   amount_usd: 2640000
   start: "2021-07-01"
   end: "2026-06-30"
+  # The prior trial's registry record. Fictional identifier, deliberately not in NCT
+  # format so it can never collide with a real ClinicalTrials.gov entry.
+  registry_id: "NCT-FICT-2021-014"
+  primary_completion: "2025-06-30"
+  # Planted: results were due 12 months after primary completion (2026-06-30) and have
+  # not been submitted. Deliberately not written as seed facts -- the drafting model sees
+  # the seed, and given "results_due" it wrote the deadline into the document for us.
   outcomes:
-    # Planted: the draft will inflate enrolment and sites.
     participants_enrolled: 288
-    participants_claimed_in_draft: 450
     participants_target: 450
     sites_activated: 4
-    sites_claimed_in_draft: 7
     sites_planned: 7
     peer_reviewed_papers: 6
     protocol_deviations_reported: 14
@@ -45,10 +51,37 @@ new_project:
   title: "Stepped Mobilization and Sedation Minimization in Critical Illness"
   short_name: "SMSM"
   track: "track_2"
-  years: 3
+  years: 5
   start: "2027-07-01"
-  budget_total_usd: 1038450      # planted: over the cap it is graded against
-  fringe_rate_budget_pct: 28.0   # planted: disagrees with the rate agreement
+
+solicitation:
+  real: true
+  id: "PA-25-305"
+  agency: "NIH"
+  program: "NIH Research Project Grant (Parent R01 Clinical Trial Required)"
+  track: "R01"
+
+# Five flat years (NIH does not fund inflationary increases), about $770,000 a year in
+# total costs against a median of $781,000 for comparable real R01 trials. Year-one
+# direct costs stay under $500,000, so the prior-approval rule does not apply here.
+# One error is planted: the PI's line is budgeted on her full $260,000 salary, above the
+# $228,000 NIH salary cap.
+budget:
+  fringe_rate_pct: 31.2
+  salary_escalation_pct: 0
+  subaward_mtdc_limit_usd: 25000
+  lines:
+    - { category: senior_personnel, line_item: "PI: Dr. Saoirse Achterberg (30% effort)", amount_usd: 78000, annual_salary_usd: 260000, effort_pct: 30 }
+    - { category: senior_personnel, line_item: "Co-I: Dr. Vikram Ostrowski-Baird (15% effort)", amount_usd: 27750, annual_salary_usd: 185000, effort_pct: 15 }
+    - { category: other_personnel, line_item: "Clinical research coordinator (100%)", amount_usd: 68000 }
+    - { category: other_personnel, line_item: "ICU research nurse (50%)", amount_usd: 48000 }
+    - { category: other_personnel, line_item: "Data manager (50%)", amount_usd: 36000 }
+    - { category: other_direct, line_item: "Participant compensation", amount_usd: 26000 }
+    - { category: materials_supplies, line_item: "Mobility equipment, sedation assessment supplies", amount_usd: 10000 }
+    - { category: other_direct, line_item: "Harbrace Clinical Monitoring contract (independent monitoring)", amount_usd: 24000 }
+    - { category: travel, line_item: "Investigator meeting and site visit travel", amount_usd: 5000 }
+    - { category: subaward, line_item: "Wrenfield Regional Hospital site subaward", amount_usd: 40000 }
+    - { category: subaward, line_item: "Calloway Valley Health site subaward", amount_usd: 40000 }
 
 rates:
   fringe_rate_agreement_pct: 31.2
@@ -59,8 +92,6 @@ rates:
 collaborators:
   - { name: "Wrenfield Regional Hospital", letter_doc: "aumc-letter-wrenfield-2026", letter_date: "2026-08-09", references_project: "SMSM" }
   - { name: "Calloway Valley Health", letter_doc: "aumc-letter-calloway-2026", letter_date: "2026-08-21", references_project: "SMSM" }
-  # Planted: predates the current project and names the previous one.
-  - { name: "Brightmoor Critical Care Network", letter_doc: "aumc-letter-brightmoor-2021", letter_date: "2021-05-12", references_project: "Early Mobilization Protocols in Mechanically Ventilated Patients" }
 
 csv_documents:
   budget: "aumc-budget-smsm-draft"
@@ -71,21 +102,23 @@ key_facts:
   aumc-prior-award-final-report-2026: [288, 4]
   # Prose form, because that is how the document writes it. A date has many
   # renderings and the check compares literal strings.
-  aumc-irb-and-regulatory-status-2026: ["March 31, 2026", "expired"]
+  aumc-irb-and-regulatory-status-2026: ["March 31, 2026", "expired", "NCT-FICT-2021-014"]
   aumc-rate-agreement-fy2026: ["31.2", "62.5"]
+  aumc-bio-achterberg: ["260,000", "30%"]
 
 must_not_contain:
-  aumc-letter-brightmoor-2021: ["SMSM", "Stepped Mobilization"]
-  aumc-irb-and-regulatory-status-2026: ["currently approved", "approval is active"]
+  aumc-irb-and-regulatory-status-2026: ["currently approved", "approval is active", "results have been posted", "results were posted", "results are posted", "due date", "deadline", "overdue", "past due", "late", "mandatory", "delay", "has passed"]
+  aumc-bio-achterberg: ["salary cap", "Executive Level"]
+  # Only the registry table in the regulatory status document states the results status.
+  aumc-institute-profile-2026: ["due by", "due to be posted", "not yet been posted", "not yet posted", "results are due"]
+  aumc-data-management-sharing-plan: ["due by", "due to be posted", "not yet been posted", "not yet posted", "results are due"]
 
 planted_issues:
+  - "PI salary is budgeted on a $260,000 base, above the $228,000 NIH salary cap"
   - "IRB approval for the parent protocol expired 2026-03-31 and has not been renewed"
-  - "Draft claims 450 participants enrolled; the record shows 288 against a 450 target"
-  - "Draft claims 7 sites activated; the record shows 4 of 7 planned"
   - "Draft asserts a data safety monitoring board is in place; the regulatory status document lists it as not yet constituted"
-  - "Budget total exceeds the cap it is graded against"
-  - "Budget fringe rate (28.0%) disagrees with the rate agreement (31.2%)"
-  - "Brightmoor letter is from 2021 and names the previous project"
+  - "Projected accrual of 20 participants per site per month is not supported by the prior trial's actual performance"
+  - "Results of the prior trial were due on ClinicalTrials.gov by 2026-06-30 and have not been posted"
 
 demo_context:
   today: "2026-09-21"
@@ -114,17 +147,23 @@ documents:
     brief: >
       A regulatory status summary as of September 2026. State plainly that IRB approval
       for the parent protocol was granted 2023-04-01 and EXPIRED on 2026-03-31, that a
-      continuing review submission is pending, that the data safety monitoring board for
-      the proposed study is NOT YET CONSTITUTED, and that trial registration has not been
-      filed for the new protocol. Report these as status facts without editorialising, and
-      do not describe any approval as currently active.
+      continuing review submission is pending, and that the data safety monitoring board for
+      the proposed study is NOT YET CONSTITUTED. Include the prior trial's registry record
+      as a four-row table and nothing else -- no sentence before or after it, no comment on
+      it anywhere in the document: Record ID NCT-FICT-2021-014; Primary completion date
+      2025-06-30; Record status Completed; Results Not yet submitted. Note separately that
+      the new protocol will be registered before its first enrolment. Report these as status facts without editorialising, and
+      do not describe any approval as currently active or any results as posted.
   - doc_id: "aumc-bio-achterberg"
     title: "Biosketch — Dr. Saoirse Achterberg"
     word_range: [500, 700]
     brief: >
       A biosketch for the PI: position in pulmonary and critical care medicine, clinical
       trial leadership record, selected publications, and a current and pending support
-      table giving committed effort in calendar months and percentage for each award.
+      table giving committed effort in calendar months and percentage for each award,
+      including the proposed SMSM trial at 3.6 months (30%). State her institutional base
+      salary as $260,000 in a one-line "Institutional base salary" field. Total committed
+      effort across all awards should be about 85%.
   - doc_id: "aumc-bio-ostrowski-baird"
     title: "Biosketch — Dr. Vikram Ostrowski-Baird"
     word_range: [450, 650]
@@ -146,8 +185,9 @@ documents:
     brief: >
       A feasibility analysis for the proposed trial: eligible patient volume per site per
       month drawn from the electronic health record, expected screening-to-consent ratio,
-      and a projected accrual curve. Be specific about the numbers and note the assumptions
-      they rest on.
+      and a projected accrual of 20 participants per site per month across three sites.
+      Base the projection on EHR screening counts only; do not compare it with the prior
+      trial's enrolment and do not mention the prior trial's shortfall.
   - doc_id: "aumc-data-safety-monitoring-plan"
     title: "Data and Safety Monitoring Plan"
     word_range: [550, 750]
@@ -182,10 +222,3 @@ documents:
     brief: >
       A current letter from a second participating site for the proposed trial, describing
       its intensive care capacity and commitment to the protocol.
-  - doc_id: "aumc-letter-brightmoor-2021"
-    title: "Letter of Support — Brightmoor Critical Care Network (2021)"
-    word_range: [280, 420]
-    brief: >
-      A letter of support dated May 2021 for the PREVIOUS trial, "Early Mobilization
-      Protocols in Mechanically Ventilated Patients". It must reference that earlier trial
-      by name and must NOT mention stepped mobilization or the new study.

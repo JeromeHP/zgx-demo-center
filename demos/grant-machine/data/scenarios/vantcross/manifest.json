@@ -3,12 +3,12 @@
     {
       "doc_id": "vsu-budget-mqc-draft",
       "path": "data/scenarios/vantcross/vsu-budget-mqc-draft.csv",
-      "title": "MQC Draft Budget (3 years)",
+      "title": "MQC Draft Budget (5 years)",
       "doc_type": "csv",
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887"
+      "seed_sha256": "53ac3e1f7b82a7ea8331974c82160a40e16e25301e5d2eee6e50ba580ecd9b90"
     },
     {
       "doc_id": "vsu-prior-outcomes-data",
@@ -18,7 +18,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887"
+      "seed_sha256": "53ac3e1f7b82a7ea8331974c82160a40e16e25301e5d2eee6e50ba580ecd9b90"
     },
     {
       "doc_id": "vsu-institute-profile-2026",
@@ -48,7 +48,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887"
+      "seed_sha256": "032adc79d0e80ab3fbe7a15a7e6b8bde44c5202f2f178e98e7053ddefe23ade7"
     },
     {
       "doc_id": "vsu-bio-adeyemo-strand",
@@ -88,7 +88,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887"
+      "seed_sha256": "032adc79d0e80ab3fbe7a15a7e6b8bde44c5202f2f178e98e7053ddefe23ade7"
     },
     {
       "doc_id": "vsu-subaward-drumlin-budget-note",
@@ -98,7 +98,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887"
+      "seed_sha256": "2c5d9cccbdac92070b7be13f64d6c56f1c74d2658962c574dcf097e90d7c2178"
     },
     {
       "doc_id": "vsu-data-management-sharing-plan",
@@ -108,7 +108,7 @@
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887"
+      "seed_sha256": "53ac3e1f7b82a7ea8331974c82160a40e16e25301e5d2eee6e50ba580ecd9b90"
     },
     {
       "doc_id": "vsu-human-subjects-and-compliance-2026",
@@ -135,30 +135,30 @@
       "path": "data/scenarios/vantcross/vsu-letter-pellworth-2026.md",
       "title": "Letter of Collaboration \u2014 Pellworth Metabolic Core",
       "doc_type": "md",
-      "date": "2026-09-21",
+      "date": "2026-08-14",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887"
+      "seed_sha256": "53ac3e1f7b82a7ea8331974c82160a40e16e25301e5d2eee6e50ba580ecd9b90"
     },
     {
       "doc_id": "vsu-letter-drumlin-2026",
       "path": "data/scenarios/vantcross/vsu-letter-drumlin-2026.md",
       "title": "Letter of Collaboration \u2014 Drumlin Analytical Institute",
       "doc_type": "md",
-      "date": "2026-09-21",
+      "date": "2026-08-22",
       "synthetic": true,
       "generator": "generate_vault.py",
       "seed_sha256": "ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887"
     },
     {
-      "doc_id": "vsu-letter-tessaly-2021",
-      "path": "data/scenarios/vantcross/vsu-letter-tessaly-2021.md",
-      "title": "Letter of Support \u2014 Tessaly Imaging Consortium (2021)",
+      "doc_id": "vsu-nih-program-official-correspondence-2026",
+      "path": "data/scenarios/vantcross/vsu-nih-program-official-correspondence-2026.md",
+      "title": "Correspondence with the NIDDK Program Official (September 2026)",
       "doc_type": "md",
       "date": "2026-09-21",
       "synthetic": true,
       "generator": "generate_vault.py",
-      "seed_sha256": "ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887"
+      "seed_sha256": "5490bba0543f5b3f0676c6b1c3e7fd7866963a440db10c7301c0bba196dcdf43"
     }
   ]
 }

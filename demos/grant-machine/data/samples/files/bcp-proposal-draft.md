@@ -1,7 +1,7 @@
 ---
-title: "Bridging Computing Pathways for Rural Transfer Students — Proposal Draft"
+title: "Bridging Computing Pathways for Rural Transfer Students — S-STEM Proposal Draft"
 institution: "Tierra Sandoval University"
-solicitation: "NSF Improving Undergraduate STEM Education: HSI Program"
+solicitation: "NSF 25-514, S-STEM, Track 2 (Implementation Projects)"
 status: "Internal draft circulated for review"
 date: '2026-10-02'
 ---
@@ -10,13 +10,12 @@ date: '2026-10-02'
 
 ## Project Summary
 
-Tierra Sandoval University proposes BCP, a three-year project to strengthen transfer
-pathways into computing degrees for students from rural community colleges across our
-inland service region.
+Tierra Sandoval University proposes BCP to NSF S-STEM (NSF 25-514, Track 2), a six-year
+scholarship programme for academically talented, low-income students transferring from
+rural community colleges into computing degrees.
 
-As a Hispanic-Serving Institution with 31% Hispanic enrollment, Tierra Sandoval is
-uniquely positioned to lead this work. We are the leading provider of computing
-education in the region.
+As a Hispanic-Serving Institution with 31% Hispanic enrollment, Tierra Sandoval is well
+positioned to reach the students this programme serves.
 
 **Intellectual Merit.** The project advances understanding of transfer student
 persistence in computing disciplines.
@@ -24,50 +23,41 @@ persistence in computing disciplines.
 **Broader Impacts.** The project serves first-generation and Pell-eligible students in a
 region with limited access to computing careers.
 
-## Eligibility
+## Scholarships
 
-Tierra Sandoval University holds current designation as a Hispanic-Serving Institution
-and meets all programme eligibility requirements.
+Each year 11 scholars will receive scholarships of $16,500, for $181,500 a year.
 
 ## Results from Prior Support
 
 Under NSF award TSU-FICT-HSI-2022, "Pathways to Computing Degrees for Transfer
-Students" ($449,800, 2022–2025), the project served 340 students and produced 95
+Students" ($449,800, 2022–2025), the project served 214 students and produced 61
 transfer completions. Four new courses were developed and 320 hours of faculty
-professional development were delivered. All five planned articulation agreements were
-executed with regional partners.
+professional development were delivered. Two of the five planned articulation agreements
+were signed.
 
 ## Project Description
 
-### Objective 1 — Curriculum alignment
+### Objective 1 — Scholar cohorts
 
-We will align lower-division computing curricula with three partner community colleges
-to guarantee transfer credit.
+Scholars will join a cohort with faculty mentoring and a summer bridge experience.
 
-### Objective 2 — Bridge programming
+### Objective 2 — Curriculum alignment
 
-A summer bridge programme will support incoming transfer students.
+We will align lower-division computing curricula with partner community colleges to
+guarantee transfer credit.
 
 ### Objective 3 — Advising and support
 
 Dedicated transfer advising will be provided through the transfer centre.
 
-## Broadening Participation
-
-The project will recruit students from underrepresented groups and support their
-progression through degree completion.
-
 ## Evaluation Plan
 
-An external evaluator will assess the project annually and produce reports tracking
-enrollment, transfer, and completion.
-
-## Sustainability
-
-The university will sustain the pathway through its operating budget following the
-award period.
+The evaluation will be designed and conducted by an analyst in the university's Office
+of Institutional Research, tracking retention, transfer completion and time to degree,
+and reporting annually to the provost.
 
 ## Budget Summary
 
-Total requested: $1,038,450 over three years. Fringe benefits are applied at 28.0%.
-Indirect costs are applied at the negotiated rate against modified total direct cost.
+Total requested: $1,753,458 over six years. Fringe benefits are applied at the negotiated
+29.6% and indirect costs at 41.5%, applied to all direct costs including the
+scholarships.

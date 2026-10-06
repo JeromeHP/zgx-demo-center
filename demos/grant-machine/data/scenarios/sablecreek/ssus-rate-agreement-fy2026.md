@@ -5,41 +5,35 @@ doc_type: md
 date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: fc83c04a9c4cb8a28fdc7f1dac8a65c84226a837aab4a3543d8628f8edc012b0
+seed_sha256: 7d9981293c97085141c474296487cb2841330da8fd0e74742d170279455a55c2
 ---
-## Negotiated Indirect Cost and Fringe Benefit Rate Agreement FY2026
+## Preamble and Authority
 
-**Institution:** Sablecreek State University System (Sablecreek System)
-**Document ID:** ssus-rate-agreement-fy2026
-**Fiscal Year:** 2026
-**Effective Date:** October 1, 2025 – September 30, 2026
+This Negotiated Indirect Cost and Fringe Benefit Rate Agreement (the "Agreement") establishes the allowable rates for calculating fringe benefits and indirect costs associated with sponsored projects administered under the Sablecreek State University System (Sablecreek System). This document serves as the definitive reference for budget preparation, financial monitoring, and cost allocation for all federal and non-federal awards initiated on or after the effective date of FY2026. The Sablecreek System, a public university system office governing four campuses across the northern plains, including Sablecreek State University — Harlow Bend, Sablecreek State University — Pellamy, Sablecreek State Polytechnic — Grier Falls, and Sablecreek Community and Technical College — Ondrak, hereby certifies that the rates detailed herein have been negotiated in accordance with applicable federal regulations and institutional policy.
 
-### Purpose and Scope
+## Scope and Applicability
 
-This document serves as the official negotiated rate agreement for the Sablecreek State University System. It establishes the allowable indirect costs and fringe benefit rates applicable to all sponsored projects administered under this fiscal year. This agreement is the definitive reference against which all budget proposals, including those for the proposed *Shared Sensing Infrastructure for Working Lands Across the System*, must be checked and validated.
+These rates apply to all modified total direct costs (MTDC) incurred by the System’s member campuses during Fiscal Year 2026. The agreement covers the full spectrum of research activities supported by external funding, ensuring consistency across the system’s annual research expenditure base, which currently stands at $96,000,000 USD. This standardization is critical for maintaining financial integrity across the system’s 47,500-student enrollment and its extensive collaborative networks, such as those established through prior awards like SSUS-FICT-EPSCOR-2021.
 
-The Sablecreek System, a public university system comprising four campuses in the Northern plains region, maintains a unified approach to sponsored program administration. The system office, located in Harlow Bend, oversees the negotiation of rates with the cognizant federal agency to ensure compliance with Uniform Guidance (2 CFR 200) and institutional policies. These rates apply uniformly across all member institutions: Sablecreek State University—Harlow Bend, Sablecreek State University—Pellamy, Sablecreek State Polytechnic—Grier Falls, and Sablecreek Community and Technical College—Ondrak.
+## Fringe Benefit Rate
 
-### Fringe Benefit Rates
+The negotiated fringe benefit rate for FY2026 is set at **30.4%** of modified total direct costs. This rate encompasses all personnel-related expenses, including but not limited to health insurance, retirement contributions, payroll taxes, and other mandatory benefits associated with salaries and wages. The application of this uniform rate ensures equitable treatment of staff across all four campuses, from the research-intensive environments at Grier Falls to the community-focused initiatives at Ondrak. Budgets prepared for new solicitations, such as the upcoming NSF 25-523 E-CORE track, must utilize this specific percentage when calculating personnel burden costs.
 
-The System has negotiated a composite fringe benefit rate to simplify the calculation of personnel costs across its diverse academic and technical units. For FY2026, the approved fringe benefit rate is **30.4%**.
+## Indirect Cost Rate
 
-This rate is applied to modified total direct cost (MTDC) for salaries and wages. It encompasses statutory requirements (Social Security, Medicare, workers’ compensation), retirement contributions, health and life insurance premiums, and other employee benefits as defined by institutional policy. The 30.4% figure reflects the weighted average of benefit costs across faculty, staff, and graduate assistants employed on sponsored projects. Budgets submitted to federal sponsors must utilize this exact percentage unless a specific exemption is granted in writing by the System Director of Sponsored Programs, Delphine Okonkwo-Barr.
+The on-campus organized research indirect cost rate is established at **47.0%** of modified total direct costs (MTDC). This rate reflects the proportionate share of institutional facilities and administrative expenses required to support sponsored projects. MTDC is defined as all salaries and wages, fringe benefits, materials, supplies, services, contracted costs, travel, and subawards up to the first $25,000 of each subaward or subcontract. Items such as equipment, capital expenditures, charges for patient care, tuition waivers, scholarships, fellowships, and participant support costs are excluded from the MTDC base.
 
-### Indirect Cost Rates (Facilities and Administrative Costs)
+This 47.0% rate is applicable to all on-campus research activities conducted at the System’s headquarters and its four member institutions. It is particularly relevant for projects requiring significant infrastructure utilization, such as the Shared Sensing Infrastructure for Working Lands Across the System (SSI), which seeks to leverage the system’s existing capabilities built upon the outcomes of the previous NSF EPSCoR award. The indirect cost recovery supports essential overhead functions, including library resources, information technology services, and facility maintenance, which are vital for sustaining the system’s $96,000,000 annual research expenditure.
 
-The indirect cost rate represents the portion of project costs allocated to support the physical plant, administrative overhead, and institutional services that facilitate research activities. For FY2026, the System has negotiated two distinct rates based on the location and nature of the research activity.
+## Certification and Signatories
 
-#### On-Campus Organized Research
+The undersigned officials certify that these rates have been derived from audited financial statements and negotiated with the appropriate cognizant federal agency or its designated representative. The Sablecreek System affirms that these rates will be applied consistently to all budgets submitted for review, including those under preparation for the FY2026 cycle with a deadline of January 14, 2027.
 
-For research conducted on any of the four Sablecreek System campuses, the negotiated indirect cost rate is **47.0% of Modified Total Direct Cost (MTDC)**.
+**Dr. Ingrid Velásquez-Moor**
+Chancellor, Sablecreek State University System
 
-This rate covers the costs of maintaining library resources, information technology infrastructure, security services, and general administrative support. The calculation base, MTDC, includes all direct salaries and wages, applicable fringe benefits, materials and supplies, services, travel, and subaward costs up to the first $25,000 of each subaward in total. It excludes capital expenditures, equipment, tuition remission, and rental costs of off-campus facilities.
+**Dr. Augustin Rieckhoff**
+System Vice Chancellor for Research
 
-The 47.0% rate is applied to all on-campus direct costs that are allowable under federal regulations. This includes costs associated with the operation of shared research infrastructure and instrumentation deployed across Harlow Bend, Pellamy, Grier Falls, and Ondrak. Any budget line item attributed to on-campus organized research must be multiplied by this factor to determine the indirect cost claim.
-
-### Compliance and Verification
-
-The rates established in this agreement are binding for all new awards starting within FY2026. Project directors, including System Vice Chancellor for Research Dr. Augustin Rieckhoff and Campus Research Lead Dr. Marlowe Sandoval-Teague, are responsible for ensuring that their budgets adhere strictly to these percentages. Discrepancies between proposed rates and this agreement will result in budget adjustments prior to award issuance.
-
-This document supersedes any previous rate agreements issued by the Sablecreek System for FY2026. Questions regarding the application of these rates should be directed to the System Office of Sponsored Programs.
+**Delphine Okonkwo-Barr**
+System Director of Sponsored Programs

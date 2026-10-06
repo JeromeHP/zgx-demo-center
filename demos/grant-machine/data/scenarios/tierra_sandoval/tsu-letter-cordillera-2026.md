@@ -2,44 +2,42 @@
 doc_id: tsu-letter-cordillera-2026
 title: Letter of Collaboration — Cordillera Basin Community College
 doc_type: md
-date: '2026-09-21'
+date: '2026-08-11'
 synthetic: true
 generator: generate_vault.py
-seed_sha256: 138e0dbbc699a2afbfa964acbd0e620e0180bc5807210344456734c20093323d
+seed_sha256: 5d1f08a8eaec00a36446718899d0bb1efb7a04187cd926953fdf373eba30db15
 ---
 ## Letter of Collaboration — Cordillera Basin Community College
 
 **Date:** August 11, 2026
 
-**To:** Dr. Nayeli Arbuthnot, Associate Provost for Student Success, Tierra Sandoval University
+**To:** Dr. Esperanza Quintanilla-Boyd, President, Tierra Sandoval University
+**From:** [Name Redacted for Fictional Demo], President, Cordillera Basin Community College
+**Re:** Support for the “Bridging Computing Pathways for Rural Transfer Students” (BCP) Project
 
-**From:** Dr. Julian Thorne, President, Cordillera Basin Community College
+Dear President Quintanilla-Boyd and Dr. Nayeli Arbuthnot,
 
-**Re:** Collaboration Support for *Bridging Computing Pathways for Rural Transfer Students* (BCP)
+Cordillera Basin Community College is pleased to formally confirm our collaboration with Tierra Sandoval University for the proposed National Science Foundation Scholarships in Science, Technology, Engineering, and Mathematics (S-STEM) project titled “Bridging Computing Pathways for Rural Transfer Students.” This partnership builds upon a shared commitment to expanding access to computing education for first-generation and low-income students in our region.
 
-Cordillera Basin Community College (CBCC) is pleased to confirm its formal collaboration with Tierra Sandoval University in support of the proposed project, *Bridging Computing Pathways for Rural Transfer Students*. As a key feeder institution within our regional service area, CBCC recognizes that seamless transfer pathways are critical to increasing degree completion rates among students pursuing computing disciplines. This letter outlines the specific advising coordination and curriculum alignment we commit to providing during the three-year duration of the BCP grant (2027–2030).
+### Articulation and Transfer Pathway
 
-### Transfer Pathway Alignment
+Our institutions have established a robust articulation framework that ensures seamless credit transfer for students pursuing degrees in Computer Information Systems. As noted in Tierra Sandoval’s prior NSF award (TSU-FICT-HSI-2022), which successfully signed two articulation agreements, we intend to expand this network under the new BCP initiative. Cordillera Basin will align its Associate of Science in Computer Science curriculum with Tierra Sandoval’s lower-division requirements, ensuring that students completing their associate degrees are fully prepared for junior-level coursework at Tierra Sandoval.
 
-CBCC will work directly with Tierra Sandoval’s Department of Computer Information Systems to ensure that our Associate of Applied Science in Computing programs are rigorously aligned with the lower-division requirements for the Bachelor of Science in Computer Information Systems. We acknowledge that many of our students, particularly those from first-generation and low-income backgrounds, face significant academic barriers when transitioning from community college to a four-year institution.
+Specifically, Cordillera Basin will guarantee admission to Tierra Sandoval for all BCP scholars who maintain a 2.5 GPA and complete the required preparatory sequence. We will also co-develop four new hybrid courses that can be taken at either institution, providing flexibility for rural students who may face transportation barriers. This approach directly supports the prior project’s outcome of developing new course materials, aiming to increase transfer completion rates beyond the previous cohort of 61 students served.
 
-Under this collaboration, CBCC will:
-1.  **Curriculum Mapping:** Conduct an annual review of course syllabi for CIS 101 through CIS 202 equivalents to ensure content parity with Tierra Sandoval’s prerequisites. This will minimize credit loss and allow students to enter junior-year standing with confidence.
-2.  **Articulation Agreement Maintenance:** We will maintain our existing articulation agreement, which currently covers general engineering and computing tracks. The BCP project will provide the framework to expand this agreement to include specialized upper-division computing courses, ensuring that credits earned at CBCC are fully recognized by Tierra Sandoval.
+### Advising and Student Support Coordination
 
-### Advising Coordination and Student Support
+Beyond academic alignment, our collaboration includes coordinated advising services. Cordillera Basin will assign dedicated transfer advisors to each BCP scholar during their first two years, focusing on course selection, financial aid navigation, and early identification of academic challenges. These advisors will maintain bi-monthly contact with Tierra Sandoval’s Student Success team, led by Dr. Nayeli Arbuthnot, to monitor scholar progress and address any barriers to retention.
 
-A core component of this collaboration is the establishment of a joint advising pipeline. CBCC commits to designating two senior advisors within our Career Services department who will specialize in transfer advising for computing majors. These advisors will:
-*   Participate in quarterly virtual coordination meetings with Tierra Sandoval’s Transfer Center and the BCP project team to track student progress and address systemic barriers.
-*   Provide early-intervention support to students who have expressed interest in computing but lack confidence in their mathematical or technical preparedness.
-*   Facilitate joint workshops during the spring semester for junior CBCC students, focusing on transfer applications, financial aid continuity, and cultural integration into the Tierra Sandoval campus environment.
+Tierra Sandoval, in turn, will provide summer bridge programming and mentorship opportunities for incoming BCP scholars. This integrated advising model leverages the strengths of both institutions: Cordillera Basin’s proximity to rural communities and Tierra Sandoval’s resources as a Hispanic-Serving Institution. By combining these efforts, we aim to support 11 scholars per year over six years, with a focus on retaining students in computing pathways who might otherwise disengage due to lack of guidance or financial strain.
 
-### Institutional Commitment
+### Commitment and Resources
 
-CBCC views this partnership as a strategic priority for workforce development in our region. By supporting Dr. Arbuthnot’s and Dr. Vorderman’s efforts to create structured pathways for rural students, we aim to increase the number of computing graduates who remain in the Inland Southwest workforce. We confirm that we have the administrative capacity and faculty expertise to fulfill these responsibilities without additional cost to Tierra Sandoval University.
+Cordillera Basin Community College commits to providing necessary faculty time for curriculum alignment, advising coordination, and joint evaluation activities. We view this collaboration as critical to addressing the regional workforce gap in computing and ensuring that our rural students have clear, supported pathways to four-year degrees. We look forward to working closely with Dr. Elias Vorderman, Chair of Computer Information Systems at Tierra Sandoval, and Marisela Thorncroft, Director of Grants and Contracts, to ensure the successful implementation of this project.
 
 Sincerely,
 
-*Dr. Julian Thorne*
+[Signature]
+
 President
 Cordillera Basin Community College

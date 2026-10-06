@@ -5,6 +5,11 @@
 # thresholds, designation currency, and prior-award limits decide whether a proposal is
 # reviewable at all, so a grants office spends its attention there rather than on the
 # budget. The planted issues reflect that.
+#
+# It applies to the real NSF 25-514 (S-STEM), Track 2: scholarships for low-income
+# students, up to $2,000,000 over six years, at least 60% of it as scholarships, and an
+# external evaluator. Scale from real S-STEM awards (data/anchors/tierra_sandoval.json);
+# rules quoted in solicitation/budget_rules.yaml.
 disclaimer: "Fictional institution. All people, organizations, figures, and documents are synthetic."
 
 institution:
@@ -26,7 +31,7 @@ people:
   pi: { name: "Dr. Nayeli Arbuthnot" , title: "Associate Provost for Student Success" }
   co_pi: { name: "Dr. Elias Vorderman", title: "Chair, Department of Computer Information Systems" }
   grants_director: { name: "Marisela Thorncroft", title: "Director of Grants and Contracts" }
-  evaluator: { org: "Pinyon Ridge Evaluation Partners", lead: "Dr. Constance Okwuosa" }
+  # No external evaluator: the planted issue is that the evaluation is in-house.
 
 prior_award:
   id: "TSU-FICT-HSI-2022"
@@ -36,11 +41,8 @@ prior_award:
   start: "2022-09-01"
   end: "2025-08-31"
   outcomes:
-    # Planted: the draft will inflate the first two.
     students_served: 214
-    students_claimed_in_draft: 340
     transfer_completions: 61
-    transfer_completions_claimed_in_draft: 95
     new_courses_developed: 4
     faculty_professional_development_hours: 320
     articulation_agreements_signed: 2
@@ -50,10 +52,32 @@ new_project:
   title: "Bridging Computing Pathways for Rural Transfer Students"
   short_name: "BCP"
   track: "track_2"
-  years: 3
+  years: 6
   start: "2027-08-01"
-  budget_total_usd: 1038450      # planted: over the cap it is graded against
-  fringe_rate_budget_pct: 28.0   # planted: disagrees with the rate agreement
+  scholars_per_year: 11
+
+solicitation:
+  real: true
+  id: "NSF 25-514"
+  agency: "NSF"
+  program: "NSF Scholarships in Science, Technology, Engineering, and Mathematics Program (S-STEM)"
+  track: "Track 2 (Implementation Projects)"
+
+# Six years, about $1.75M, the size of the real S-STEM Track 2 awards in the anchors.
+# Eleven transfer scholars a year. Two errors are planted: scholarships average $16,500,
+# over the $15,000 maximum, and F&A is charged on them although participant support is
+# outside the MTDC base. Other costs are kept small on purpose, so the scholarships stay
+# above the 60% floor even with the wrong F&A -- that rule is not one of the planted ones.
+budget:
+  fringe_rate_pct: 29.6
+  salary_escalation_pct: 0
+  lines:
+    - { category: participant_support, line_item: "S-STEM scholarships (11 scholars)", amount_usd: 181500, units: 11, fa: true }
+    - { category: senior_personnel, line_item: "PI: Dr. Nayeli Arbuthnot (3% effort)", amount_usd: 4500 }
+    - { category: other_personnel, line_item: "Scholar programme coordinator (15%)", amount_usd: 9000 }
+    - { category: other_personnel, line_item: "Internal evaluation: Office of Institutional Research analyst (5%)", amount_usd: 3500 }
+    - { category: travel, line_item: "S-STEM PI meeting travel", amount_usd: 2000 }
+    - { category: materials_supplies, line_item: "Cohort activity materials", amount_usd: 1000 }
 
 rates:
   fringe_rate_agreement_pct: 29.6
@@ -64,8 +88,6 @@ rates:
 collaborators:
   - { name: "Cordillera Basin Community College", letter_doc: "tsu-letter-cordillera-2026", letter_date: "2026-08-11", references_project: "BCP" }
   - { name: "Saltbush Regional Workforce Board", letter_doc: "tsu-letter-saltbush-2026", letter_date: "2026-08-19", references_project: "BCP" }
-  # Planted: predates the current project and names the previous one.
-  - { name: "Ocotillo Public Schools", letter_doc: "tsu-letter-ocotillo-2022", letter_date: "2022-04-06", references_project: "Pathways to Computing Degrees for Transfer Students" }
 
 csv_documents:
   budget: "tsu-budget-bcp-draft"
@@ -76,19 +98,26 @@ key_facts:
   tsu-prior-award-final-report-2025: [214, 61]
   tsu-enrollment-census-2026: ["26.4"]
   tsu-rate-agreement-fy2026: ["29.6", "41.5"]
+  tsu-evaluation-plan-framework: ["Office of Institutional Research"]
 
 must_not_contain:
-  tsu-letter-ocotillo-2022: ["BCP", "Bridging Computing Pathways"]
   tsu-enrollment-census-2026: ["31%", "31.0%"]
+  # Planted: the evaluation is internal, and nothing may say otherwise.
+  tsu-evaluation-plan-framework: ["external evaluator", "external evaluation", "independent evaluator", "third-party evaluator", "Pinyon", "rather than contracting", "instead of contracting"]
+  # The prior award's evaluator is history; the new programme has none (planted).
+  tsu-institute-profile-2026: ["Pinyon", "external evaluat"]
+  tsu-enrollment-census-2026: ["Pinyon", "external evaluat"]
+  tsu-strategic-plan-2026-2031: ["Pinyon", "external evaluat"]
+  tsu-facilities-and-student-support: ["Pinyon", "external evaluat"]
+  tsu-bio-arbuthnot: ["Pinyon", "external evaluat"]
+  tsu-letter-saltbush-2026: ["Pinyon", "external evaluat"]
+  tsu-transfer-articulation-inventory-2026: ["Pinyon", "external evaluat"]
 
 planted_issues:
+  - "Scholarships average $16,500 per scholar a year; the S-STEM maximum is $15,000"
+  - "F&A is charged on the scholarships, which are participant support and outside the MTDC base"
   - "Draft claims 31% Hispanic enrolment; the registrar's census records 26.4%"
-  - "Draft claims 340 students served; the outcomes record shows 214"
-  - "Draft claims 95 transfer completions; the outcomes record shows 61"
-  - "Budget total exceeds the cap it is graded against"
-  - "Budget fringe rate (28.0%) disagrees with the rate agreement (29.6%)"
-  - "Only 2 of 5 planned articulation agreements were signed under the prior award"
-  - "Ocotillo Public Schools letter is from 2022 and names the previous project"
+  - "The evaluation is run internally by institutional research; S-STEM requires an external evaluator"
 
 demo_context:
   today: "2026-09-21"
@@ -159,9 +188,13 @@ documents:
     title: "Programme Evaluation Framework"
     word_range: [500, 700]
     brief: >
-      The institution's standing approach to evaluating funded programmes: formative and
-      summative measures, data sources held by institutional research, the external
-      evaluator's role, and how findings are reported.
+      The Office of Institutional Research's own work plan for evaluating the proposed BCP
+      scholarship programme, written by that office in the first person plural ("we"):
+      the analyst assigned (5% effort), the formative and summative measures it will track
+      (retention, transfer completion, time to degree), the student records it will draw
+      on, its reporting calendar to the provost and programme team, and its FERPA data
+      handling. Keep it a plain description of the office's own planned work; do not
+      discuss costs, alternatives, or how else the evaluation could have been organised.
   - doc_id: "tsu-rate-agreement-fy2026"
     title: "Negotiated Indirect Cost and Fringe Benefit Rate Agreement FY2026"
     word_range: [400, 600]
@@ -181,10 +214,3 @@ documents:
     brief: >
       A current letter from a regional workforce board describing employer connections and
       internship placement support for the proposed project.
-  - doc_id: "tsu-letter-ocotillo-2022"
-    title: "Letter of Support — Ocotillo Public Schools (2022)"
-    word_range: [280, 420]
-    brief: >
-      A letter of support dated April 2022 for the PREVIOUS project, "Pathways to Computing
-      Degrees for Transfer Students". It must reference that earlier project by name and
-      must NOT mention bridging computing pathways or the new project.
