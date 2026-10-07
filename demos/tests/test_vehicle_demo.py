@@ -44,16 +44,24 @@ def test_no_gpu_reservation_and_no_vllm():
 
 
 def test_one_model_name_everywhere():
-    """Compose, the backend default, readiness and the install pull must agree,
-    or the card reads "installed" for a model the demo never calls. It must also
-    be a non-thinking model: thinking ate the whole token budget on Ollama and
-    left every report empty (see README, "Model")."""
+    """Compose, the backend default, readiness and the install steps must agree,
+    or the card reads "installed" for a model the demo never calls.
+
+    The served name is `vehicle-inspector`: mistral-small3.2 re-registered with
+    an 8k context (Modelfile.vehicle), because the default 131k context held
+    36.9 GB resident on the GB10 against 15.8 GB. It must stay a non-thinking
+    model -- thinking ate the whole token budget on Ollama and left every report
+    empty (README, "Model")."""
     env = dict(e.split("=", 1) for e in SERVICE["environment"])
     model = env["OLLAMA_MODEL"]
-    assert model == "mistral-small3.2"
-    assert f'"OLLAMA_MODEL", "{model}"' in (DEMO / "backend/main.py").read_text(encoding="utf-8")
+    assert model == "vehicle-inspector"
+    assert "Mistral Small 3.2" in env["MODEL_LABEL"]
+    modelfile = (DEMO / "Modelfile.vehicle").read_text(encoding="utf-8")
+    assert "FROM mistral-small3.2" in modelfile and "num_ctx 8192" in modelfile
     assert PLAN["readiness_check"]["ollama_model"] == model
-    assert any(s["cmd"] == f"ollama pull {model}" for s in PLAN["steps"])
+    cmds = [s["cmd"] for s in PLAN["steps"]]
+    assert "ollama pull mistral-small3.2" in cmds
+    assert any(f"ollama create {model} -f Modelfile.vehicle" in c for c in cmds)
 
 
 def test_healthcheck_identifies_this_service_not_just_the_port():

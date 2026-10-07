@@ -38,26 +38,43 @@ after some future change.
 
 ## Open
 
-### Vehicle Inspection reports scuffs on clean cars with glossy or dark paint
+### Vehicle Inspection's open photo set has no minor damage, and few damaged brands
 - **Severity:** degrades-demo
 - **Area:** vehicle
+- **Found:** 2026-10-07
+- **Symptom:** in a live run the **Needs inspection** lane stays empty, and the **Hold** lane
+  only ever shows older Fiat, Abarth, Opel, Citroën, Peugeot and Ram vehicles. No damaged
+  Jeep, Dodge, Chrysler, Alfa Romeo, Maserati, DS, Lancia or Vauxhall appears.
+- **Cause:** every image must be openly licensed and publicly available, and each vehicle
+  needs 2–4 views of the same physical car. Only 11 damaged vehicles met that bar, and they are
+  mostly 1970s–2000s cars; damaged Chargers and Challengers exist only as single photos. A
+  Jeep CJ set was dropped because it auto-cleared on both passes: rust and missing parts, not
+  visible collision damage. Openly licensed photos of *minor* damage (scuffs, door dings) on a
+  verifiable Stellantis car were not found at all. With the multi-view prompt, 46 of 46 clean
+  vehicles auto-cleared, so nothing currently lands in Needs inspection.
+- **Workaround:** the inspector story runs on the Hold lane, where every vehicle needs a human
+  decision. Say plainly that the photo set is public-domain and Creative Commons material.
+- **Fix:** not scheduled. Openly licensed multi-angle sets of minor and modern damage would fill
+  both gaps; add them with `vehicles.json` + `CREDITS.md`, then re-record
+  (`scripts/record_vessel_replay.py`).
+
+### Vehicle Inspection's detailed report and Spot Check can invent damage on a clean car
+- **Severity:** degrades-demo (Spot Check), cosmetic (lane)
+- **Area:** vehicle
 - **Found:** 2026-10-06
-- **Symptom:** a showroom-clean photo comes back MINOR ("light scuffs on the front bumper,
-  minor paint transfer") or MODERATE, with a TOUCH_UP or BODY_SHOP_HOLD disposition. A
-  customer's own photo of a new car is the most likely place to see it on stage.
-- **Cause:** the model reads reflections in glossy, dark or busy paint as surface damage. The
-  prompt's `SEVERITY ASSIGNMENT RULES` push every ambiguous finding upward ("do not
-  downgrade"), which is correct for real damage and makes this worse. With `mistral-small3.2`
-  at temperature 0, 4 of 14 clean candidates read MINOR or MODERATE consistently (a black
-  Grand Cherokee, a white C5 Aircross, a DS 7, an Astra). With `qwen3-vl:8b` it was 5 of 14,
-  one of them MAJOR.
-- **Workaround:** use the bundled clean samples, which were chosen because they read clean on
-  two consecutive runs. If a live photo is flagged, show the report's observations: the model
-  names exactly what it thinks it saw, which is a credible talking point about human review.
-- **Fix:** not scheduled. Candidates: a prompt rule that reflections and glare are not damage,
-  and that a finding must be visible as a change in panel shape or paint texture; or a
-  confidence field that sends low-confidence MINOR findings to "inspector review" instead of
-  TOUCH_UP.
+- **Symptom:** the single-photo Spot Check, or a detailed report generated from the drawer, may
+  describe "light scratches on the passenger door" or a "cracked headlight lens" that are not
+  there.
+- **Cause:** the model reads reflections in glossy or dark paint as damage, and the rubric's
+  "do not downgrade" rules push ambiguous findings upward. The lane's multi-view triage
+  avoids this: it asks for one line per camera before the verdict, and its preamble says most
+  vehicles arrive undamaged. An earlier draft without that grounding called every clean probe
+  car "MAJOR — cracked headlight lens". Spot Check and the detailed report do not have that
+  grounding.
+- **Workaround:** demo from the lane. If a detailed report disagrees with triage, the drawer
+  says so, which is the case for a person deciding.
+- **Fix:** not scheduled: give Spot Check and the detailed report the same per-view grounding.
+  Re-record the replay after any triage-prompt change.
 
 ### Running a native demo's start script before the Demo Center creates `~/demos` breaks the stack
 - **Severity:** latent

@@ -108,7 +108,7 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 | Clinical Drug Interaction | Docker, Ollama | 8000 | Mixtral-8x7B with RAG over a 302K-record DDI database (ChromaDB). |
 | PII Detection & Masking | Docker, Ollama | 8000 | Side-by-side base Qwen2.5-32B vs. fine-tuned Qwen2.5-32B PII detector (~19GB base + ~20GB fine-tuned). Also supports Word/PDF upload with a downloadable redacted document. |
 | NAWSCL Aircraft Classification | Docker, Ollama | 8093 | Aircraft classification (manned/unmanned) for range safety via qwen2.5vl:7b. |
-| Port-of-Entry Vehicle Inspection | Docker, Ollama | 8097 | Finished-vehicle damage triage at a RoRo port of entry via mistral-small3.2 (24B): severity tier, affected panels and a terminal disposition (release / touch-up / body shop / carrier claim / reject). Branded for Stellantis. |
+| Port-of-Entry Vehicle Inspection | Docker, Ollama | 8097 | A simulated RoRo vessel discharges Stellantis vehicles through a multi-camera portal: 2–4 views per vehicle, triaged live in one call and routed to Cleared / Needs inspection / Hold, with an inspector queue that shows which camera caught the damage, and a CSV report. Mistral Small 3.2 (24B). 20 vehicles in ~2:45 live, plus a labelled 57-vehicle replay. |
 | Construction Safety | Docker, voice-enabled | 8091 | OSHA Q&A with offline fallback for job-site use. |
 | Document Translation | Python venv, NLLB-200 | 8092 | 54 language pairs, fully on-device. |
 | Robotic Medical Triage | Docker, vLLM + Whisper + Piper | 8090 | Voice triage. Requires a Pollen Robotics Reachy Mini on the same network. |

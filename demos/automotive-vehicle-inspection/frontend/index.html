@@ -490,6 +490,328 @@
     border-top: 1px solid var(--border);
     margin-top: 32px;
   }
+
+  /* ---------- Tabs ---------- */
+  .tabs {
+    max-width: 1500px;
+    margin: 20px auto 0;
+    padding: 0 32px;
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-1);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    padding: 10px 16px;
+    cursor: pointer;
+  }
+  .tab.active { color: var(--text-0); border-bottom-color: var(--accent); }
+  [hidden] { display: none !important; }
+
+  /* ---------- Lane ---------- */
+  #laneView { max-width: 1500px; margin: 0 auto; padding: 20px 32px 8px; }
+  .lane-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 14px;
+    padding: 16px 20px;
+  }
+  .lane-controls .field { margin: 0; min-width: 180px; }
+  .lane-controls .field.grow { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; }
+  .seg button {
+    background: var(--bg-0);
+    color: var(--text-1);
+    border: none;
+    padding: 10px 14px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .seg button.on { background: var(--hp-blue); color: #fff; }
+  .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .lane-btn {
+    padding: 11px 22px;
+    border: none;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    background: var(--hp-blue);
+    color: #fff;
+  }
+  .lane-btn:hover:not(:disabled) { background: var(--hp-blue-light); }
+  .lane-btn.secondary { background: var(--bg-3); color: var(--text-0); }
+  .lane-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .lane-status { font-size: 12px; color: var(--text-1); min-height: 16px; flex-basis: 100%; }
+  .lane-status.err { color: #FF8E8E; }
+
+  .replay-banner {
+    margin-top: 12px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    background: repeating-linear-gradient(-45deg, rgba(232,163,23,0.16) 0 14px, rgba(232,163,23,0.08) 14px 28px);
+    border: 1px solid rgba(232,163,23,0.55);
+    color: #F5C66A;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-align: center;
+  }
+
+  .stats-strip {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .stat {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .stat .k { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-1); }
+  .stat .v { font-size: 22px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .stat .s { font-size: 10px; color: var(--text-1); margin-top: 2px; min-height: 12px; }
+  @media (max-width: 1100px) { .stats-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+  .lane-grid {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: minmax(340px, 0.9fr) 2fr;
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 1100px) { .lane-grid { grid-template-columns: 1fr; } }
+  .portal { padding: 18px; }
+  .portal h2 { display: flex; justify-content: space-between; align-items: baseline; }
+  .portal h2 span { font-size: 11px; color: var(--text-1); letter-spacing: 1px; }
+  .portal-frame {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    background: #05070a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  /* Camera grid: one tile per portal view (2 side by side, 3-4 as 2x2). */
+  .cams { position: absolute; inset: 0; display: grid; gap: 3px; background: #05070a; }
+  .cams.n2 { grid-template-columns: 1fr 1fr; }
+  .cams.n3, .cams.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  .cam { position: relative; overflow: hidden; background: #0b0f15; }
+  .cam img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 0.18s; }
+  .cam.captured img { opacity: 1; }
+  .cam.flash::after { content: ""; position: absolute; inset: 0; background: #fff; animation: camflash 0.35s ease-out forwards; }
+  @keyframes camflash { from { opacity: 0.85; } to { opacity: 0; } }
+  .cam .lbl {
+    position: absolute; left: 6px; top: 6px; padding: 2px 6px; border-radius: 3px;
+    font: 700 9.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.8px;
+    background: rgba(0,0,0,0.65); color: #dbe3ee;
+  }
+  .cam .lbl::before { content: "\25CF "; color: #D94040; }
+  .cam.dmg { outline: 3px solid #D94040; outline-offset: -3px; }
+  .cam.dmg .lbl { background: #D94040; color: #fff; }
+  .cam.dmg .lbl::before { content: "\26A0 "; color: #fff; }
+  .cam .find {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 7px 5px;
+    font-size: 10.5px; line-height: 1.3; color: #fff;
+    background: linear-gradient(transparent, rgba(0,0,0,0.85));
+  }
+  .cam.dmg .find { color: #FFB4B4; }
+  .chip-n { font-size: 9.5px; font-weight: 700; letter-spacing: 0.5px; padding: 1px 5px; border-radius: 4px; background: var(--bg-3); color: var(--text-0); }
+  .chip-classic { font-size: 9.5px; font-weight: 700; letter-spacing: 0.6px; padding: 1px 5px; border-radius: 4px; background: #5b4a1f; color: #F5C66A; }
+  .view-strip { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .view-strip button {
+    position: relative; padding: 0; border: 2px solid var(--border-strong); border-radius: 5px; overflow: hidden;
+    background: none; cursor: pointer; width: 92px;
+  }
+  .view-strip button img { width: 100%; height: 58px; object-fit: cover; display: block; }
+  .view-strip button span {
+    display: block; font: 700 9px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.6px; color: var(--text-1); background: var(--bg-0);
+  }
+  .view-strip button.on { border-color: var(--accent); }
+  .view-strip button.dmg { border-color: #D94040; }
+  .view-strip button.dmg span { color: #FF8E8E; }
+  .photo-find { margin-top: 6px; font-size: 12px; color: var(--text-0); }
+  .portal-empty {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: var(--text-1); font-size: 13px; padding: 20px;
+  }
+  .scan-sweep { position: absolute; inset: 0; pointer-events: none; display: none; }
+  .portal-frame.scanning .scan-sweep {
+    display: block;
+    background: linear-gradient(180deg, transparent 0%, rgba(46,107,230,0.0) 40%, rgba(46,107,230,0.35) 50%, rgba(46,107,230,0.0) 60%, transparent 100%);
+    background-size: 100% 220%;
+    animation: sweep 1.4s linear infinite;
+  }
+  @keyframes sweep { from { background-position: 0 100%; } to { background-position: 0 -100%; } }
+  .portal-frame .stamp {
+    position: absolute; right: 12px; top: 12px;
+    padding: 6px 12px; border-radius: 6px;
+    font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+    color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+  }
+  .portal-meta { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+  .portal-meta b { font-size: 15px; }
+  .vin-chip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    padding: 3px 7px;
+    border: 1px dashed var(--border-strong);
+    border-radius: 4px;
+    color: var(--text-1);
+  }
+  .vin-chip em { font-style: normal; font-size: 9px; letter-spacing: 1px; color: #F5C66A; margin-left: 6px; }
+  .portal-stream {
+    margin: 10px 0 0;
+    min-height: 92px;
+    padding: 10px 12px;
+    background: var(--bg-0);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--text-0);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .portal-stream .caret { display: inline-block; width: 7px; background: var(--accent); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .portal h3 {
+    margin: 16px 0 8px;
+    font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-1);
+  }
+  .arriving { display: flex; gap: 6px; overflow: hidden; }
+  .arriving .q {
+    flex: 0 0 auto; width: 74px; border-radius: 5px; overflow: hidden;
+    border: 1px solid var(--border); background: var(--bg-0); opacity: 0.85;
+  }
+  .arriving .q img { width: 74px; height: 46px; object-fit: cover; display: block; }
+  .arriving .q div { font-size: 9px; padding: 3px 4px; color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .arriving .more { align-self: center; font-size: 11px; color: var(--text-1); padding-left: 4px; white-space: nowrap; }
+
+  .lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 760px) { .lanes { grid-template-columns: 1fr; } }
+  .lane {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--lane-color);
+    border-radius: 10px;
+    display: flex; flex-direction: column;
+    min-height: 420px;
+    max-height: calc(100vh - 330px);
+  }
+  .lane-cleared { --lane-color: #3DBD5D; }
+  .lane-review  { --lane-color: #E8A317; }
+  .lane-hold    { --lane-color: #D94040; }
+  .lane-head { padding: 12px 14px 8px; border-bottom: 1px solid var(--border); }
+  .lane-head .t { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 14px; }
+  .lane-head .t span { font-size: 22px; color: var(--lane-color); font-variant-numeric: tabular-nums; }
+  .lane-head small { display: block; font-size: 11px; color: var(--text-1); margin-top: 2px; }
+  .lane-list { overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .vcard {
+    display: grid; grid-template-columns: 64px 1fr; gap: 8px;
+    padding: 6px; border-radius: 7px; cursor: pointer;
+    background: var(--bg-0); border: 1px solid var(--border);
+    animation: slidein 0.45s ease-out;
+    position: relative;
+  }
+  .vcard:hover { border-color: var(--accent); }
+  .vcard img { width: 64px; height: 44px; object-fit: cover; border-radius: 4px; display: block; }
+  .vcard .n { font-size: 12px; font-weight: 600; line-height: 1.25; }
+  .vcard .m { font-size: 10.5px; color: var(--text-1); margin-top: 2px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .vcard .done {
+    position: absolute; right: 6px; top: 6px;
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
+    padding: 2px 6px; border-radius: 4px; background: rgba(61,189,93,0.18); color: #7FE09A;
+  }
+  .vcard .done.ovr { background: rgba(232,163,23,0.2); color: #F5C66A; }
+  .vcard.awaiting { border-color: rgba(232,163,23,0.45); }
+  .lane-hold .vcard.awaiting { border-color: rgba(217,64,64,0.55); }
+  @keyframes slidein { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+  .sev {
+    display: inline-block; padding: 1px 6px; border-radius: 4px;
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.6px; color: #fff;
+  }
+  .lane-empty { font-size: 12px; color: var(--text-1); padding: 14px 8px; text-align: center; }
+
+  .summary { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: space-between; }
+  .summary h2 { border: none; padding: 0; margin: 0 0 4px; }
+  .summary p { margin: 0; color: var(--text-1); font-size: 13px; line-height: 1.6; }
+  .summary a.lane-btn { text-decoration: none; display: inline-block; }
+
+  /* ---------- Review drawer ---------- */
+  /* Below the shared chrome's bar and footer, never over them: the frame stays
+     visible (demos/ui/README.md), including its live meters. */
+  .drawer {
+    position: fixed; left: 0; right: 0; top: var(--zgx-bar-h, 56px); bottom: 24px;
+    z-index: 2147482000; display: flex; justify-content: flex-end;
+  }
+  .drawer-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.55); }
+  .drawer-panel {
+    position: relative;
+    width: min(560px, 100%);
+    height: 100%;
+    overflow-y: auto;
+    background: var(--bg-1);
+    border-left: 1px solid var(--border-strong);
+    padding: 22px 24px 40px;
+    box-shadow: -12px 0 40px rgba(0,0,0,0.5);
+    animation: drawerin 0.25s ease-out;
+  }
+  @keyframes drawerin { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .drawer-close {
+    position: absolute; right: 14px; top: 12px;
+    background: none; border: none; color: var(--text-1); font-size: 22px; cursor: pointer;
+  }
+  .drawer-panel img.photo { width: 100%; border-radius: 8px; border: 1px solid var(--border); display: block; margin-top: 10px; }
+  .drawer-panel h3 {
+    font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase;
+    color: var(--text-1); margin: 20px 0 8px;
+  }
+  .drawer-panel .lane-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; }
+  .kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; font-size: 13px; line-height: 1.45; }
+  .kv .k { color: var(--text-1); font-size: 11px; letter-spacing: 0.8px; text-transform: uppercase; padding-top: 2px; }
+  .note-warn {
+    margin-top: 10px; padding: 8px 10px; border-radius: 6px; font-size: 12px;
+    background: rgba(232,163,23,0.12); border: 1px solid rgba(232,163,23,0.4); color: #F5C66A;
+  }
+  .decide-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .decide-grid button {
+    padding: 10px 8px; border-radius: 6px; cursor: pointer;
+    background: var(--bg-0); color: var(--text-0);
+    border: 1px solid var(--border-strong);
+    font: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-align: left;
+  }
+  .decide-grid button small { display: block; font-weight: 400; color: var(--text-1); font-size: 10.5px; margin-top: 2px; }
+  .decide-grid button.ai { border-color: var(--accent); }
+  .decide-grid button.picked { background: var(--hp-blue); border-color: var(--hp-blue); color: #fff; }
+  .decide-grid button.picked small { color: #dbe6ff; }
+  .drawer-panel textarea {
+    width: 100%; min-height: 64px; margin-top: 8px;
+    background: var(--bg-0); color: var(--text-0);
+    border: 1px solid var(--border-strong); border-radius: 6px;
+    padding: 8px 10px; font: inherit; font-size: 13px; resize: vertical;
+  }
 </style>
 </head>
 <body>
@@ -509,6 +831,73 @@
   </div>
 </header>
 
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="lane" role="tab">Inspection Lane</button>
+  <button class="tab" data-tab="spot" role="tab">Spot Check</button>
+</nav>
+
+<!-- ============= INSPECTION LANE ============= -->
+<section id="laneView">
+  <div class="panel lane-controls">
+    <div class="field">
+      <label for="lanePort">Port of Entry</label>
+      <select id="lanePort"></select>
+    </div>
+    <div class="field grow">
+      <label for="laneVessel">Vessel</label>
+      <input type="text" id="laneVessel" maxlength="60" />
+    </div>
+    <div class="field">
+      <label>Mode</label>
+      <div class="seg" id="laneMode">
+        <button data-mode="live" class="on">Live</button>
+        <button data-mode="replay" id="modeReplayBtn">Replay</button>
+      </div>
+    </div>
+    <button class="lane-btn" id="laneStart">&#9654; Start discharge</button>
+    <button class="lane-btn secondary" id="laneStop" disabled>&#9632; Stop</button>
+    <div class="lane-status" id="laneStatus"></div>
+  </div>
+
+  <div class="replay-banner" id="replayBanner" hidden></div>
+
+  <div class="stats-strip" id="laneStats"></div>
+
+  <div class="lane-grid">
+    <section class="panel portal">
+      <h2>Inspection portal <span id="portalCount"></span></h2>
+      <div class="portal-frame" id="portalFrame">
+        <div class="cams" id="portalCams" hidden></div>
+        <div class="scan-sweep"></div>
+        <div class="portal-empty" id="portalEmpty">Press <b>&nbsp;Start discharge&nbsp;</b> to roll vehicles off the carrier and through the portal cameras.</div>
+      </div>
+      <div class="portal-meta" id="portalMeta"></div>
+      <pre class="portal-stream" id="portalStream"></pre>
+      <h3>Arriving</h3>
+      <div class="arriving" id="arriving"><span class="more">No vessel discharging.</span></div>
+    </section>
+
+    <section class="lanes">
+      <div class="lane lane-cleared">
+        <div class="lane-head"><div class="t">&#10003; Cleared <span id="count-cleared">0</span></div><small>No damage seen &mdash; released automatically</small></div>
+        <div class="lane-list" id="list-cleared"></div>
+      </div>
+      <div class="lane lane-review">
+        <div class="lane-head"><div class="t">&#9873; Needs inspection <span id="count-review">0</span></div><small>Minor finding or unsure &mdash; a human confirms</small></div>
+        <div class="lane-list" id="list-review"></div>
+      </div>
+      <div class="lane lane-hold">
+        <div class="lane-head"><div class="t">&#9940; Hold <span id="count-hold">0</span></div><small>Major or critical damage &mdash; inspector decides</small></div>
+        <div class="lane-list" id="list-hold"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="panel summary" id="runSummary" hidden></div>
+</section>
+
+<!-- ============= SPOT CHECK (single photo) ============= -->
+<section id="spotView" hidden>
 <main>
   <!-- ============= LEFT: INPUT ============= -->
   <section class="panel">
@@ -546,7 +935,7 @@
       <div id="imagePreviewWrap">
         <img id="imagePreview" alt="Preview" />
         <div class="preview-meta" id="previewMeta"></div>
-        <!-- CC BY / BY-SA require attribution; samples.json carries it per photo. -->
+        <!-- CC BY / BY-SA require attribution; vehicles.json carries it per photo. -->
         <div class="preview-credit" id="previewCredit"></div>
       </div>
     </div>
@@ -561,7 +950,7 @@
           <option value="damage">Damaged only</option>
         </select>
       </div>
-      <!-- Built from /samples/samples.json, so adding a photo is a file plus a manifest entry. -->
+      <!-- Built from /samples/vehicles.json: one tile per vehicle, showing its primary view. -->
       <div class="sample-grid" id="sampleGrid"></div>
     </div>
 
@@ -580,6 +969,13 @@
     </div>
   </section>
 </main>
+</section>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="drawer-backdrop" data-close></div>
+  <aside class="drawer-panel" role="dialog" aria-modal="true" id="drawerPanel"></aside>
+</div>
+
 
 <footer>
   Compliance by Architecture &middot; 100% On-Prem Inference &middot; Zero Cloud Dependency
@@ -647,6 +1043,10 @@
   }
 
   // ---- Sample gallery ----
+  // Path segments encoded one by one: files live in per-vehicle folders, and
+  // encodeURIComponent on the whole path would turn the "/" into %2F.
+  const samplePath = (f) => '/samples/' + f.split('/').map(encodeURIComponent).join('/');
+
   function renderSamples() {
     const brand = sampleBrand.value, group = sampleGroup.value;
     const shown = samples.filter(s => (!brand || s.brand === brand) && (!group || s.group === group));
@@ -654,7 +1054,7 @@
     shown.forEach(s => {
       const tile = document.createElement('div');
       tile.className = 'sample-tile' + (s.file === selectedSample ? ' selected' : '');
-      tile.innerHTML = `<img src="/samples/${encodeURIComponent(s.file)}" alt="${escapeHtml(s.vehicle)}" loading="lazy" />
+      tile.innerHTML = `<img src="${samplePath(s.file)}" alt="${escapeHtml(s.vehicle)}" loading="lazy" />
         <div class="caption"><b>${escapeHtml(s.brand)}</b><span class="${s.group === 'damage' ? 'dmg' : ''}">${escapeHtml(s.condition)}</span></div>`;
       tile.addEventListener('click', () => selectSample(s, tile));
       sampleGrid.appendChild(tile);
@@ -666,7 +1066,7 @@
     tile.classList.add('selected');
     selectedSample = s.file;
     selectedFile = null;
-    imagePreview.src = `/samples/${encodeURIComponent(s.file)}`;
+    imagePreview.src = samplePath(s.file);
     imagePreviewWrap.classList.add('active');
     previewMeta.textContent = `Sample: ${s.vehicle}`;
     previewCredit.innerHTML = `Photo: ${escapeHtml(s.author)} \u00b7 ` +
@@ -675,8 +1075,10 @@
     submitBtn.disabled = false;
   }
 
-  fetch('/samples/samples.json').then(r => r.json()).then(m => {
-    samples = m.samples || [];
+  fetch('/samples/vehicles.json').then(r => r.json()).then(m => {
+    // Spot Check is single-photo: each vehicle contributes its primary view.
+    samples = (m.vehicles || []).map(v => ({ ...v.views[0], brand: v.brand, vehicle: v.vehicle, group: v.group,
+      condition: v.group === 'damage' ? 'Damaged' : (v.consignment === 'classic' ? 'Clean · classic' : 'Clean') }));
     [...new Set(samples.map(s => s.brand))].sort().forEach(b => {
       const o = document.createElement('option'); o.value = o.textContent = b; sampleBrand.appendChild(o);
     });
@@ -804,6 +1206,467 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
   }
+</script>
+
+<script>
+/* ---------- Inspection lane ----------
+   Server-driven: GET /api/lane/state is the truth, /api/lane/events streams
+   changes. A reload (or the launcher reopening the iframe) re-syncs from the
+   snapshot, so nothing here is the only copy of a run. */
+(() => {
+  const SEV_COLOR = { NONE: '#3DBD5D', MINOR: '#95C73E', MODERATE: '#E8A317', MAJOR: '#E66B2A', CRITICAL: '#D94040' };
+  const LANE_COLOR = { cleared: '#3DBD5D', review: '#E8A317', hold: '#D94040' };
+  const LANE_LABEL = { cleared: 'Cleared', review: 'Needs inspection', hold: 'Hold' };
+  const ACTIONS = [
+    ['RELEASE', 'Release', 'Outbound yard / dealer transport'],
+    ['TOUCH_UP', 'Touch-up bay', 'Cosmetic correction, then release'],
+    ['BODY_SHOP_HOLD', 'Body shop hold', 'Hold pending repair estimate'],
+    ['CARRIER_CLAIM', 'Carrier claim', 'Document and claim against carrier'],
+    ['REJECT', 'Reject', 'Refuse acceptance, return to origin'],
+  ];
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => escapeHtml(s);
+  const url = (f) => '/samples/' + f.split('/').map(encodeURIComponent).join('/');
+  const img = (v) => url(v.file);
+  const ANGLE = { front_left: 'FRONT-LEFT', front_right: 'FRONT-RIGHT', front: 'FRONT', left: 'LEFT SIDE',
+                  right: 'RIGHT SIDE', rear_left: 'REAR-LEFT', rear_right: 'REAR-RIGHT', rear: 'REAR' };
+  const nViews = (v) => `<span class="chip-n">${v.views.length} CAMS</span>`;
+  const classic = (v) => v.consignment === 'classic' ? '<span class="chip-classic">CLASSIC</span>' : '';
+  const sevChip = (s) => s ? `<span class="sev" style="background:${SEV_COLOR[s] || '#666'}">${esc(s)}</span>` : '';
+
+  let snap = null, run = null, byVid = new Map();
+  let mode = 'live';
+  let streamVid = null, streamText = '';
+  let drawerVid = null, fullText = '', pendingAction = null;
+  let elapsedBase = 0, elapsedAt = Date.now();
+
+  // ---- tabs ----
+  function showTab(name) {
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+    $('laneView').hidden = name !== 'lane';
+    $('spotView').hidden = name !== 'spot';
+    try { localStorage.setItem('vi-tab', name); } catch (e) { /* storage blocked: default tab */ }
+  }
+  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  try { if (localStorage.getItem('vi-tab') === 'spot') showTab('spot'); } catch (e) { /* default tab */ }
+
+  // ---- controls ----
+  $('laneMode').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-mode]');
+    if (!b || b.disabled) return;
+    mode = b.dataset.mode;
+    document.querySelectorAll('#laneMode button').forEach((x) => x.classList.toggle('on', x === b));
+    renderControls();
+  });
+
+  $('laneStart').addEventListener('click', async () => {
+    if (run && run.status === 'running' &&
+        !confirm('A discharge is in progress. Start a new one? The current run will be discarded.')) return;
+    setStatus('Starting…');
+    try {
+      const r = await fetch('/api/lane/start', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ port: $('lanePort').value, vessel: $('laneVessel').value, mode }),
+      });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `HTTP ${r.status}`);
+      applySnapshot(await r.json());
+    } catch (err) { setStatus(err.message, true); }
+  });
+
+  $('laneStop').addEventListener('click', async () => {
+    try { applySnapshot(await (await fetch('/api/lane/stop', { method: 'POST' })).json()); }
+    catch (err) { setStatus(err.message, true); }
+  });
+
+  function setStatus(text, err) {
+    const el = $('laneStatus');
+    el.textContent = text || '';
+    el.classList.toggle('err', !!err);
+  }
+
+  // ---- state ----
+  async function loadState() {
+    try { applySnapshot(await (await fetch('/api/lane/state', { cache: 'no-store' })).json()); }
+    catch (err) { setStatus('Lost contact with the inspection service: ' + err.message, true); }
+  }
+
+  function applySnapshot(s) {
+    snap = s; run = s.run;
+    byVid = new Map((run ? run.vehicles : []).map((v) => [v.vid, v]));
+    const ps = $('lanePort');
+    if (!ps.options.length) {
+      Object.entries(s.ports).forEach(([k, p]) => {
+        const o = document.createElement('option'); o.value = k; o.textContent = `${p.name} — ${p.terminal}`; ps.appendChild(o);
+      });
+      $('laneVessel').value = s.default_vessel;
+    }
+    if (run) { ps.value = run.port; $('laneVessel').value = run.vessel; }
+    const scanning = run && run.vehicles.find((v) => v.state === 'scanning');
+    streamVid = scanning ? scanning.vid : null;
+    streamText = '';
+    setElapsed(run && run.stats ? run.stats.elapsed_s : 0);
+    renderAll(false);
+  }
+
+  function upsert(v) {
+    byVid.set(v.vid, v);
+    if (run) run.vehicles[v.idx - 1] = v;
+  }
+
+  function setElapsed(sec) { elapsedBase = sec || 0; elapsedAt = Date.now(); }
+  function elapsedNow() {
+    return run && run.status === 'running' ? elapsedBase + (Date.now() - elapsedAt) / 1000 : elapsedBase;
+  }
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const fmtDate = (iso) => { try { return new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return iso; } };
+
+  // ---- render ----
+  function renderAll() {
+    renderControls(); renderBanner(); renderStats(); renderPortal(); renderArriving(); renderLanes(); renderSummary();
+    if (drawerVid) renderDrawer();
+  }
+
+  function renderControls() {
+    const rb = $('modeReplayBtn');
+    const ra = snap && snap.replay_available;
+    rb.disabled = !ra;
+    rb.title = ra ? `Recorded ${fmtDate(ra.recorded_at)} on ${ra.device} · ${ra.vehicles} vehicles`
+                  : 'No recorded vessel on this device yet';
+    if (!ra && mode === 'replay') { mode = 'live'; document.querySelectorAll('#laneMode button').forEach((x) => x.classList.toggle('on', x.dataset.mode === 'live')); }
+    const running = run && run.status === 'running';
+    $('laneStop').disabled = !running;
+    $('laneStart').innerHTML = mode === 'replay' ? '&#9654; Play replay' : '&#9654; Start discharge';
+    $('laneStart').disabled = mode === 'replay' && !ra;
+    if (!run) {
+      setStatus(mode === 'live'
+        ? `Live: ${snap ? snap.live_size : ''} vehicles, every one a real model call (${snap ? snap.model_label : ''}). About two minutes.`
+        : `Replay: ${ra ? ra.vehicles : ''} vehicles recorded on this device, played back at speed. No model calls.`);
+    } else if (running) {
+      setStatus(`Discharging ${run.vessel} at ${run.port_name} — ${run.mode === 'replay' ? 'REPLAY' : 'live inference'}.`);
+    } else if (run.status === 'error') {
+      setStatus('Run stopped on an error: ' + (run.error || 'unknown'), true);
+    } else {
+      setStatus(run.status === 'finished' ? `Discharge of ${run.vessel} complete.` : `Discharge of ${run.vessel} stopped.`);
+    }
+  }
+
+  function renderBanner() {
+    const b = $('replayBanner');
+    if (run && run.mode === 'replay' && run.replay) {
+      const r = run.replay;
+      b.textContent = `REPLAY — recorded ${fmtDate(r.recorded_at)} on ${r.device} · ${r.model_label || r.model}. Not live: no model is running.`;
+      b.hidden = false;
+    } else b.hidden = true;
+  }
+
+  function renderStats() {
+    const st = (run && run.stats) || {};
+    const replay = run && run.mode === 'replay';
+    const cell = (k, v, s) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
+    const dash = '—';
+    $('laneStats').innerHTML = [
+      cell('Inspected', run ? `${st.inspected || 0}<span style="font-size:14px;color:var(--text-1)"> / ${st.total || 0}</span>` : dash,
+           run ? (run.status === 'running' ? 'discharging' : run.status) : 'no vessel'),
+      cell('Elapsed', run ? `<span id="elapsedVal">${mmss(elapsedNow())}</span>` : dash, replay ? 'playback time' : 'wall clock'),
+      cell('Model time / vehicle', st.avg_s ? `${st.avg_s.toFixed(1)}s` : dash, replay ? 'as recorded, live' : 'triage, measured'),
+      cell('Throughput', st.per_hour ? `${st.per_hour}<span style="font-size:13px;color:var(--text-1)">/hr</span>` : dash, 'one portal, one device'),
+      cell('Auto-cleared', st.auto_clear_pct != null ? `${st.auto_clear_pct}%` : dash, st.inspected ? `${st.cleared} released, no human` : ''),
+      cell('Awaiting a human', run ? `${st.awaiting_human || 0}` : dash, run ? `${st.review || 0} inspect · ${st.hold || 0} hold` : ''),
+      cell('Inspector decisions', run ? `${st.decided || 0}` : dash, st.decided ? `${st.agree} agreed · ${st.override} overrode AI` : ''),
+    ].join('');
+  }
+
+  function current() {
+    if (!run) return null;
+    const s = run.vehicles.find((v) => v.state === 'scanning');
+    if (s) return s;
+    const routed = run.vehicles.filter((v) => v.state === 'routed');
+    return routed.length ? routed[routed.length - 1] : null;
+  }
+
+  let camsFor = null;   // vid whose camera tiles are currently built
+  function renderPortal() {
+    const v = current();
+    const frame = $('portalFrame'), cams = $('portalCams');
+    frame.querySelectorAll('.stamp').forEach((n) => n.remove());
+    $('portalCount').textContent = run ? `${(run.stats && run.stats.inspected) || 0} of ${run.vehicles.length}` : '';
+    if (!v) {
+      cams.hidden = true; cams.innerHTML = ''; camsFor = null; $('portalEmpty').hidden = false; frame.classList.remove('scanning');
+      $('portalMeta').innerHTML = ''; $('portalStream').textContent = '';
+      return;
+    }
+    $('portalEmpty').hidden = true; cams.hidden = false;
+    if (camsFor !== v.vid) {
+      // A new vehicle in the portal: build one tile per camera and "capture"
+      // them in sequence, the way a drive-through portal fires.
+      camsFor = v.vid;
+      cams.className = 'cams n' + v.views.length;
+      cams.innerHTML = v.views.map((w) =>
+        `<div class="cam" data-angle="${esc(w.angle)}"><img src="${url(w.file)}" alt="${esc(ANGLE[w.angle] || w.angle)}" />
+          <span class="lbl">${esc(ANGLE[w.angle] || w.angle)} CAM</span></div>`).join('');
+      const tiles = [...cams.querySelectorAll('.cam')];
+      if (v.state === 'scanning') {
+        tiles.forEach((tile, k) => setTimeout(() => { tile.classList.add('captured', 'flash'); }, 120 + k * 160));
+      } else tiles.forEach((tile) => tile.classList.add('captured'));
+    }
+    frame.classList.toggle('scanning', v.state === 'scanning');
+    const t = v.triage;
+    cams.querySelectorAll('.cam').forEach((tile) => {
+      const a = tile.dataset.angle;
+      tile.classList.toggle('dmg', !!(t && (t.damage_views || []).includes(a)));
+      tile.querySelectorAll('.find').forEach((n) => n.remove());
+      const find = t && t.photo_findings && t.photo_findings[a];
+      if (find) tile.insertAdjacentHTML('beforeend', `<div class="find">${esc(find)}</div>`);
+    });
+    if (v.state === 'routed') {
+      const s = document.createElement('div');
+      s.className = 'stamp'; s.style.background = LANE_COLOR[v.lane]; s.textContent = LANE_LABEL[v.lane];
+      frame.appendChild(s);
+    }
+    $('portalMeta').innerHTML = `<span style="color:var(--text-1)">#${v.idx}</span> <b>${esc(v.vehicle)}</b> ${classic(v)}
+      <span class="vin-chip">${esc(v.vin)}<em>SIMULATED VIN</em></span> ${nViews(v)} ${t ? sevChip(t.severity) : ''}`;
+    renderStream();
+  }
+
+  function renderStream() {
+    const v = current();
+    const el = $('portalStream');
+    if (!v) { el.textContent = ''; return; }
+    if (v.state === 'scanning') {
+      const sofar = v.vid === streamVid ? streamText : '';
+      el.innerHTML = sofar
+        ? esc(sofar) + '<span class="caret">&nbsp;</span>'
+        : `<span style="color:var(--text-1)">Reading ${v.views.length} camera views…</span><span class="caret">&nbsp;</span>`;
+    } else {
+      el.textContent = v.triage ? v.triage.raw : '';
+    }
+  }
+
+  function renderArriving() {
+    const box = $('arriving');
+    if (!run) { box.innerHTML = '<span class="more">No vessel discharging.</span>'; return; }
+    const q = run.vehicles.filter((v) => v.state === 'queued');
+    if (!q.length) { box.innerHTML = `<span class="more">${run.status === 'running' ? 'Last vehicle in the portal.' : 'Nothing queued.'}</span>`; return; }
+    box.innerHTML = q.slice(0, 6).map((v) =>
+      `<div class="q"><img src="${img(v)}" alt="" loading="lazy" decoding="async" /><div>${esc(v.brand)} · ×${v.views.length}</div></div>`).join('') +
+      (q.length > 6 ? `<span class="more">+${q.length - 6} more</span>` : '');
+  }
+
+  function cardHtml(v) {
+    const d = v.decision;
+    const done = d ? `<span class="done ${d.agrees_with_ai ? '' : 'ovr'}">${d.agrees_with_ai ? '✓ ' : '↺ '}${esc(d.action.replace(/_/g, ' ').toLowerCase())}</span>` : '';
+    const awaiting = !d && v.lane !== 'cleared' ? ' awaiting' : '';
+    return `<div class="vcard${awaiting}" data-vid="${esc(v.vid)}">
+      <img src="${img(v)}" alt="" loading="lazy" decoding="async" />
+      <div><div class="n">${esc(v.vehicle)}</div>
+      <div class="m">${sevChip(v.triage && v.triage.severity)}${classic(v)}<span>#${v.idx} · ×${v.views.length} · …${esc(v.vin.slice(-6))}</span></div></div>${done}</div>`;
+  }
+
+  function renderLanes() {
+    ['cleared', 'review', 'hold'].forEach((lane) => {
+      const list = $('list-' + lane);
+      const vs = run ? run.vehicles.filter((v) => v.lane === lane).reverse() : [];
+      $('count-' + lane).textContent = vs.length;
+      list.innerHTML = vs.length ? vs.map(cardHtml).join('') : `<div class="lane-empty">${run ? 'None yet' : '—'}</div>`;
+      list.querySelectorAll('.vcard').forEach((c) => (c.style.animation = 'none'));
+    });
+  }
+
+  function addCard(v) {
+    const list = $('list-' + v.lane);
+    const empty = list.querySelector('.lane-empty');
+    if (empty) empty.remove();
+    list.insertAdjacentHTML('afterbegin', cardHtml(v));
+    $('count-' + v.lane).textContent = list.querySelectorAll('.vcard').length;
+  }
+
+  function updateCard(v) {
+    const old = document.querySelector(`.vcard[data-vid="${CSS.escape(v.vid)}"]`);
+    if (!old) return;
+    old.insertAdjacentHTML('afterend', cardHtml(v));
+    const fresh = old.nextElementSibling; fresh.style.animation = 'none';
+    old.remove();
+  }
+
+  document.querySelector('.lanes').addEventListener('click', (e) => {
+    const c = e.target.closest('.vcard');
+    if (c) openDrawer(c.dataset.vid);
+  });
+
+  function renderSummary() {
+    const box = $('runSummary');
+    if (!run || run.status === 'running') { box.hidden = true; return; }
+    const st = run.stats || {};
+    box.hidden = false;
+    box.innerHTML = `<div>
+        <h2>${run.status === 'finished' ? 'Vessel discharged' : 'Discharge stopped'} — ${esc(run.vessel)}</h2>
+        <p>${st.inspected} of ${st.total} vehicles inspected${run.mode === 'replay' ? ' (replay)' : ''}:
+          <b style="color:${LANE_COLOR.cleared}">${st.cleared} cleared automatically</b>,
+          <b style="color:${LANE_COLOR.review}">${st.review} need inspection</b>,
+          <b style="color:${LANE_COLOR.hold}">${st.hold} on hold</b>.
+          ${st.avg_s ? `Model time ${st.avg_s.toFixed(1)} s per vehicle ≈ ${st.per_hour} vehicles/hour from one device.` : ''}
+          ${st.awaiting_human ? `<br/>${st.awaiting_human} flagged vehicle${st.awaiting_human === 1 ? ' is' : 's are'} still waiting for an inspector — click any card to decide.` : (st.review + st.hold ? '<br/>Every flagged vehicle has an inspector decision.' : '')}</p>
+      </div>
+      <a class="lane-btn" href="/api/lane/report.csv">&#8681; Inspection report (CSV)</a>`;
+  }
+
+  // ---- review drawer ----
+  let drawerView = 0;
+  function openDrawer(vid) {
+    drawerVid = vid; fullText = '';
+    const dv = byVid.get(vid);
+    // Open on the first camera that saw damage, if any.
+    const firstDmg = dv && dv.triage ? dv.views.findIndex((w) => (dv.triage.damage_views || []).includes(w.angle)) : -1;
+    drawerView = firstDmg >= 0 ? firstDmg : 0;
+    const v = byVid.get(vid);
+    pendingAction = v && v.decision ? v.decision.action : null;
+    $('drawer').hidden = false;
+    renderDrawer();
+  }
+  function closeDrawer() { drawerVid = null; $('drawer').hidden = true; }
+  $('drawer').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeDrawer(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerVid) closeDrawer(); });
+
+  function renderDrawer() {
+    const v = byVid.get(drawerVid);
+    const panel = $('drawerPanel');
+    if (!v) { closeDrawer(); return; }
+    const t = v.triage, f = v.full_report, d = v.decision;
+    if (drawerView >= v.views.length) drawerView = 0;
+    const shown = v.views[drawerView], c = shown.credit || {};
+    const dmgViews = (t && t.damage_views) || [];
+    const strip = `<div class="view-strip">${v.views.map((w, k) =>
+      `<button data-view="${k}" class="${k === drawerView ? 'on' : ''} ${dmgViews.includes(w.angle) ? 'dmg' : ''}">
+        <img src="${url(w.file)}" alt="" /><span>${esc(ANGLE[w.angle] || w.angle)}${dmgViews.includes(w.angle) ? ' ⚠' : ''}</span></button>`).join('')}</div>`;
+    const finding = t && t.photo_findings && t.photo_findings[shown.angle];
+    const credit = `Photo: ${esc(c.author || 'unknown')} · ` +
+      (c.license_url ? `<a href="${esc(c.license_url)}" target="_blank" rel="noopener">${esc(c.license)}</a>` : esc(c.license || '')) +
+      (c.source ? ` · <a href="${esc(c.source)}" target="_blank" rel="noopener">source</a>` : '') + ' · resized';
+
+    let fullHtml;
+    if (!t) fullHtml = '<p style="color:var(--text-1);font-size:13px">Not inspected yet.</p>';
+    else if (!f) fullHtml = `<button class="lane-btn secondary" id="fullBtn">Generate detailed report</button>
+        <div style="font-size:11px;color:var(--text-1);margin-top:6px">Live inference, ~10–15 s${run && run.status === 'running' ? '; runs after the vehicle in the portal' : ''}.</div>`;
+    else if (f.status === 'queued') fullHtml = '<p style="color:var(--text-1);font-size:13px">Queued — runs after the vehicle currently in the portal…</p>';
+    else if (f.status === 'running') fullHtml = `<pre class="portal-stream" id="fullStream">${esc(fullText)}</pre>`;
+    else if (f.status === 'error') fullHtml = `<div class="error-box">Detailed report failed: ${esc(f.error)}</div>`;
+    else fullHtml = `<div class="kv">
+        <div class="k">Severity</div><div>${sevChip(f.severity)}</div>
+        <div class="k">Vehicle</div><div>${esc(f.vehicle_type)}</div>
+        <div class="k">Panels</div><div>${esc(f.affected_panels)}</div>
+        <div class="k">Observations</div><div>${esc(f.observations)}</div>
+        <div class="k">Affected area</div><div>${f.affected_area_percent != null ? f.affected_area_percent + '%' : 'n/a'}</div>
+        <div class="k">Summary</div><div>${esc(f.summary)}</div>
+        <div class="k">Model time</div><div>${f.seconds}s · generated live</div></div>
+        ${f.differs_from_triage ? `<div class="note-warn">The detailed report grades this <b>${esc(f.severity)}</b>; triage said <b>${esc(t.severity)}</b>. The two passes disagree — that is exactly why a person decides.</div>` : ''}`;
+
+    const aiPick = t ? t.disposition : null;
+    const pick = pendingAction || (d && d.action) || null;
+    panel.innerHTML = `<button class="drawer-close" data-close aria-label="Close">&times;</button>
+      <div style="font-size:11px;color:var(--text-1);letter-spacing:1px;text-transform:uppercase">Vehicle #${v.idx} · ${esc(v.brand)}</div>
+      <h2 style="margin:4px 0 8px;font-size:20px;font-weight:600;border:none;padding:0;text-transform:none;letter-spacing:0;color:var(--text-0)">${esc(v.vehicle)}</h2>
+      <span class="vin-chip">${esc(v.vin)}<em>SIMULATED VIN</em></span>
+      ${v.lane ? `<div style="margin-top:10px"><span class="lane-tag" style="background:${LANE_COLOR[v.lane]};color:#111">${LANE_LABEL[v.lane]}</span>
+        <span style="font-size:12px;color:var(--text-1);margin-left:8px">${esc(v.reason || '')}</span></div>` : ''}
+      <img class="photo" src="${url(shown.file)}" alt="${esc(v.vehicle)} — ${esc(ANGLE[shown.angle] || shown.angle)}" />
+      ${finding ? `<div class="photo-find"><b>${esc(ANGLE[shown.angle] || shown.angle)} camera:</b> ${esc(finding)}</div>` : ''}
+      <div class="preview-credit">${credit}</div>
+      ${strip}
+      <h3>AI triage <span style="text-transform:none;letter-spacing:0;font-weight:400">· ${v.views.length} cameras, one model call</span></h3>
+      ${t ? `<div class="kv">
+        <div class="k">Severity</div><div>${sevChip(t.severity)}${t.severity_explicit ? '' : ' <span style="color:#F5C66A;font-size:12px">model output incomplete</span>'}</div>
+        <div class="k">Panels</div><div>${esc(t.affected_panels)}</div>
+        <div class="k">Finding</div><div>${esc(t.observations)}</div>
+        <div class="k">Seen by</div><div>${dmgViews.length ? dmgViews.map((a) => esc(ANGLE[a] || a)).join(', ') : 'no camera'}</div>
+        <div class="k">Suggests</div><div>${esc(t.disposition_label)}</div>
+        <div class="k">Model time</div><div>${t.seconds}s${run && run.mode === 'replay' ? ' (recorded)' : ''}</div></div>` : '<p style="color:var(--text-1);font-size:13px">Not inspected yet.</p>'}
+      <h3>Detailed report</h3>
+      ${fullHtml}
+      ${t ? `<h3>Inspector decision</h3>
+      <div class="decide-grid">${ACTIONS.map(([k, label, sub]) =>
+        `<button data-act="${k}" class="${k === aiPick ? 'ai' : ''} ${k === pick ? 'picked' : ''}">${label}<small>${k === aiPick ? 'AI suggests · ' : ''}${sub}</small></button>`).join('')}</div>
+      <textarea id="decisionNote" placeholder="Inspector note (optional)">${esc(d ? d.note : '')}</textarea>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+        <button class="lane-btn" id="decideBtn" ${pick ? '' : 'disabled'}>Record decision</button>
+        <span style="font-size:12px;color:var(--text-1)">${d ? `Recorded ${esc(d.label.toLowerCase())} at ${esc(fmtDate(d.at))}${d.agrees_with_ai ? ' — agrees with AI' : ' — overrides AI'}` : ''}</span>
+      </div>` : ''}`;
+
+    panel.querySelectorAll('.view-strip button').forEach((b) => b.addEventListener('click', () => {
+      drawerView = +b.dataset.view; renderDrawer();
+    }));
+    const fb = $('fullBtn');
+    if (fb) fb.addEventListener('click', async () => {
+      fb.disabled = true;
+      try { upsert(await (await fetch(`/api/lane/${encodeURIComponent(v.vid)}/full_report`, { method: 'POST' })).json()); renderDrawer(); }
+      catch (err) { fb.disabled = false; alert('Could not start the detailed report: ' + err.message); }
+    });
+    panel.querySelectorAll('.decide-grid button').forEach((b) => b.addEventListener('click', () => {
+      pendingAction = b.dataset.act;
+      panel.querySelectorAll('.decide-grid button').forEach((x) => x.classList.toggle('picked', x === b));
+      $('decideBtn').disabled = false;
+    }));
+    const db = $('decideBtn');
+    if (db) db.addEventListener('click', async () => {
+      db.disabled = true;
+      try {
+        const r = await fetch(`/api/lane/${encodeURIComponent(v.vid)}/decision`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: pendingAction, note: $('decisionNote').value }),
+        });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `HTTP ${r.status}`);
+        upsert(await r.json());
+        renderDrawer();
+      } catch (err) { db.disabled = false; alert('Could not record the decision: ' + err.message); }
+    });
+  }
+
+  // ---- events ----
+  function handle(ev) {
+    switch (ev.type) {
+      case 'run_started':
+        applySnapshot(ev.snapshot); break;
+      case 'vehicle_scanning': {
+        const v = byVid.get(ev.vid); if (!v) return;
+        v.state = 'scanning'; streamVid = ev.vid; streamText = '';
+        renderPortal(); renderArriving(); break;
+      }
+      case 'token':
+        if (ev.vid === streamVid) { streamText += ev.text; renderStream(); }
+        break;
+      case 'vehicle_routed':
+        upsert(ev.vehicle); run.stats = ev.stats;
+        addCard(ev.vehicle); renderPortal(); renderStats(); renderArriving();
+        if (drawerVid === ev.vehicle.vid) renderDrawer();
+        break;
+      case 'decision':
+        upsert(ev.vehicle); run.stats = ev.stats;
+        updateCard(ev.vehicle); renderStats(); renderSummary();
+        if (drawerVid === ev.vehicle.vid) renderDrawer();
+        break;
+      case 'full_token':
+        if (ev.vid === drawerVid) { fullText += ev.text; const el = $('fullStream'); if (el) el.textContent = fullText; }
+        break;
+      case 'full_report':
+        upsert(ev.vehicle);
+        if (drawerVid === ev.vehicle.vid) {
+          if (ev.vehicle.full_report && ev.vehicle.full_report.status === 'running') fullText = '';
+          renderDrawer();
+        }
+        break;
+      case 'run_finished': case 'run_stopped': case 'error':
+        loadState(); break;
+    }
+  }
+
+  function connect() {
+    const es = new EventSource('/api/lane/events');
+    es.onopen = () => loadState();   // also re-syncs after any reconnect
+    es.onmessage = (e) => { let ev; try { ev = JSON.parse(e.data); } catch (err) { return; } if (run || ev.type === 'run_started') handle(ev); };
+  }
+
+  setInterval(() => { const el = $('elapsedVal'); if (el && run && run.status === 'running') el.textContent = mmss(elapsedNow()); }, 500);
+  loadState().then(connect);
+})();
 </script>
 
 <!-- zgx-ui:begin (generated by scripts/sync_ui.py — edit demos/ui/, not this) -->

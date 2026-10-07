@@ -1,7 +1,7 @@
 # =============================================================================
 # Port-of-Entry Vehicle Inspection Analyst - Docker Compose (Ollama backend)
 #
-# Thin FastAPI client over HOST Ollama (mistral-small3.2). Serves API + frontend on
+# Thin FastAPI client over HOST Ollama (mistral-small3.2, registered as vehicle-inspector). Serves API + frontend on
 # :8097 -- the port map lives in RUNBOOK.md, not here.
 #
 # Usage:
@@ -9,7 +9,7 @@
 #   docker compose down            # stop
 #
 # Prerequisites:
-#   - Ollama on the host with mistral-small3.2 pulled
+#   - Ollama on the host with mistral-small3.2 pulled and vehicle-inspector created
 # =============================================================================
 
 services:
@@ -30,10 +30,16 @@ services:
       # Bind-mounted so the shared ZGX chrome updates on restart, not rebuild.
       - ./frontend:/app/frontend:ro
       - ./sample-images:/app/sample-images:ro
+      # Recorded vessel runs for Replay mode (scripts/record_vessel_replay.py).
+      - ./data:/app/data:ro
     environment:
       - PORT=8097
       - OLLAMA_BASE_URL=http://localhost:11434/v1
-      - OLLAMA_MODEL=mistral-small3.2
+      # vehicle-inspector = mistral-small3.2 with an 8k context (Modelfile.vehicle).
+      # The default 131k context held 36.9 GB resident; this holds 15.8 GB.
+      - OLLAMA_MODEL=vehicle-inspector
+      - MODEL_LABEL=Mistral Small 3.2 (24B)
+      - REPLAY_DIR=/app/data/replays
       # Host IP for the startup banner -- auto-detected by start.sh
       - HOST_IP=${HOST_IP:-}
     # NOT a restart policy: a crash-loop scrolls the real error away. Failing

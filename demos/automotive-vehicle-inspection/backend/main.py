@@ -22,7 +22,8 @@ device. Zero cloud dependency.
 
 import os
 import io
-import base64
+import json
+import asyncio
 import random
 import string
 import time
@@ -32,8 +33,8 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
@@ -48,6 +49,20 @@ except ImportError:  # pragma: no cover - depends on how the container launches
     from backend.zgx_metrics import TokenLedger
 
 LEDGER = TokenLedger()
+
+try:  # noqa: E402 -- same two launch styles as the zgx_metrics import above
+    from inspection import (DISPOSITION_PLAYBOOK, INSPECTION_PROMPT, LANE_IMAGE_MAX, PORTS,
+                            REPORT_MAX_TOKENS, SEVERITY_TIERS, TRIAGE_MAX_TOKENS, classify_severity,
+                            format_prompt, parse_area_percent, parse_vlm_output,
+                            prepare_image_for_vlm, report_prompt, resolve_disposition, triage_prompt)
+    from lane import LaneManager
+except ImportError:  # pragma: no cover
+    from backend.inspection import (DISPOSITION_PLAYBOOK, INSPECTION_PROMPT, LANE_IMAGE_MAX, PORTS,
+                                    REPORT_MAX_TOKENS, SEVERITY_TIERS, TRIAGE_MAX_TOKENS,
+                                    classify_severity, format_prompt, parse_area_percent,
+                                    parse_vlm_output, prepare_image_for_vlm, report_prompt,
+                                    resolve_disposition, triage_prompt)
+    from backend.lane import LaneManager
 
 
 # -- Logging setup -----------------------------------------------------------
@@ -76,108 +91,10 @@ INFERENCE_TIMEOUT = float(os.environ.get("INFERENCE_TIMEOUT", "300"))
 # 0.3 the same showroom-clean photo came back NONE on one run and MAJOR on the
 # next. Greedy decoding gives the presenter the same report every time.
 INFERENCE_TEMPERATURE = float(os.environ.get("INFERENCE_TEMPERATURE", "0"))
-
-# -- Ports of entry ----------------------------------------------------------
-# Major US RoRo (roll-on / roll-off) terminals for finished-vehicle imports.
-# Lean structure -- just enough context to make the report look real.
-PORTS = {
-    "baltimore": {
-        "name": "Port of Baltimore",
-        "code": "USBAL",
-        "terminal": "Atlantic Terminal (Tradepoint)",
-        "state": "Maryland",
-    },
-    "brunswick": {
-        "name": "Port of Brunswick",
-        "code": "USBQK",
-        "terminal": "Colonel's Island Terminal",
-        "state": "Georgia",
-    },
-    "long_beach": {
-        "name": "Port of Long Beach",
-        "code": "USLGB",
-        "terminal": "Pier T RoRo Terminal",
-        "state": "California",
-    },
-    "jacksonville": {
-        "name": "Port of Jacksonville (JAXPORT)",
-        "code": "USJAX",
-        "terminal": "Blount Island Marine Terminal",
-        "state": "Florida",
-    },
-}
-
-# -- Damage severity tiers ---------------------------------------------------
-SEVERITY_TIERS = {
-    "NONE": {
-        "label": "NO DAMAGE OBSERVED",
-        "color_hex": "#3DBD5D",
-        "description": "Vehicle exterior is in acceptable condition; no inspector action required.",
-    },
-    "MINOR": {
-        "label": "MINOR COSMETIC",
-        "color_hex": "#95C73E",
-        "description": "Surface-level scratches, light scuffs, or paint transfer. Touch-up bay can resolve.",
-    },
-    "MODERATE": {
-        "label": "MODERATE DAMAGE",
-        "color_hex": "#E8A317",
-        "description": "Paint chips, small dents, or edge rash beyond touch-up scope. Body shop repair likely.",
-    },
-    "MAJOR": {
-        "label": "MAJOR DAMAGE",
-        "color_hex": "#E66B2A",
-        "description": "Panel damage, broken lighting assemblies, large dents, or deep gouges. Significant repair required.",
-    },
-    "CRITICAL": {
-        "label": "CRITICAL DAMAGE",
-        "color_hex": "#D94040",
-        "description": "Structural concerns, broken glass, cracked frame elements, or multi-panel damage. Vehicle should not be accepted.",
-    },
-}
-
-# -- Disposition playbook ----------------------------------------------------
-# Replaces the USDA program-recommendation lookup. Two concrete actions per
-# disposition -- enough to read as a real terminal-ops playbook without
-# overbuilding.
-DISPOSITION_PLAYBOOK = {
-    "RELEASE": {
-        "label": "RELEASE TO OUTBOUND YARD",
-        "actions": [
-            "Release vehicle to outbound yard / dealer transport queue",
-            "No exception report required; routine acceptance",
-        ],
-    },
-    "TOUCH_UP": {
-        "label": "ROUTE TO TOUCH-UP BAY",
-        "actions": [
-            "Route to on-site touch-up bay for cosmetic correction",
-            "Log entry in daily exception report; release post-repair",
-        ],
-    },
-    "BODY_SHOP_HOLD": {
-        "label": "HOLD FOR BODY SHOP",
-        "actions": [
-            "Hold in damaged-vehicle holding area pending body shop estimate",
-            "Notify receiving dealer of estimated delivery delay (5-10 business days)",
-        ],
-    },
-    "CARRIER_CLAIM": {
-        "label": "FILE CARRIER DAMAGE CLAIM",
-        "actions": [
-            "Document damage with photographs and panel diagram for carrier claim",
-            "Hold pending claim settlement; coordinate with carrier loss adjuster",
-        ],
-    },
-    "REJECT": {
-        "label": "REJECT ACCEPTANCE",
-        "actions": [
-            "Reject acceptance; initiate return-to-origin (RTO) process",
-            "Notify OEM logistics, quality assurance, and receiving dealer",
-        ],
-    },
-}
-
+# What the audience reads. OLLAMA_MODEL is `vehicle-inspector`, a context-capped
+# registration of mistral-small3.2 (Modelfile.vehicle); the label keeps the
+# real model name on screen.
+MODEL_LABEL = os.environ.get("MODEL_LABEL", OLLAMA_MODEL)
 
 # -- FastAPI app + lifespan --------------------------------------------------
 # Use a lifespan handler rather than the deprecated @app.on_event hooks.
@@ -192,7 +109,7 @@ async def lifespan(app: FastAPI):
     host_ip = os.environ.get("HOST_IP", "")
     banner = "\n" + "=" * 66 + "\n"
     banner += "  Port-of-Entry Vehicle Inspection Analyst\n"
-    banner += f"  {OLLAMA_MODEL} | Ollama\n"
+    banner += f"  {MODEL_LABEL} | Ollama\n"
     banner += "  Compliance by Architecture: 100% on-prem inference\n"
     banner += "=" * 66 + "\n"
     if host_ip:
@@ -238,69 +155,20 @@ if samples_path.exists():
 else:
     logger.warning("Samples directory not found at %s", SAMPLES_DIR)
 
-
-# -- VLM prompt --------------------------------------------------------------
-# Single-call prompt, labeled-line output. The persona is a port inspector;
-# the tiers and disposition options are spelled out so the model maps
-# observations onto canonical categories.
-INSPECTION_PROMPT = """You are a senior vehicle damage inspector at {port_name} ({port_code}), {terminal}. You assess finished vehicles offloaded from RoRo (roll-on/roll-off) carriers and triage exterior damage so terminal operations can release, repair, or reject each unit.
-
-IMAGE
-You are looking at one photograph submitted by a yard inspector. It may show a full vehicle, a partial view, or a close-up of a panel or area.
-
-DAMAGE SEVERITY TIERS
-- NONE: No visible exterior damage
-- MINOR: Surface-level scratches, light scuffs, paint transfer; touch-up bay can resolve
-- MODERATE: Paint chips, small dents, edge rash, scuffed bumpers; body shop repair likely
-- MAJOR: Panel damage, ANY cracked or broken lighting assembly (headlight, taillight, fog light, turn signal lens), large dents, deep gouges, torn trim, damaged grille
-- CRITICAL: Visibly crumpled, crushed, or buckled sheet metal (hood, fender, quarter panel) consistent with impact; deformed/misaligned bumper assembly from collision (not surface dent); frontend or rear-end collision damage; cracked windshield or window glass; cracked frame or structural members; missing safety equipment; three or more panels with damage from the same impact event; estimated affected area greater than 25 percent
-
-SEVERITY ASSIGNMENT RULES
-- If you observe damage that matches an example in MAJOR or CRITICAL, your DAMAGE_SEVERITY must be at least that tier. Do not downgrade.
-- Cracked or fractured headlight/taillight lenses are MAJOR even if the rest of the vehicle is clean. They allow water ingress and require full assembly replacement.
-- A crumpled, crushed, or deformed hood, fender, or bumper consistent with impact is CRITICAL, not MAJOR. "Significant denting" or "crumpling" of sheet metal is collision damage, not body shop damage.
-- If three or more panels show damage from a single impact event, severity is CRITICAL.
-- If estimated affected area is greater than 25 percent, severity is CRITICAL.
-- A single severe finding outranks many minor findings. Use the highest tier any single observation reaches.
-
-DISPOSITION OPTIONS
-- RELEASE: No damage observed; release to outbound yard
-- TOUCH_UP: Minor cosmetic only; route to on-site touch-up bay
-- BODY_SHOP_HOLD: Moderate damage; hold for body shop estimate
-- CARRIER_CLAIM: Damage attributable to ocean transport or carrier handling; file carrier damage claim
-- REJECT: Collision damage, crumpled or crushed sheet metal, or damage where likely repair cost approaches or exceeds vehicle value; vehicle should not be accepted; initiate return-to-origin. CRITICAL severity should always map to REJECT.
-
-OUTPUT FORMAT
-Answer each prompt on its own line in exactly this format. Be specific to what you actually observe in the image -- do not generalize.
-
-VEHICLE_TYPE: [Describe what you see as "<make> <model> <body style>, <color>" when identifiable, otherwise e.g. "Partial view of vehicle rear quarter, silver"]
-VIEW_ANGLE: [One of: FRONT, REAR, DRIVER_SIDE, PASSENGER_SIDE, FRONT_QUARTER, REAR_QUARTER, CLOSE_UP_PANEL]
-DAMAGE_SEVERITY: [One of: NONE, MINOR, MODERATE, MAJOR, CRITICAL]
-AFFECTED_PANELS: [Comma-separated list using standard panel terms (hood, front bumper, headlight assembly, grille, driver door, rear bumper, tail light, trunk lid, etc.). If no damage, write NONE.]
-DAMAGE_OBSERVATIONS: [Specific damage description per affected area: type (scratch, dent, paint chip, crack, missing trim, paint peeling, etc.), location, approximate size. If no damage, write "No exterior damage observed".]
-ESTIMATED_AFFECTED_AREA_PERCENT: [Approximate percentage of visible vehicle surface showing damage. Single number followed by %. Use 0% if none.]
-DISPOSITION: [One of: RELEASE, TOUCH_UP, BODY_SHOP_HOLD, CARRIER_CLAIM, REJECT]
-INSPECTOR_SUMMARY: [Two to three sentence summary of vehicle condition, damage, and recommended action, written for a terminal operations supervisor. Describe only what you actually observed. Do not append boilerplate negative findings (e.g., "no other damage observed", "no broken glass observed") unless you have specifically inspected for them. If you noted a cracked lighting assembly above, your summary must reflect that as a significant finding, not minimize it.]"""
+REPLAY_DIR = Path(os.environ.get("REPLAY_DIR", "/app/data/replays"))
 
 
 # -- Inference ---------------------------------------------------------------
 
-async def query_vlm(image_b64: str, prompt: str, max_tokens: int = 1024) -> tuple[str, dict]:
-    """Send a single image + prompt to the VLM. Returns (text, usage_dict)."""
+def _vlm_payload(images_b64: list[str], prompt: str, max_tokens: int, stream: bool) -> dict:
+    """One user message: every image first (portal order), then the prompt,
+    which refers to them as Photo 1..N in the same order."""
+    content = [{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}
+               for b64 in images_b64]
+    content.append({"type": "text", "text": prompt})
     payload = {
         "model": OLLAMA_MODEL,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"},
-                    },
-                    {"type": "text", "text": prompt},
-                ],
-            }
-        ],
+        "messages": [{"role": "user", "content": content}],
         "max_tokens": max_tokens,
         "temperature": INFERENCE_TEMPERATURE,
         # No thinking control: the model must be a NON-thinking one. On Ollama
@@ -308,6 +176,15 @@ async def query_vlm(image_b64: str, prompt: str, max_tokens: int = 1024) -> tupl
         # /api/chat) stopped qwen3-vl:8b from reasoning, which ate the whole
         # token budget and left content empty. mistral-small3.2 does not think.
     }
+    if stream:
+        payload["stream"] = True
+        payload["stream_options"] = {"include_usage": True}
+    return payload
+
+
+async def query_vlm(image_b64: str, prompt: str, max_tokens: int = REPORT_MAX_TOKENS) -> tuple[str, dict]:
+    """Send a single image + prompt to the VLM. Returns (text, usage_dict)."""
+    payload = _vlm_payload([image_b64], prompt, max_tokens, stream=False)
 
     t0 = time.time()
     try:
@@ -339,106 +216,68 @@ async def query_vlm(image_b64: str, prompt: str, max_tokens: int = 1024) -> tupl
         raise
 
 
-# -- VLM output parsing ------------------------------------------------------
-
-PARSED_FIELDS = [
-    "vehicle_type",
-    "view_angle",
-    "damage_severity",
-    "affected_panels",
-    "damage_observations",
-    "estimated_affected_area_percent",
-    "disposition",
-    "inspector_summary",
-]
-
-
-def parse_vlm_output(raw_response: str) -> dict:
-    """Parse labeled-line VLM output into a dict.
-
-    Tolerant of minor formatting drift -- matches by label prefix only,
-    case-insensitive. Missing fields get explicit "Not provided" sentinels.
-    """
-    parsed = {field: "Not provided by model" for field in PARSED_FIELDS}
-
-    for line in raw_response.strip().split("\n"):
-        line = line.strip()
-        if not line:
-            continue
-        for field in PARSED_FIELDS:
-            tag = field.upper() + ":"
-            if line.upper().startswith(tag):
-                value = line[len(tag):].strip()
-                if value:
-                    parsed[field] = value
+async def stream_vlm(images_b64: list[str], prompt: str, max_tokens: int, on_token) -> tuple[str, float, dict]:
+    """Streamed variant for the lane: hands each text chunk to `on_token` as
+    it arrives. Returns (text, wall seconds, usage). Cancelling the calling
+    task closes the HTTP stream, which is what stops Ollama generating."""
+    payload = _vlm_payload(images_b64, prompt, max_tokens, stream=True)
+    t0 = time.time()
+    first = None
+    parts: list[str] = []
+    usage: dict = {}
+    async with app.state.http_client.stream("POST", f"{OLLAMA_BASE_URL}/chat/completions", json=payload) as resp:
+        if resp.status_code >= 400:
+            body = (await resp.aread()).decode(errors="replace")[:300]
+            raise RuntimeError(f"inference server returned {resp.status_code}: {body}")
+        async for line in resp.aiter_lines():
+            if not line.startswith("data: "):
+                continue
+            data = line[6:].strip()
+            if data == "[DONE]":
                 break
-
-    logger.info(
-        "Parsed VLM output: %s",
-        {k: (v[:60] + "..." if len(v) > 60 else v) for k, v in parsed.items()},
-    )
-    return parsed
-
-
-# -- Classification ----------------------------------------------------------
-
-def classify_severity(parsed: dict) -> tuple[str, dict]:
-    """Map the VLM's DAMAGE_SEVERITY output to one of the canonical tiers.
-
-    Match in order from most-severe to least so ambiguous responses bias
-    toward more-conservative (more-damage) classification.
-    """
-    raw = (parsed.get("damage_severity") or "").upper()
-    for tier in ["CRITICAL", "MAJOR", "MODERATE", "MINOR", "NONE"]:
-        if tier in raw:
-            return tier, SEVERITY_TIERS[tier]
-    logger.warning("Could not classify severity from: '%s', defaulting to MINOR", raw)
-    return "MINOR", SEVERITY_TIERS["MINOR"]
+            chunk = json.loads(data)
+            if chunk.get("usage"):
+                usage = chunk["usage"]
+            for choice in chunk.get("choices") or []:
+                piece = (choice.get("delta") or {}).get("content")
+                if piece:
+                    if first is None:
+                        first = time.time()
+                    parts.append(piece)
+                    await on_token(piece)
+    text = "".join(parts).strip()
+    total = time.time() - t0
+    # tok/s for the chrome from decode time only; the image prefill before the
+    # first token is not generation and would understate the rate.
+    LEDGER.record({"usage": usage} if usage else None, fallback_text=text,
+                  wall_s=(time.time() - first) if first else total)
+    logger.info("Streamed VLM call %.2fs (completion=%s)", total, usage.get("completion_tokens"))
+    return text, total, usage
 
 
-def resolve_disposition(parsed: dict, severity_key: str) -> dict:
-    """Resolve disposition. Trust the model first; on miss, default by severity."""
-    raw = (parsed.get("disposition") or "").upper()
-    for key in DISPOSITION_PLAYBOOK:
-        if key in raw:
-            return {
-                "key": key,
-                "label": DISPOSITION_PLAYBOOK[key]["label"],
-                "actions": DISPOSITION_PLAYBOOK[key]["actions"],
-            }
-
-    # Fallback: severity-driven default
-    fallback_map = {
-        "NONE": "RELEASE",
-        "MINOR": "TOUCH_UP",
-        "MODERATE": "BODY_SHOP_HOLD",
-        "MAJOR": "BODY_SHOP_HOLD",
-        "CRITICAL": "REJECT",
-    }
-    key = fallback_map.get(severity_key, "BODY_SHOP_HOLD")
-    logger.info("Disposition defaulted to %s based on severity %s", key, severity_key)
-    return {
-        "key": key,
-        "label": DISPOSITION_PLAYBOOK[key]["label"],
-        "actions": DISPOSITION_PLAYBOOK[key]["actions"],
-    }
+def _load_views(views: list[tuple[Path, str]]) -> list[str]:
+    out = []
+    for path, _angle in views:
+        with Image.open(path) as im:
+            out.append(prepare_image_for_vlm(im, max_dim=LANE_IMAGE_MAX))
+    return out
 
 
-def parse_area_percent(parsed: dict) -> float | None:
-    """Extract a numeric percent from the affected-area field."""
-    raw = parsed.get("estimated_affected_area_percent", "")
-    if not raw or raw == "Not provided by model":
-        return None
-    digits = "".join(c for c in raw if c.isdigit() or c == ".")
-    if not digits:
-        return None
-    try:
-        value = float(digits)
-        if 0 <= value <= 100:
-            return value
-    except ValueError:
-        pass
-    return None
+async def lane_triage(views: list[tuple[Path, str]], port_key: str, on_token) -> tuple[str, float, dict]:
+    """Every portal view of one vehicle in a single call."""
+    images = await asyncio.to_thread(_load_views, views)
+    prompt = format_prompt(triage_prompt([a for _, a in views]), port_key)
+    return await stream_vlm(images, prompt, TRIAGE_MAX_TOKENS, on_token)
+
+
+async def lane_report(views: list[tuple[Path, str]], port_key: str, on_token) -> tuple[str, float, dict]:
+    images = await asyncio.to_thread(_load_views, views)
+    prompt = format_prompt(report_prompt([a for _, a in views]), port_key)
+    return await stream_vlm(images, prompt, REPORT_MAX_TOKENS, on_token)
+
+
+LANE = LaneManager(samples_dir=samples_path, replay_dir=REPLAY_DIR, infer_triage=lane_triage,
+                   infer_report=lane_report, model_label=MODEL_LABEL)
 
 
 # -- Helpers -----------------------------------------------------------------
@@ -448,24 +287,6 @@ def generate_report_id() -> str:
     date_str = datetime.now(timezone.utc).strftime("%Y%m%d")
     seq = "".join(random.choices(string.digits, k=4))
     return f"VPI-{date_str}-{seq}"
-
-
-def prepare_image_for_vlm(image: Image.Image, max_dim: int = 1024) -> str:
-    """Convert PIL image to base64 JPEG, resizing if needed.
-
-    1024 px on the long side keeps the vision tokens for one image well inside
-    the model's context alongside the prompt and the report.
-    """
-    if image.mode != "RGB":
-        image = image.convert("RGB")
-    if max(image.size) > max_dim:
-        ratio = max_dim / max(image.size)
-        new_size = (int(image.size[0] * ratio), int(image.size[1] * ratio))
-        image = image.resize(new_size, Image.LANCZOS)
-        logger.info("Resized image to %s", new_size)
-    buffer = io.BytesIO()
-    image.save(buffer, format="JPEG", quality=92)
-    return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
 # -- Main pipeline -----------------------------------------------------------
@@ -495,14 +316,10 @@ async def run_inspection(
 
     # 2. Build prompt
     port = PORTS.get(port_key, PORTS["baltimore"])
-    final_prompt = INSPECTION_PROMPT.format(
-        port_name=port["name"],
-        port_code=port["code"],
-        terminal=port["terminal"],
-    )
+    final_prompt = format_prompt(INSPECTION_PROMPT, port_key)
 
     # 3. VLM call
-    raw_output, usage = await query_vlm(image_b64, final_prompt, max_tokens=1024)
+    raw_output, usage = await query_vlm(image_b64, final_prompt)
     logger.debug("Raw VLM output:\n%s", raw_output)
 
     # 4. Parse
@@ -593,7 +410,7 @@ async def health_check():
             # Ollama lists "name:tag"; an untagged name means ":latest".
             model_ok = OLLAMA_MODEL in served or f"{OLLAMA_MODEL}:latest" in served
             if not model_ok:
-                error = f"{OLLAMA_MODEL} is not pulled (ollama pull {OLLAMA_MODEL})"
+                error = f"{OLLAMA_MODEL} is not registered in Ollama (see install_plans.py: ollama create)"
     except Exception as e:
         error = str(e)
 
@@ -604,7 +421,8 @@ async def health_check():
         "status": "healthy" if model_ok else "degraded",
         "inference_server": "ready" if endpoint_ok else "not ready",
         "error": error,
-        "model": OLLAMA_MODEL,
+        "model": MODEL_LABEL,
+        "ollama_model": OLLAMA_MODEL,
         "inference_engine": "Ollama",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
@@ -691,6 +509,80 @@ async def inspect_sample_endpoint(
     except Exception as e:
         logger.error("Pipeline failed: %s\n%s", e, traceback.format_exc())
         raise HTTPException(status_code=500, detail=f"Inspection failed: {e}")
+
+
+# -- Inspection lane -----------------------------------------------------------
+
+@app.get("/api/lane/state")
+async def lane_state():
+    return LANE.snapshot()
+
+
+@app.post("/api/lane/start")
+async def lane_start(request: Request):
+    body = await request.json()
+    try:
+        return await LANE.start(port=body.get("port", "baltimore"), vessel=body.get("vessel", ""),
+                                mode=body.get("mode", "live"))
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@app.post("/api/lane/stop")
+async def lane_stop():
+    await LANE.stop()
+    return LANE.snapshot()
+
+
+@app.post("/api/lane/{vid}/decision")
+async def lane_decision(vid: str, request: Request):
+    body = await request.json()
+    try:
+        return await LANE.decide(vid, body.get("action", ""), body.get("note", ""))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown vehicle")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/lane/{vid}/full_report")
+async def lane_full_report(vid: str):
+    try:
+        return await LANE.request_full_report(vid)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown vehicle")
+
+
+@app.get("/api/lane/report.csv")
+async def lane_report_csv():
+    run = LANE.run
+    name = f"vessel-inspection-{run.run_id if run else 'empty'}.csv"
+    return Response(content=LANE.csv(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.get("/api/lane/events")
+async def lane_events(request: Request):
+    """Server-sent events. A client loads /api/lane/state first, then applies
+    these; on reconnect it simply reloads the snapshot."""
+    queue = LANE.subscribe()
+
+    async def gen():
+        try:
+            yield "retry: 2000\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=15)
+                    yield f"data: {json.dumps(event)}\n\n"
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+        finally:
+            LANE.unsubscribe(queue)
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 if __name__ == "__main__":

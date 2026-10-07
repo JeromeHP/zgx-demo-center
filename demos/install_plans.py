@@ -497,6 +497,12 @@ INSTALL_PLANS = {
         # profile overrides and no `requires`: it runs on every profile.
         "steps": [
             {"label": "Pulling vision model (~15GB — mistral-small3.2, 24B)", "cmd": "ollama pull mistral-small3.2"},
+            # Registers mistral-small3.2 with an 8k context as `vehicle-inspector`.
+            # Ollama otherwise allocates the model's full 131k context: 36.9 GB
+            # resident on the GB10 against 15.8 GB for this. Idempotent, and cd
+            # {dir} so the Modelfile resolves -- same pattern as pharmacy/pii.
+            {"label": "Registering Ollama model (vehicle-inspector, 8k context)",
+             "cmd": "ollama list | grep -q '^vehicle-inspector' || (cd {dir} && ollama create vehicle-inspector -f Modelfile.vehicle)"},
             {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
         ],
         "launch_cmd": "cd {dir} && bash ./start.sh -d",
@@ -512,7 +518,7 @@ INSTALL_PLANS = {
                 "~/demos/automotive-vehicle-inspection/backend/main.py",
                 "~/demos/automotive-vehicle-inspection/frontend/index.html",
             ],
-            "ollama_model": "mistral-small3.2",
+            "ollama_model": "vehicle-inspector",
             "path": "~/demos/automotive-vehicle-inspection",
         },
     },
