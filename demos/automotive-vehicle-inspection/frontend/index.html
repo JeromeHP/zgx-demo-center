@@ -1171,6 +1171,7 @@
         ${escapeHtml(a.severity_description)}
       </div>
 
+      ${a.photo_finding ? `<div class="row"><div class="k">What it saw</div><div class="v">${escapeHtml(a.photo_finding)}</div></div>` : ''}
       <div class="row"><div class="k">Vehicle</div><div class="v">${escapeHtml(r.vehicle.type)}</div></div>
       <div class="row"><div class="k">View Angle</div><div class="v">${escapeHtml(r.vehicle.view_angle)}</div></div>
       <div class="row"><div class="k">Affected Panels</div><div class="v">${escapeHtml(a.affected_panels)}</div></div>
@@ -1552,6 +1553,8 @@
     else if (f.status === 'error') fullHtml = `<div class="error-box">Detailed report failed: ${esc(f.error)}</div>`;
     else fullHtml = `<div class="kv">
         <div class="k">Severity</div><div>${sevChip(f.severity)}</div>
+        ${f.photo_findings && Object.keys(f.photo_findings).length ? `<div class="k">Per camera</div><div>${v.views.map((w) =>
+          f.photo_findings[w.angle] ? `<b>${esc(ANGLE[w.angle] || w.angle)}:</b> ${esc(f.photo_findings[w.angle])}` : '').filter(Boolean).join('<br/>')}</div>` : ''}
         <div class="k">Vehicle</div><div>${esc(f.vehicle_type)}</div>
         <div class="k">Panels</div><div>${esc(f.affected_panels)}</div>
         <div class="k">Observations</div><div>${esc(f.observations)}</div>

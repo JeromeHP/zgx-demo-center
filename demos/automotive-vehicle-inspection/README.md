@@ -107,8 +107,19 @@ routes anything. `tests/test_vehicle_lane.py` fails if:
 ## Spot Check (second tab)
 
 The original single-photo flow: pick a sample (each vehicle's primary view) or upload a
-photo, and get the full report. It does not have the lane's per-camera grounding, so it is
-more prone to inventing damage on glossy clean cars (`KNOWN-ISSUES.md`).
+photo, and get the full report. It uses the lane's grounding: the prompt says undamaged is
+the normal case, and the model writes what it sees (`PHOTO_1`, shown as "What it saw")
+before it grades. Measured on the 57 primary photos:
+
+| Spot Check | before grounding | grounded |
+|---|---|---|
+| Clean cars reading NONE | 27 / 46 | **41 / 46** |
+| False flags at MODERATE or MAJOR | 6 | **0** |
+| Damaged cars graded MAJOR+ | 11 / 11 | 11 / 11 |
+| Time per photo | 12.5 s | 12.6 s |
+
+The remaining 5 false flags are MINOR (`KNOWN-ISSUES.md`). The lane's detailed report is
+grounded the same way, with one line per camera.
 
 ## Model
 
@@ -132,8 +143,8 @@ Rules this demo depends on, learned the hard way:
   ("most vehicles arrive with no damage…") plus one `PHOTO_n` line per camera before the
   verdict: 8/8 clean NONE and 6/6 damaged MAJOR+ on the probe, then 46/46 and 11/11 on the full
   vessel. `tests/` pins both parts.
-- **Spot Check and the detailed report can still invent damage** on a clean car with glossy
-  paint: they lack that per-view grounding. See `KNOWN-ISSUES.md`.
+- **The same grounding fixed Spot Check:** clean cars reading NONE went from 27/46 to 41/46
+  on single photos, with no MODERATE or MAJOR false flags left. See "Spot Check" above.
 - **Borderline photos are sensitive to re-encoding.** Re-saving a photo at 1024 px moved one
   clean Ram 1500 from NONE to MINOR in the full report. Re-record the replay after touching
   any photo.

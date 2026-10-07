@@ -76,8 +76,23 @@ def test_every_prompt_embeds_the_one_rubric():
     assert inspection.RUBRIC in inspection.report_prompt(ANGLES)
 
 
-def test_spot_check_prompt_stays_single_photo():
-    assert "DAMAGE_VIEWS" not in inspection.INSPECTION_PROMPT and "PHOTO_1" not in inspection.INSPECTION_PROMPT
+def test_spot_check_is_grounded_like_the_lane():
+    """Spot Check writes what it sees (PHOTO_1) before it grades, and is told
+    undamaged is the normal case -- without that, glossy clean cars drew
+    invented scuffs and cracked headlights. It stays a one-photo prompt."""
+    p = inspection.INSPECTION_PROMPT
+    assert "Most vehicles arrive with no damage" in p
+    out = p.split("OUTPUT FORMAT", 1)[1]
+    assert out.index("PHOTO_1:") < out.index("DAMAGE_SEVERITY:")
+    assert "PHOTO_2:" not in out and "DAMAGE_VIEWS" not in out
+
+
+def test_detailed_report_is_grounded_per_camera():
+    p = inspection.report_prompt(ANGLES)
+    assert "Most vehicles arrive with no damage" in p
+    out = p.split("OUTPUT FORMAT", 1)[1]
+    assert out.index("PHOTO_3:") < out.index("DAMAGE_SEVERITY:") and "PHOTO_4:" not in out
+    assert "DAMAGE_VIEWS:" in out and "INSPECTOR_SUMMARY:" in out
 
 
 def test_triage_names_every_camera_and_asks_one_line_per_photo():

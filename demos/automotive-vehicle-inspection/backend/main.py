@@ -53,15 +53,15 @@ LEDGER = TokenLedger()
 try:  # noqa: E402 -- same two launch styles as the zgx_metrics import above
     from inspection import (DISPOSITION_PLAYBOOK, INSPECTION_PROMPT, LANE_IMAGE_MAX, PORTS,
                             REPORT_MAX_TOKENS, SEVERITY_TIERS, TRIAGE_MAX_TOKENS, classify_severity,
-                            format_prompt, parse_area_percent, parse_vlm_output,
+                            format_prompt, parse_area_percent, parse_photo_findings, parse_vlm_output,
                             prepare_image_for_vlm, report_prompt, resolve_disposition, triage_prompt)
     from lane import LaneManager
 except ImportError:  # pragma: no cover
     from backend.inspection import (DISPOSITION_PLAYBOOK, INSPECTION_PROMPT, LANE_IMAGE_MAX, PORTS,
                                     REPORT_MAX_TOKENS, SEVERITY_TIERS, TRIAGE_MAX_TOKENS,
                                     classify_severity, format_prompt, parse_area_percent,
-                                    parse_vlm_output, prepare_image_for_vlm, report_prompt,
-                                    resolve_disposition, triage_prompt)
+                                    parse_photo_findings, parse_vlm_output, prepare_image_for_vlm,
+                                    report_prompt, resolve_disposition, triage_prompt)
     from backend.lane import LaneManager
 
 
@@ -357,6 +357,8 @@ async def run_inspection(
             "damage_observations": parsed["damage_observations"],
             "affected_area_percent": area_pct,
             "inspector_summary": parsed["inspector_summary"],
+            # The grounding line the model wrote before grading (PHOTO_1).
+            "photo_finding": parse_photo_findings(raw_output, ["photo"]).get("photo"),
         },
         "disposition": disposition,
         "raw_vlm_output": raw_output,

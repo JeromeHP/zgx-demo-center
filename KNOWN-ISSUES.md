@@ -58,23 +58,23 @@ after some future change.
   both gaps; add them with `vehicles.json` + `CREDITS.md`, then re-record
   (`scripts/record_vessel_replay.py`).
 
-### Vehicle Inspection's detailed report and Spot Check can invent damage on a clean car
-- **Severity:** degrades-demo (Spot Check), cosmetic (lane)
+### Vehicle Inspection's Spot Check still calls some clean cars MINOR
+- **Severity:** cosmetic
 - **Area:** vehicle
-- **Found:** 2026-10-06
-- **Symptom:** the single-photo Spot Check, or a detailed report generated from the drawer, may
-  describe "light scratches on the passenger door" or a "cracked headlight lens" that are not
-  there.
-- **Cause:** the model reads reflections in glossy or dark paint as damage, and the rubric's
-  "do not downgrade" rules push ambiguous findings upward. The lane's multi-view triage
-  avoids this: it asks for one line per camera before the verdict, and its preamble says most
-  vehicles arrive undamaged. An earlier draft without that grounding called every clean probe
-  car "MAJOR — cracked headlight lens". Spot Check and the detailed report do not have that
-  grounding.
-- **Workaround:** demo from the lane. If a detailed report disagrees with triage, the drawer
-  says so, which is the case for a person deciding.
-- **Fix:** not scheduled: give Spot Check and the detailed report the same per-view grounding.
-  Re-record the replay after any triage-prompt change.
+- **Found:** 2026-10-06 (reduced 2026-10-07)
+- **Symptom:** a single photo of a clean car comes back MINOR with near-identical boilerplate:
+  "light scratches and scuffs on the hood and front bumper, approximately 2–3 inches". The
+  model's own first-look line ("What it saw") claims the same scratches.
+- **Cause:** a real misperception on one photo, not a self-contradiction. Spot Check and the
+  lane's detailed report now use the lane's grounding (undamaged is the normal case, and a
+  PHOTO line before the verdict). Measured on the 57 primary photos: clean cars reading NONE
+  went from **27/46 to 41/46**; false flags at MODERATE or MAJOR went from 6 to **0**; damaged
+  cars stayed 11/11 MAJOR+; time per photo was unchanged (12.6 s). The remaining 5 are all
+  MINOR. The multi-view lane triage clears all 46.
+- **Workaround:** demo from the lane. In Spot Check, a MINOR on a clean car routes to the
+  touch-up bay, not a hold.
+- **Fix:** not scheduled. Candidates: a second view of the same car (the lane gets these
+  right), or a rubric line that MINOR needs a specific, visible mark.
 
 ### Running a native demo's start script before the Demo Center creates `~/demos` breaks the stack
 - **Severity:** latent

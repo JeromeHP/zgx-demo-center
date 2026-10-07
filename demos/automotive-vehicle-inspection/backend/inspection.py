@@ -7,9 +7,8 @@ model server.
 
 Two prompts, one rubric:
 
-  INSPECTION_PROMPT  the full eight-field report. ~130-200 output tokens,
-                     9-16 s per photo on the GB10. Spot Check, and the lane's
-                     on-demand "full report" for a flagged vehicle.
+  INSPECTION_PROMPT  Spot Check: one photo, a grounding PHOTO_1 line, then the
+                     full eight-field report (~9-16 s on the GB10).
   triage_prompt()    the lane: every portal view of ONE vehicle in a single
                      call, five short lines back (severity, panels, one
                      finding, which views show damage, disposition). The
@@ -164,17 +163,8 @@ DISPOSITION OPTIONS
 - CARRIER_CLAIM: Damage attributable to ocean transport or carrier handling; file carrier damage claim
 - REJECT: Collision damage, crumpled or crushed sheet metal, or damage where likely repair cost approaches or exceeds vehicle value; vehicle should not be accepted; initiate return-to-origin. CRITICAL severity should always map to REJECT."""
 
-INSPECTION_PROMPT = _PERSONA + """
-
-IMAGE
-You are looking at one photograph submitted by a yard inspector. It may show a full vehicle, a partial view, or a close-up of a panel or area.
-
-""" + RUBRIC + """
-
-OUTPUT FORMAT
-Answer each prompt on its own line in exactly this format. Be specific to what you actually observe in the image -- do not generalize.
-
-VEHICLE_TYPE: [Describe what you see as "<make> <model> <body style>, <color>" when identifiable, otherwise e.g. "Partial view of vehicle rear quarter, silver"]
+# The eight report fields, shared by Spot Check and the lane's detailed report.
+_REPORT_FIELDS = """VEHICLE_TYPE: [Describe what you see as "<make> <model> <body style>, <color>" when identifiable, otherwise e.g. "Partial view of vehicle rear quarter, silver"]
 VIEW_ANGLE: [One of: FRONT, REAR, DRIVER_SIDE, PASSENGER_SIDE, FRONT_QUARTER, REAR_QUARTER, CLOSE_UP_PANEL]
 DAMAGE_SEVERITY: [One of: NONE, MINOR, MODERATE, MAJOR, CRITICAL]
 AFFECTED_PANELS: [Comma-separated list using standard panel terms (hood, front bumper, headlight assembly, grille, driver door, rear bumper, tail light, trunk lid, etc.). If no damage, write NONE.]
@@ -182,6 +172,26 @@ DAMAGE_OBSERVATIONS: [Specific damage description per affected area: type (scrat
 ESTIMATED_AFFECTED_AREA_PERCENT: [Approximate percentage of visible vehicle surface showing damage. Single number followed by %. Use 0% if none.]
 DISPOSITION: [One of: RELEASE, TOUCH_UP, BODY_SHOP_HOLD, CARRIER_CLAIM, REJECT]
 INSPECTOR_SUMMARY: [Two to three sentence summary of vehicle condition, damage, and recommended action, written for a terminal operations supervisor. Describe only what you actually observed. Do not append boilerplate negative findings (e.g., "no other damage observed", "no broken glass observed") unless you have specifically inspected for them. If you noted a cracked lighting assembly above, your summary must reflect that as a significant finding, not minimize it.]"""
+
+# Grounding, same idea as the lane's triage (see _VIEWS_PREAMBLE below): say
+# that undamaged is the normal case, and make the model write down what it
+# actually sees BEFORE it grades. Without it, glossy or dark paint drew
+# invented "light scuffs" and "cracked headlight lens" findings on clean cars.
+_GROUND_ONE = ("Look at it carefully. Most vehicles arrive with no damage at all: report damage only if you can "
+               "actually see it in the photo, and do not assume damage you cannot see.")
+
+INSPECTION_PROMPT = _PERSONA + """
+
+IMAGE
+You are looking at one photograph submitted by a yard inspector. It may show a full vehicle, a partial view, or a close-up of a panel or area. """ + _GROUND_ONE + """
+
+""" + RUBRIC + """
+
+OUTPUT FORMAT
+Answer each prompt on its own line in exactly this format. First say what you see in the photo, then the report. Be specific to what you actually observe in the image -- do not generalize.
+
+PHOTO_1: [No damage, or a few words on the damage you see in the photo]
+""" + _REPORT_FIELDS
 
 # -- Multi-view (portal) prompts ------------------------------------------------
 ANGLES = ("front_left", "front_right", "front", "left", "right", "rear_left", "rear_right", "rear")
@@ -220,7 +230,7 @@ def _triage_output(n: int) -> str:
             "then the verdict. Be specific to what you actually observe.\n\n" + photos + "\n" + _TRIAGE_VERDICT)
 
 
-_REPORT_OUTPUT = INSPECTION_PROMPT.split("OUTPUT FORMAT", 1)[1].replace(
+_REPORT_FIELDS_MULTI = _REPORT_FIELDS.replace(
     "DAMAGE_OBSERVATIONS:",
     "DAMAGE_VIEWS: [Numbers of the photos that show damage, or NONE]\nDAMAGE_OBSERVATIONS:", 1)
 
@@ -236,9 +246,13 @@ def triage_prompt(angles: list[str]) -> str:
 
 
 def report_prompt(angles: list[str]) -> str:
-    """The full eight-field report over every view, for a flagged vehicle."""
+    """The full eight-field report over every view, for a flagged vehicle.
+    Grounded like triage: one line per photo before the report."""
+    photos = "\n".join(_PHOTO_LINE.format(i=i) for i in range(1, len(angles) + 1))
     return (_PERSONA + "\n\n" + _VIEWS_PREAMBLE.format(n=len(angles), cameras=_cameras(angles))
-            + "\n\n" + RUBRIC + "\n\nOUTPUT FORMAT" + _REPORT_OUTPUT)
+            + "\n\n" + RUBRIC + "\n\nOUTPUT FORMAT\nAnswer each prompt on its own line in exactly this format. "
+            "First one line per photo, then the report. Be specific to what you actually observe -- do not generalize.\n\n"
+            + photos + "\n" + _REPORT_FIELDS_MULTI)
 
 
 TRIAGE_MAX_TOKENS = 200

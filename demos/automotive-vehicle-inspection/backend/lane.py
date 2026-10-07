@@ -478,6 +478,7 @@ class LaneManager:
                 "vehicle_type": parsed["vehicle_type"], "view_angle": parsed["view_angle"],
                 "affected_panels": parsed["affected_panels"], "observations": parsed["damage_observations"],
                 "damage_views": parse_damage_views(parsed, v.angles),
+                "photo_findings": parse_photo_findings(text, v.angles),
                 "affected_area_percent": parse_area_percent(parsed),
                 "summary": parsed["inspector_summary"], "raw": text,
                 "differs_from_triage": severity != (v.triage or {}).get("severity"),
