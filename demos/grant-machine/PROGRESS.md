@@ -558,8 +558,9 @@ nested `.git` before it was removed:
 - **Exec bits lost** on five `scripts/*.sh` (mode 100755 -> 100644).
 
 Both were restored from the committed objects (`git checkout -- .`), verified clean, and only
-then was the nested `.git` removed. The 22-commit build history is archived as a git bundle at
-`~/grant-machine-build-history.bundle` (612 KB); it is not committed.
+then was the nested `.git` removed. The 22-commit build history was archived as a git bundle at
+`~/grant-machine-build-history.bundle` (612 KB) and never committed; the bundle was deleted on
+2026-10-11, so the pre-vendoring history no longer exists.
 
 Also purged: the x86 `.venv` (287 MB, `home = /usr/bin`), `runtime/` (25 MB of ZBook run
 state), `reports/*` except the baselines, `.pytest_cache`, `__pycache__`, and the ZBook's
