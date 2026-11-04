@@ -13,3 +13,15 @@ fastapi
 uvicorn[standard]
 httpx
 huggingface_hub
+
+# Test suite (demos/tests/, 13 files incl. test_port_map.py which enforces that the
+# three hand-maintained port maps agree). Run: python -m pytest tests -q
+#   tests/*.py → pytest, yaml
+# PyYAML also arrives transitively via uvicorn[standard]; declared here because the
+# tests import it directly and should not depend on another package's extras.
+pytest
+PyYAML
+#   tests/test_wildfire_backend.py → duckdb, sqlglot (same pins as the wildfire
+#   container, wildfire-atlas/backend/requirements-docker.txt; skipped if absent)
+duckdb==1.2.2
+sqlglot==26.16.4

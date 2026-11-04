@@ -522,4 +522,45 @@ INSTALL_PLANS = {
             "path": "~/demos/automotive-vehicle-inspection",
         },
     },
+    "wildfire": {
+        "name": "Wildfire History Atlas",
+        "dir": "wildfire-atlas",
+        # Thin client over host Ollama, the vehicle shape. DuckDB runs on the
+        # Grace CPU inside a python:3.12-slim container -- no GPU in the
+        # container, so no profile overrides and no `requires`.
+        "steps": [
+            # Shared with Grant Machine: a no-op download when Grant is installed.
+            {"label": "Pulling analyst model (~22GB — qwen3.6:35b)", "cmd": "ollama pull qwen3.6:35b"},
+            # 8k-context registration (Modelfile.fire); same pattern as vehicle-inspector.
+            {"label": "Registering Ollama model (fire-analyst, 8k context)",
+             "cmd": "ollama list | grep -q '^fire-analyst' || (cd {dir} && ollama create fire-analyst -f Modelfile.fire)"},
+            # Before the data steps: the dataset build runs inside this image.
+            {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
+            {"label": "Map glyphs and sprites", "cmd": "cd {dir} && bash scripts/fetch_data.sh assets"},
+            {"label": "Fire record (FPA-FOD 1992–2020, ~224MB → fires.parquet)",
+             "cmd": "cd {dir} && bash scripts/fetch_data.sh fires",
+             "heartbeat": {"label": "fire record", "path": "{dir}/data/raw", "total_gb": 1.2}},
+            {"label": "Offline US basemap (Protomaps extract, ~1-3GB)",
+             "cmd": "cd {dir} && bash scripts/fetch_data.sh basemap",
+             "heartbeat": {"label": "basemap", "path": "{dir}/data/tiles", "total_gb": 2.5}},
+        ],
+        "launch_cmd": "cd {dir} && bash ./start.sh -d",
+        # 8098: next free slot after vehicle (8097). One port only -- inference
+        # is host Ollama on 11434, so there are no extra_ports to free.
+        "port": 8098,
+        "port_path": "/",
+        "health_url": "http://localhost:8098/api/health",
+        "teardown_strategy": {"type": "docker_compose"},
+        "discovery": {"type": "docker_container", "patterns": ["wildfire-atlas"]},
+        "readiness_check": {
+            "files": [
+                "~/demos/wildfire-atlas/backend/main.py",
+                "~/demos/wildfire-atlas/frontend/index.html",
+                "~/demos/wildfire-atlas/data/fires.parquet",
+                "~/demos/wildfire-atlas/data/tiles/basemap.pmtiles",
+            ],
+            "ollama_model": "fire-analyst",
+            "path": "~/demos/wildfire-atlas",
+        },
+    },
 }

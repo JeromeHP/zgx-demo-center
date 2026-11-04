@@ -1,0 +1,10 @@
+# qwen3.6:35b with a context sized to this demo, registered as `fire-analyst`.
+#
+# The longest prompt here is the SQL planner's schema + few-shot block (~1.5k
+# tokens) plus one repair round; a summary sees at most 50 result rows. 8k is
+# ample. The default context would reserve KV cache this demo never touches --
+# the same reason vehicle-inspector exists (Modelfile.vehicle). Registered at
+# install time (install_plans.py), the `ollama create` pattern pharmacy/pii use.
+FROM qwen3.6:35b
+PARAMETER num_ctx 8192
+PARAMETER temperature 0

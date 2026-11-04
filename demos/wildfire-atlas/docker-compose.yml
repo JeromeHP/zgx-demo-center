@@ -1,0 +1,51 @@
+# =============================================================================
+# Wildfire History Atlas - Docker Compose (Ollama backend)
+#
+# Thin FastAPI client over HOST Ollama (fire-analyst = qwen3.6:35b). Serves API,
+# frontend and the offline basemap on :8098 -- the port map lives in
+# RUNBOOK.md, not here.
+#
+# Usage:
+#   ./start.sh -d                  # what the launcher runs
+#   docker compose down            # stop
+#
+# Prerequisites (install_plans.py does all of these):
+#   - Ollama on the host with qwen3.6:35b pulled and fire-analyst created
+#   - data/ populated by scripts/fetch_data.sh (fires.parquet, tiles/, assets/)
+# =============================================================================
+
+services:
+  wildfire-atlas-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # Named so scripts/fetch_data.sh can run the dataset build in this image.
+    image: wildfire-atlas-demo:latest
+    container_name: wildfire-atlas-demo
+    # Host networking, for two reasons:
+    #   - the container reaches host Ollama on loopback (:11434)
+    #   - ufw filters it. Docker-PUBLISHED ports bypass ufw, so a `ports:`
+    #     mapping would stay LAN-visible after tools/lockdown-tailnet.sh.
+    network_mode: host
+    volumes:
+      # Read-only: frontend is git-tracked (audit_ui_standard.sh #6), and
+      # bind-mounted so the shared ZGX chrome updates on restart, not rebuild.
+      - ./frontend:/app/frontend:ro
+      # Generated at install (gitignored). The app only ever reads it.
+      - ./data:/app/data:ro
+    environment:
+      - PORT=8098
+      - OLLAMA_URL=http://localhost:11434
+      - OLLAMA_MODEL=fire-analyst
+      - MODEL_LABEL=Qwen3.6 35B
+      - HOST_IP=${HOST_IP:-}
+    # NOT a restart policy: a crash-loop scrolls the real error away.
+    restart: "no"
+    stop_grace_period: 20s
+    healthcheck:
+      # Greps for this service's own marker, not just any 200 on the port.
+      test: ["CMD-SHELL", "curl -fs http://localhost:8098/api/health | grep -q wildfire-atlas"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s

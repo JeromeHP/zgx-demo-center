@@ -38,6 +38,36 @@ after some future change.
 
 ## Open
 
+### Ollama crashes qwen3.6:35b on prompts of 1024+ tokens (affects Grant Machine too)
+- **Severity:** degrades-demo
+- **Area:** env, grant, wildfire
+- **Found:** 2026-11-04
+- **Symptom:** a request to `qwen3.6:35b` (or a model built `FROM` it) returns HTTP 500
+  `CUDA error: an illegal memory access was encountered`. It repeats on every retry while the
+  prompt stays the same. Short prompts on the same model work, so it looks question-dependent.
+- **Cause:** unknown inside Ollama. Reproduced on Ollama 0.40.3 / GB10 from a cold runner:
+  planner prompts of 1016–1019 tokens ran, while 1024, 1025 and 1031 tokens crashed, every time.
+  The base `qwen3.6:35b` tag crashes the same way on both `/api/chat` and the
+  `/v1/chat/completions` route Grant Machine uses, with or without `format: json`. Setting
+  `num_batch: 256` (default 512) made the same prompts, and 2.8k/4.6k-token ones, run.
+- **Workaround:** Wildfire Atlas sends `num_batch: 256` on every call
+  (`wildfire-atlas/backend/main.py` `NUM_BATCH`). Grant Machine does not. If Grant fails with
+  a 500 on a long prompt, this is the first suspect.
+- **Fix:** not scheduled. Options: pass `num_batch` from Grant's client, add
+  `PARAMETER num_batch 256` to a Grant Modelfile, or re-test on a newer Ollama.
+
+### Wildfire Atlas only knows fires through 2020
+- **Severity:** cosmetic
+- **Area:** wildfire
+- **Found:** 2026-11-04
+- **Symptom:** a question about 2021 or later, or about "this year", returns no rows or an
+  answer about 2020.
+- **Cause:** the FPA-FOD 6th edition (RDS-2013-0009.6), the most complete public US record,
+  ends in 2020. The page footer and the briefing prompt both say so.
+- **Workaround:** frame the demo as 29 years of history. The live layer is the next phase.
+- **Fix:** phase 2 adds live NIFC WFIGS incidents (`wildfire-atlas/backend/sources/`). WFIGS
+  yearly archives could fill 2021→present.
+
 ### Vehicle Inspection's open photo set has no minor damage, and few damaged brands
 - **Severity:** degrades-demo
 - **Area:** vehicle

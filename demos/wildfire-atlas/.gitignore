@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+
+# Everything under data/ is generated at install (scripts/fetch_data.sh):
+# the FPA-FOD download, fires.parquet, PMTiles extracts, glyphs/sprites.
+data/*
+!data/.gitkeep
+*.parquet
+*.pmtiles
+*.sqlite
+*.log

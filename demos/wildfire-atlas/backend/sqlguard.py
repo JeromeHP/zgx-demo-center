@@ -1,0 +1,116 @@
+"""Gate between model-written SQL and DuckDB.
+
+The model writes SQL; this module decides whether it runs. It is one of two
+fences -- the other is the DuckDB connection itself (see atlas.py), which holds
+the data in memory with external access disabled and its configuration locked,
+so even SQL that slipped past this check could not reach a file or the network.
+
+Rules, all enforced on the parsed tree rather than by string matching:
+  - exactly one statement, and it is a SELECT (CTEs allowed)
+  - every table referenced is `fires` or a CTE defined in the same query
+  - no function from the file/network/settings families
+  - a LIMIT no larger than MAX_ROWS is always present
+"""
+
+from __future__ import annotations
+
+import sqlglot
+from sqlglot import exp
+
+TABLE = "fires"
+MAX_ROWS = 500
+
+# Prefix/name denylist. Defence in depth only: with enable_external_access off
+# DuckDB refuses these anyway, but a refusal here gives the model a readable
+# error to repair against instead of a DuckDB permission exception.
+_DENY_PREFIXES = ("read_", "write_", "parquet_", "sniff_", "glob", "duckdb_", "pragma_", "icu_")
+_DENY_NAMES = {
+    "query", "query_table", "getenv", "current_setting", "load", "install",
+    "copy", "export", "import", "attach", "detach", "httpfs", "from_json",
+}
+
+
+class SQLRejected(ValueError):
+    """The statement is not allowed to run. The message is safe to show and to
+    hand back to the model for one repair attempt."""
+
+
+def _function_name(node: exp.Expression) -> str:
+    if isinstance(node, exp.Anonymous):
+        return str(node.this).lower()
+    return (node.sql_name() or "").lower()
+
+
+def _check_tree(tree: exp.Expression) -> None:
+    ctes = {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)}
+    for table in tree.find_all(exp.Table):
+        if table.args.get("db") or table.args.get("catalog"):
+            raise SQLRejected(f"qualified table names are not allowed: {table.sql()}")
+        if not isinstance(table.this, exp.Identifier):
+            # FROM read_csv('...') and other table functions parse to a Table
+            # whose `this` is a function call, not a name.
+            raise SQLRejected(f"table functions are not allowed: {table.sql()}")
+        name = table.name.lower()
+        if name != TABLE and name not in ctes:
+            raise SQLRejected(f"unknown table '{table.name}': only '{TABLE}' can be queried")
+    for fn in tree.find_all(exp.Func):
+        name = _function_name(fn)
+        if name in _DENY_NAMES or name.startswith(_DENY_PREFIXES):
+            raise SQLRejected(f"function '{name}' is not allowed")
+    if tree.find(exp.Placeholder):
+        # A `?` would shift the bound parameters of the query it is spliced into.
+        raise SQLRejected("parameter placeholders are not allowed; write literal values")
+    for bad in (exp.Command, exp.Pragma, exp.Set, exp.Use):
+        if tree.find(bad):
+            raise SQLRejected("only plain SELECT queries can run")
+
+
+def _parse_single(sql: str) -> exp.Expression:
+    try:
+        statements = [s for s in sqlglot.parse(sql, read="duckdb") if s is not None]
+    except sqlglot.errors.ParseError as e:
+        raise SQLRejected(f"could not parse SQL: {str(e).splitlines()[0]}") from None
+    if len(statements) != 1:
+        raise SQLRejected(f"exactly one statement is allowed, got {len(statements)}")
+    return statements[0]
+
+
+def guard_select(sql: str, max_rows: int = MAX_ROWS) -> str:
+    """Return a normalized, LIMIT-capped SELECT, or raise SQLRejected."""
+    tree = _parse_single(sql.strip().rstrip(";"))
+    if not isinstance(tree, (exp.Select, exp.Union)):
+        raise SQLRejected(f"only SELECT is allowed, got {tree.key.upper()}")
+    _check_tree(tree)
+
+    limit = tree.args.get("limit")
+    current = None
+    if limit is not None:
+        try:
+            current = int(limit.expression.name)
+        except (AttributeError, TypeError, ValueError):
+            current = None  # LIMIT on an expression: replace it with ours
+    if current is None or current > max_rows:
+        tree = tree.limit(max_rows, copy=False)
+    return tree.sql(dialect="duckdb")
+
+
+def guard_where(where: str) -> str:
+    """Validate a bare boolean predicate over `fires` (the map filter the
+    model proposes) and return it normalized, or raise SQLRejected.
+
+    It is checked as `SELECT 1 FROM fires WHERE <predicate>` and must come back
+    as exactly that shape -- a predicate cannot smuggle in a UNION, a second
+    statement, or a different FROM.
+    """
+    where = (where or "").strip().rstrip(";")
+    if not where:
+        return ""
+    tree = _parse_single(f"SELECT 1 FROM {TABLE} WHERE {where}")
+    if not isinstance(tree, exp.Select):
+        raise SQLRejected("map filter must be a plain predicate")
+    froms = tree.args.get("from")
+    extra = [k for k in ("joins", "group", "having", "order", "limit", "with") if tree.args.get(k)]
+    if froms is None or froms.this.name.lower() != TABLE or extra:
+        raise SQLRejected("map filter must be a plain predicate")
+    _check_tree(tree)
+    return tree.args["where"].this.sql(dialect="duckdb")
