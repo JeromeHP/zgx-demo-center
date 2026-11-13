@@ -90,7 +90,7 @@ fi
 #    while working fine under `python3 backend/main.py`. Neither said why.
 CONTAINERISED="pii-demo-containerized-docker healthcare-pharmacy-containerized-docker \
 ballistics-containerized-docker Fed-Navy-containerized-docker \
-automotive-vehicle-inspection wildfire-atlas"
+automotive-vehicle-inspection wildfire-atlas mission-continues"
 prob=""
 for d in $CONTAINERISED; do
   grep -q "./frontend:/app/frontend" "$d/docker-compose.yml" 2>/dev/null \

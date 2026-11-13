@@ -565,4 +565,38 @@ INSTALL_PLANS = {
             "path": "~/demos/wildfire-atlas",
         },
     },
+
+    "mission": {
+        "name": "Mission Continues",
+        "dir": "mission-continues",
+        # Thin client over host Ollama, the wildfire shape. The simulation is
+        # pure Python on the Grace CPU; the model only picks between candidates
+        # the simulation already validated. No GPU in the container, so no
+        # profile overrides and no `requires`.
+        "steps": [
+            # Shared with Grant Machine and Wildfire: a no-op when either is installed.
+            {"label": "Pulling advisor model (~22GB — qwen3.6:35b)", "cmd": "ollama pull qwen3.6:35b"},
+            {"label": "Registering Ollama model (mission-advisor, 4k context)",
+             "cmd": "ollama list | grep -q '^mission-advisor' || (cd {dir} && ollama create mission-advisor -f Modelfile.mission)"},
+            {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
+        ],
+        "launch_cmd": "cd {dir} && bash ./start.sh -d",
+        # 8099: next free slot after wildfire (8098). One port only -- inference
+        # is host Ollama on 11434, so there are no extra_ports to free.
+        "port": 8099,
+        "port_path": "/",
+        "health_url": "http://localhost:8099/api/health",
+        "teardown_strategy": {"type": "docker_compose"},
+        "discovery": {"type": "docker_container", "patterns": ["mission-continues"]},
+        "readiness_check": {
+            "files": [
+                "~/demos/mission-continues/backend/main.py",
+                "~/demos/mission-continues/backend/sim.py",
+                "~/demos/mission-continues/frontend/index.html",
+                "~/demos/mission-continues/scenario/town.json",
+            ],
+            "ollama_model": "mission-advisor",
+            "path": "~/demos/mission-continues",
+        },
+    },
 }
