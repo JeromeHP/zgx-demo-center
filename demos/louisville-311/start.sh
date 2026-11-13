@@ -61,6 +61,11 @@ if ss -ltn "sport = :${PORT}" 2>/dev/null | grep -q LISTEN; then
     exit 1
 fi
 
+# runtime/ is the one read-write mount (playbook edits, audit log). Untracked;
+# created here so Docker does not create it as root.
+mkdir -p runtime
+export UID GID="$(id -g)"
+
 # ── Detect host LAN IP ──────────────────────────────────────────────────────
 
 if [ -z "$HOST_IP" ]; then

@@ -33,6 +33,13 @@ services:
       - ./frontend:/app/frontend:ro
       # Generated at install (gitignored). The app only ever reads it.
       - ./data:/app/data:ro
+      # Playbook and crew defaults: tracked, read-only, so an edit to the YAML
+      # takes effect on restart without a rebuild.
+      - ./config:/app/config:ro
+      # The ONLY read-write mount: untracked (start.sh creates it, .gitignore
+      # excludes it). Supervisor playbook edits and the audit log live here,
+      # so running the demo never dirties a tracked file (audit #6).
+      - ./runtime:/app/runtime
     environment:
       - PORT=8099
       - OLLAMA_URL=http://localhost:11434
@@ -41,6 +48,9 @@ services:
       - OLLAMA_MODEL=qwen3.6:35b
       - MODEL_LABEL=Qwen3.6 35B
       - HOST_IP=${HOST_IP:-}
+      - RUNTIME_DIR=/app/runtime
+    # Run as the operator so files written to runtime/ are theirs, not root's.
+    user: "${UID:-1000}:${GID:-1000}"
     # NOT a restart policy: a crash-loop scrolls the real error away.
     restart: "no"
     stop_grace_period: 20s

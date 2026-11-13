@@ -35,7 +35,7 @@ Loaded: {date_min} to {date_max} ({rows} requests).
   month             TINYINT  1..12, month of requested_date
   closed_date       DATE     day it was closed; NULL while open
   days_to_close     INTEGER  closed_date - requested_date in days; NULL while open
-  status            VARCHAR  'OPEN' | 'CLOSED', as of {as_of} (when the city last republished the data).
+  status            VARCHAR  'OPEN' | 'CLOSED', as of {as_of} (when the city last republished the data{as_of_detail}).
                              Age of an OPEN request: date_diff('day', requested_date, DATE '{as_of}').
                              days_to_close is NULL for open requests -- never average it to get an age.
   service_name      VARCHAR  request type; one of: {services}
@@ -64,6 +64,8 @@ Rules:
 - Aggregate when the question asks about totals, trends, rankings or comparisons (GROUP BY, ORDER BY).
 - Answer every part of the question, each measure in its own column, and rank by the measure the
   question names first. Extra measures come from FILTER, e.g. count(*) FILTER (WHERE status = 'OPEN') AS still_open.
+- Comparing years: keep them apart, one column per year, e.g. count(*) FILTER (WHERE year = 2025) AS y2025,
+  count(*) FILTER (WHERE year = 2026) AS y2026 -- and note that the latest year is not complete.
 - When listing individual requests, include rid, requested_date, service_name, status, address and order by requested_date DESC.
 - Keep result tables under 50 rows. Round averages with round(x, 1).
 - Backlogs, open counts and close times are about real work: add `NOT info_only` unless the question is about info calls.
@@ -110,9 +112,18 @@ No headings, no bullet points, no markdown."""
 def _plan_schema(store) -> str:
     return SCHEMA.format(
         date_min=store.date_range[0], date_max=store.date_range[1], rows=f"{store.rows:,}", as_of=store.as_of,
+        as_of_detail=_as_of_detail(store),
         services="; ".join(f"'{s['name']}'" for s in store.services),
         groups="; ".join(f"'{g}'" for g in GROUP_NAMES),
     )
+
+
+def _as_of_detail(store) -> str:
+    """'; 2025 rows as of 2026-11-11, 2026 rows as of 2026-11-08' when layers differ."""
+    by = getattr(store, "as_of_by_layer", {}) or {}
+    if len(set(by.values())) <= 1:
+        return ""
+    return "; " + ", ".join(f"{layer.rsplit('_', 1)[-1]} rows as of {d}" for layer, d in sorted(by.items()))
 
 
 def plan_messages(question: str, store) -> list[dict]:

@@ -39,10 +39,21 @@ def test_binds_its_registered_port_everywhere():
     assert "localhost:8099/api/health" in " ".join(SERVICE["healthcheck"]["test"])
 
 
-def test_every_mount_is_read_only():
-    """data/ is generated and frontend/ is tracked; the app writes to neither."""
-    for vol in SERVICE["volumes"]:
-        assert vol.endswith(":ro"), vol
+def test_only_the_untracked_runtime_dir_is_writable():
+    """data/ is generated and frontend/ and config/ are tracked; the app writes
+    to none of them. runtime/ (playbook edits, audit log) is the one read-write
+    mount, and it must be untracked and ignored (audit_ui_standard.sh #6)."""
+    rw = [v for v in SERVICE["volumes"] if not v.endswith(":ro")]
+    assert rw == ["./runtime:/app/runtime"]
+    assert "runtime/" in (DEMO / ".gitignore").read_text().splitlines()
+    assert "mkdir -p runtime" in (DEMO / "start.sh").read_text()
+    import shutil
+    import subprocess
+    if shutil.which("git"):  # absent in the slim demo image; the host run checks it
+        tracked = subprocess.run(["git", "ls-files", "runtime"], cwd=DEMO, capture_output=True, text=True).stdout
+        assert tracked.strip() == "", f"runtime/ must stay untracked: {tracked}"
+    # Files in runtime/ belong to the operator, not root.
+    assert SERVICE.get("user", "").startswith("${UID")
 
 
 def test_shares_the_plain_model_tag_and_pulls_it_guarded():
@@ -131,13 +142,14 @@ def test_readiness_needs_the_data_not_just_the_code():
 
 
 def test_sources_config_enables_only_layers_with_an_adapter():
-    """Phase 1 builds era E only; enabling an A-D layer before its adapter
-    exists would fail the install, so the config and eras.py must agree."""
+    """Only era E has an adapter so far (2025 replay + 2026 live backlog);
+    enabling an A-D layer before its adapter exists would fail the install."""
     cfg = yaml.safe_load((DEMO / "config" / "sources.yaml").read_text())
     names = [l["name"] for l in cfg["layers"]]
     assert len(names) == len(set(names))
     enabled = [l for l in cfg["layers"] if l["enabled"]]
     assert enabled and all(l["era"] == "E" for l in enabled)
+    assert {l["year"] for l in enabled} == {2025, 2026}
     assert all(l["min_rows"] <= l["rows"] for l in cfg["layers"])
     # Every year from 2010 to 2026 is listed, ready for Phase 3.
     assert {l["year"] for l in cfg["layers"]} == set(range(2010, 2027))

@@ -47,12 +47,23 @@ def local_date(ms) -> dt.date | None:
         return None
 
 
+# Whole-field values that carry no information. "undefined" is a JavaScript
+# null leaking out of the city's intake form: 2,796 descriptions in 2025.
+JUNK_TEXT = {"undefined", "null", "none", "no", "no answer", "n/a", "na"}
+
+
 def clean(v) -> str | None:
     """Strip, collapse internal whitespace, and turn '' into NULL."""
     if v is None:
         return None
     s = re.sub(r"\s+", " ", str(v)).strip()
     return s or None
+
+
+def clean_text(v) -> str | None:
+    """clean(), plus placeholder values like 'undefined' become NULL."""
+    s = clean(v)
+    return None if s is None or s.lower() in JUNK_TEXT else s
 
 
 def district(v) -> int | None:
@@ -110,7 +121,7 @@ def adapt_e(a: dict, g: dict | None, layer: str) -> dict:
         "service_name_raw": clean(a.get("service_name")),
         "agency": clean(a.get("agency_responsible")),
         "channel": _channel(a.get("source")),
-        "description": clean(a.get("description")),
+        "description": clean_text(a.get("description")),
         "address": clean(a.get("address")),
         "zip": zip5(a.get("zip_code")),
         "council_district": district(a.get("council_district")),

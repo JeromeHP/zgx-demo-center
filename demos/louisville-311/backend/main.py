@@ -38,7 +38,13 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend import llm, research
+from backend.agent.world import World
+from backend.api_agents import router as agents_router
+from backend.audit import Audit
+from backend.crews import CrewBook
+from backend.lane import Lane
 from backend.llm import LEDGER, MODEL_LABEL, OLLAMA_MODEL, chat_with_retry, ollama_chat
+from backend.playbooks import PlaybookBook
 from backend.sources import HISTORICAL, LIVE_SOURCES
 from backend.sqlguard import SQLRejected, guard_select, guard_where
 from backend.store import Filters, QueryTimeout, Store
@@ -53,17 +59,25 @@ HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", 8099))
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/app/data"))
 FRONTEND_DIR = Path(os.environ.get("FRONTEND_DIR", "/app/frontend"))
+CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", "/app/config"))
+# The one writable place (docker-compose mounts ./runtime). If it is missing or
+# read-only, the demo still runs; playbook edits and the audit log are off.
+RUNTIME_DIR = Path(os.environ.get("RUNTIME_DIR", "/app/runtime"))
 PARQUET = DATA_DIR / "requests.parquet"
 SERVICE_MARKER = "louisville-311"
 
 
-def _status_as_of() -> dt.date | None:
-    """The latest day the city edited any loaded layer (MANIFEST.json, from
-    the FeatureServer's editingInfo) -- what OPEN/CLOSED is true as of."""
+def _status_as_of() -> dict[str, dt.date] | None:
+    """Per layer, the day the city last edited it (MANIFEST.json, from the
+    FeatureServer's editingInfo) -- what each layer's OPEN/CLOSED is true as of."""
     try:
         fetched = json.loads((DATA_DIR / "MANIFEST.json").read_text())["requests"]["fetched"]
-        stamps = [m.get("source_last_edit") or m.get("fetched_at") for m in fetched.values()]
-        return max(dt.datetime.fromisoformat(s).date() for s in stamps if s)
+        out = {}
+        for layer, m in fetched.items():
+            stamp = m.get("source_last_edit") or m.get("fetched_at")
+            if stamp:
+                out[layer] = dt.datetime.fromisoformat(stamp).date()
+        return out or None
     except (OSError, KeyError, ValueError, TypeError):
         return None
 
@@ -86,13 +100,24 @@ async def lifespan(app: FastAPI):
           + f"\n\n  ➡  http://{host_ip or 'localhost'}:{PORT}\n" + "=" * 66 + "\n")
     app.state.store = await asyncio.to_thread(_load_store)
     app.state.http = httpx.AsyncClient(timeout=llm.INFERENCE_TIMEOUT)
+    app.state.lane = Lane()
+    writable = RUNTIME_DIR.is_dir() and os.access(RUNTIME_DIR, os.W_OK)
+    if not writable:
+        logger.warning("%s is not writable: playbook edits and the audit log are disabled", RUNTIME_DIR)
+    app.state.playbooks = PlaybookBook(CONFIG_DIR / "playbooks.yaml",
+                                       RUNTIME_DIR / "playbook_overrides.json" if writable else None)
+    app.state.crews = CrewBook(CONFIG_DIR / "crews.yaml")
+    app.state.audit = Audit(RUNTIME_DIR / "audit.jsonl" if writable else None)
+    app.state.world = World(app.state.store) if app.state.store else None
+    app.state.history = await asyncio.to_thread(app.state.world.history_stats) if app.state.world else {}
     try:
         yield
     finally:
         await app.state.http.aclose()
 
 
-app = FastAPI(title="Louisville 311 Service Desk", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Louisville 311 Service Desk", version="0.2.0", lifespan=lifespan)
+app.include_router(agents_router)
 
 # Basemap PMTiles and the glyph/sprite assets. StaticFiles answers HTTP Range
 # requests, which is how the PMTiles client reads the archive.
@@ -305,8 +330,13 @@ async def research_ask(request: Request):
     store = _store(request)
     http = request.app.state.http
 
+    lane = request.app.state.lane
+
     async def chat(messages, options, on_token=None):
-        return await ollama_chat(http, messages, dict(options), on_token)
+        # Research jumps the queue (a person is watching a spinner), but still
+        # waits for the call in flight: one model, one call at a time.
+        async with lane.slot(Lane.RESEARCH):
+            return await ollama_chat(http, messages, dict(options), on_token)
 
     return StreamingResponse(answer(store, question, chat), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

@@ -186,6 +186,60 @@
     border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; margin-right: 6px; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  /* ---------- tabs ---------- */
+  #tabs { display: flex; border-bottom: 1px solid var(--border-strong); background: var(--bg-1); flex: 0 0 auto; }
+  #tabs button { flex: 1; background: none; border: none; border-bottom: 2px solid transparent; padding: 11px 6px 9px;
+    cursor: pointer; color: var(--text-2); font-weight: 600; font-size: 12px; letter-spacing: .02em; }
+  #tabs button:hover { color: var(--text-0); }
+  #tabs button.on { color: var(--text-0); border-bottom-color: var(--hp-blue-light); }
+  .tabpane { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+  .tabpane[hidden] { display: none; }
+  .scroll { overflow-y: auto; flex: 1; min-height: 0; }
+  .lede { color: var(--text-1); line-height: 1.5; margin: 0 0 8px; }
+  .sim { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; color: #f2c46d;
+    border: 1px solid #f2c46d66; border-radius: 4px; padding: 1px 5px; vertical-align: 1px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 12px; }
+  .kv dt { color: var(--text-2); } .kv dd { margin: 0; }
+  body.wide-on #timeline, body.wide-on #legend, body.wide-on #view-tools, body.wide-on #provenance { visibility: hidden; }
+
+  /* ---------- wide view (playbooks table, plans) over the map ---------- */
+  #wide { position: absolute; z-index: 6; top: 0; bottom: 0; left: var(--panel-w); right: 0; background: var(--bg-0);
+    display: flex; overflow: hidden; }
+  #wide[hidden] { display: none; }
+  #wide .main { flex: 1; min-width: 0; overflow: auto; padding: 14px 16px; }
+  #wide .drawer { width: 340px; flex: 0 0 auto; border-left: 1px solid var(--border-strong); background: var(--bg-1);
+    overflow-y: auto; padding: 14px 16px; }
+  #wide .drawer[hidden] { display: none; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .toolbar input, .toolbar select { background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 8px; }
+  table.pb { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+  table.pb th { position: sticky; top: -14px; background: var(--bg-0); text-align: left; color: var(--text-2); font-weight: 600;
+    padding: 6px 8px; border-bottom: 1px solid var(--border-strong); white-space: nowrap; }
+  table.pb td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table.pb tr.row { cursor: pointer; }
+  table.pb tr.row:hover td { background: var(--bg-1); }
+  table.pb tr.sel td { background: rgba(46,107,230,.14); }
+  table.pb td.num { text-align: right; }
+  table.pb .sub { color: var(--text-2); font-size: 11px; }
+  table.pb td:first-child { min-width: 250px; }
+  table.pb td.owner { max-width: 170px; }
+  table.pb .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .mode { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-1); white-space: nowrap; }
+  .pri { display: inline-block; min-width: 24px; text-align: center; font-size: 11px; font-weight: 700; border-radius: 4px; padding: 1px 4px;
+    background: var(--bg-3); color: var(--text-0); }
+  .pri.P1 { background: #e5534b; color: #fff; } .pri.P2 { background: #d9a441; color: #111; }
+  .edited { color: #f2c46d; font-size: 11px; }
+  .field { margin: 10px 0; }
+  .field label { display: block; color: var(--text-2); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+  .field input, .field select, .field textarea { width: 100%; background: var(--bg-2); border: 1px solid var(--border-strong);
+    border-radius: 6px; padding: 6px 8px; }
+  .field textarea { min-height: 54px; resize: vertical; font-size: 12px; }
+  .sla-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .sla-grid span { display: block; font-size: 10.5px; color: var(--text-2); text-align: center; }
+  .msg { font-size: 12px; margin-top: 8px; } .msg.err { color: var(--bad); } .msg.ok { color: var(--ok); }
+  ul.hist { list-style: none; padding: 0; margin: 0; font-size: 11.5px; color: var(--text-1); }
+  ul.hist li { padding: 5px 0; border-bottom: 1px solid var(--border); }
+
   @media (max-width: 1000px) {
     :root { --panel-w: 300px; }
     #stats { min-width: 150px; }
@@ -195,6 +249,11 @@
 <body>
 <div id="app">
   <aside id="panel">
+    <nav id="tabs" role="tablist">
+      <button type="button" data-tab="research" class="on" role="tab">Research</button>
+      <button type="button" data-tab="playbooks" role="tab">Playbooks</button>
+    </nav>
+    <div class="tabpane" id="tab-research">
     <div class="sect">
       <h2>Ask the 311 record</h2>
       <form id="ask-form">
@@ -220,7 +279,23 @@
         <button class="btn" id="f-reset" type="button">Reset</button>
       </div>
     </div>
+    </div>
+    <div class="tabpane" id="tab-playbooks" hidden>
+      <div class="sect scroll">
+        <h2>How each request type is handled</h2>
+        <p class="lede">Every request type has a playbook: who owns it, how the work is scheduled, its priority and its SLA.
+          The triage agent classifies against these definitions; the planner schedules by them.</p>
+        <p class="lede" id="pb-note"></p>
+        <dl class="kv" id="pb-modes"></dl>
+        <h2 style="margin-top:16px">Recent edits</h2>
+        <ul class="hist" id="pb-history"></ul>
+      </div>
+    </div>
   </aside>
+  <section id="wide" hidden>
+    <div class="main" id="wide-main"></div>
+    <div class="drawer" id="wide-drawer" hidden></div>
+  </section>
 
   <div id="map"></div>
 

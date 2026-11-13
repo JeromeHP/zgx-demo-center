@@ -8,8 +8,9 @@
 # Each layer:
 #   era       schema family, mapped to the unified `requests` table by
 #             backend/build/eras.py. Five families, A-E (see that module).
-#   enabled   fetched and built at install. Phase 1 builds 2025 only; Phase 3
-#             enables the rest once eras A-D have adapters.
+#   enabled   fetched and built at install. 2025 is the replay year, 2026 the
+#             live backlog the planner works (Phase 2); Phase 3 enables the
+#             rest once eras A-D have adapters.
 #   min_rows  the install fails below this. The layers are republished weekly
 #             (2026 grows every Sunday), so a row floor is checked, not a hash.
 #   rows      the server's count on the day it was profiled, for reference.
@@ -40,5 +41,5 @@ layers:
   # Upstream spells it "Requets".
   - {name: Louisville_Metro_KY_Metro_311_Service_Requets_2024,        year: 2024, era: E, enabled: false, min_rows: 165000, rows: 169600}
   - {name: metro_311_2025,                                            year: 2025, era: E, enabled: true,  min_rows: 180000, rows: 182489}
-  # Weekly drop (Sundays). Phase 5 also polls it live into runtime/.
-  - {name: metro_311_2026,                                            year: 2026, era: E, enabled: false, min_rows: 160000, rows: 167003}
+  # Weekly drop (Sundays): the current open backlog the planner schedules.
+  - {name: metro_311_2026,                                            year: 2026, era: E, enabled: true,  min_rows: 160000, rows: 167003}

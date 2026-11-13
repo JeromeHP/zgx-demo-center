@@ -339,10 +339,12 @@ def test_ask_retries_once_on_a_cold_model_500(store, monkeypatch):
     assert ev[-1][0] == "done"
 
 
-def test_every_model_call_uses_the_small_prompt_batch_and_no_num_ctx():
-    """num_batch 256: Ollama on GB10 crashes qwen3.6:35b on 1024+-token
-    prompts at the default 512 (KNOWN-ISSUES). No num_ctx: a differing one
-    reloads the 22 GB model shared with PII and Grant Machine."""
+def test_model_calls_share_the_resident_runner():
+    """No num_ctx and, by default, no num_batch: either one differing from the
+    resident runner's reloads the 22 GB model shared with PII and Grant
+    Machine. Measured 2026-11-13 on Ollama 0.34.0: alternating num_batch 256
+    and the default cost a 9-10 s reload per switch, and the 1024+-token crash
+    the 256 worked around (seen on 0.40.3) did not reproduce."""
     import httpx
 
     sent = []
@@ -355,9 +357,46 @@ def test_every_model_call_uses_the_small_prompt_batch_and_no_num_ctx():
     async def go():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
             await llm.ollama_chat(http, [{"role": "user", "content": "x"}], {"json": True, "num_predict": 5})
+        await llm.OllamaChat(ledger=None, transport=httpx.MockTransport(handler))(
+            [{"role": "user", "content": "x"}], format={"type": "object"}, options={"temperature": 0})
 
     asyncio.run(go())
-    assert sent[0]["model"] == "qwen3.6:35b"
-    assert sent[0]["options"]["num_batch"] == 256 and "num_ctx" not in sent[0]["options"]
-    assert sent[0]["think"] is False and sent[0]["format"] == "json"
-    assert "json" not in sent[0]["options"]
+    for body in sent:
+        assert body["model"] == "qwen3.6:35b"
+        assert "num_ctx" not in body["options"] and "num_batch" not in body["options"]
+    assert sent[0]["think"] is False and sent[0]["format"] == "json" and "json" not in sent[0]["options"]
+    assert sent[1]["format"] == {"type": "object"} and sent[1]["keep_alive"] == "30m"
+
+
+def test_num_batch_is_an_opt_in_knob(monkeypatch):
+    monkeypatch.setattr(llm, "NUM_BATCH", 256)
+    assert llm._options({"temperature": 0}) == {"temperature": 0, "num_batch": 256}
+    monkeypatch.setattr(llm, "NUM_BATCH", None)
+    assert llm._options(None) == {}
+
+
+def test_agent_client_parses_tool_calls_and_keeps_bad_arguments_visible():
+    import httpx
+
+    def handler(request):
+        body = json.loads(request.content)
+        assert body["tools"][0]["function"]["name"] == "solve"
+        return httpx.Response(200, json={"done": True, "message": {"content": "", "tool_calls": [
+            {"function": {"name": "solve", "arguments": {"time_limit_s": 3}}},
+            {"function": {"name": "adjust", "arguments": "{not json"}}]}})
+
+    tools = [{"type": "function", "function": {"name": "solve", "parameters": {"type": "object"}}}]
+    res = asyncio.run(llm.OllamaChat(ledger=None, transport=httpx.MockTransport(handler))(
+        [{"role": "user", "content": "plan"}], tools=tools))
+    assert [(t.name, t.arguments) for t in res.tool_calls] == [("solve", {"time_limit_s": 3}),
+                                                               ("adjust", {"__unparsed__": "{not json"})]
+
+
+def test_agent_client_raises_llmerror_on_a_4xx_and_after_retries():
+    import httpx
+
+    def reject(request):
+        return httpx.Response(400, json={"error": "bad"})
+
+    with pytest.raises(llm.LLMError, match="rejected"):
+        asyncio.run(llm.OllamaChat(ledger=None, transport=httpx.MockTransport(reject))([{"role": "user", "content": "x"}]))

@@ -9,3 +9,6 @@ data/*
 *.parquet
 *.pmtiles
 *.log
+
+# Supervisor playbook edits and the audit log (docker-compose mounts it read-write).
+runtime/

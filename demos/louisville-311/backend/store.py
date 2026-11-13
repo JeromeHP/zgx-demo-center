@@ -83,10 +83,12 @@ class QueryTimeout(RuntimeError):
 
 
 class Store:
-    def __init__(self, parquet: Path, as_of: dt.date | None = None):
+    def __init__(self, parquet: Path, as_of: dt.date | dict[str, dt.date] | None = None):
         """`as_of`: the day the status column describes -- when the city last
         republished the layer, not the end of the record. A 2025 request that is
-        OPEN is open as of then. Without it, the latest close date stands in."""
+        OPEN is open as of then. Per layer ({layer: date}) when known, since
+        each year is republished separately; without it, the latest close
+        date stands in."""
         self.path = Path(parquet)
         t0 = time.time()
         con = duckdb.connect(":memory:")
@@ -99,7 +101,13 @@ class Store:
         self.rows, self.geolocated, d0, d1 = con.execute(
             f"SELECT count(*), count(lat), min(requested_date), max(requested_date) FROM {TABLE}").fetchone()
         self.date_range = (d0, d1)
-        self.as_of = as_of or con.execute(f"SELECT max(closed_date) FROM {TABLE}").fetchone()[0] or d1
+        self.as_of_by_layer: dict[str, dt.date] = dict(as_of) if isinstance(as_of, dict) else {}
+        if isinstance(as_of, dt.date):
+            self.as_of = as_of
+        else:
+            self.as_of = (max(self.as_of_by_layer.values()) if self.as_of_by_layer else None) \
+                or con.execute(f"SELECT max(closed_date) FROM {TABLE}").fetchone()[0] or d1
+        self.layers = [r[0] for r in con.execute(f"SELECT DISTINCT layer FROM {TABLE} ORDER BY 1").fetchall()]
         self.services = [{"name": r[0], "group": r[1], "n": r[2]} for r in con.execute(
             f"SELECT service_name, any_value(service_group), count(*) FROM {TABLE} "
             "WHERE service_name IS NOT NULL GROUP BY 1 ORDER BY 3 DESC").fetchall()]
@@ -199,6 +207,7 @@ class Store:
         return {
             "requests": self.rows, "geolocated": self.geolocated, "open": rows[0][0], "info_only": rows[0][1],
             "status_as_of": self.as_of.isoformat() if self.as_of else None,
+            "status_as_of_by_layer": {k: v.isoformat() for k, v in self.as_of_by_layer.items()},
             "date_min": self.date_range[0].isoformat() if self.date_range[0] else None,
             "date_max": self.date_range[1].isoformat() if self.date_range[1] else None,
             "bucket": self.bucket, "services": self.services, "groups": list(catalog.GROUP_NAMES),

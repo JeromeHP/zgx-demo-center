@@ -1,19 +1,21 @@
 # Progress Log
 
-The full build plan (agents, phases, acceptance criteria) was agreed in the planning session of
-2026-11-13. Order chosen with the user: **port Wildfire first, then triage.**
+Plans agreed in the planning sessions of 2026-11-13. Order chosen with the user: **port Wildfire
+first, then triage**; then, after Phase 1 feedback ("we are still missing the agentic pieces that
+allow for triaging, scheduling and planning around addressing issues of each type"), the agentic
+layer became Phase 2, ahead of the older eras.
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Preflight | done (triage timing deferred to Phase 2) |
-| 1 | Wildfire port: 2025 data, map, research chatbot (quick mode), registration | **done** |
-| 2 | Dispatcher triage agent + day replay + service-type scoring | next |
-| 3 | All years 2010–2026: era adapters A–D, crosswalk, Era D geocoding, districts, FTS, duplicates | |
-| 4 | Planner agent + OR-Tools crew routing (simulated crews) + supervisor approval | |
-| 5 | Live 2026 feed (first real `sources/` implementation) + visitor-typed complaints | |
-| 6 | Citizen assistant | |
-| 7 | Research deep mode (agent loop, text search, charts) + leadership insights | |
-| 8 | Hardening: booth replay loop, KNOWN-ISSUES, AMD ROCm run | |
+| 0 | Preflight | done |
+| 1 | Wildfire port: 2025 data, map, research chatbot (quick mode), registration | done |
+| 2A | Agent foundations: 2026 backlog, per-type playbooks, simulated crews, model lane, agent LLM client, solver | **done** |
+| 2B | Triage agent + day replay + review queue + agreement scoring | next |
+| 2C | Program planner agents + scheduling (route/inspection/appointment/sweep/transfer) + approval + what-if | |
+| 2D | Citizen status notes, visitor "report an issue", hands-free booth loop | |
+| 3 | Older eras 2010–2024: adapters A–D, crosswalk, Era D geocoding, districts, FTS | |
+| 4 | Research deep mode (agent loop, text search, charts) + leadership insights | |
+| 5 | Hardening: recorded booth replay, AMD ROCm run | |
 
 ## Phase 0 — Preflight (2026-11-13)
 
@@ -117,3 +119,73 @@ to points; a research question streams `result → token → done` and filters t
   replay pacing.
 - Replay arrival order within a day: the source has no times, so order by ObjectId and label
   any within-day clock as simulated.
+
+## Phase 2A — Agent foundations (2026-11-13)
+
+**Data.**
+- 2026 is enabled (`metro_311_2026`, the weekly drop). The store holds 349,492 requests, 2025-01-01..2026-11-08.
+- Status is "as of" per layer: both layers were republished 2026-11-11.
+- The live backlog is 33,253 open work requests: 13,551 still open from 2025 and 19,702 from 2026.
+- Build fixes:
+  - 2,796 descriptions that were the literal string "undefined" (a JS null from the city's form) are now NULL.
+  - Masking extended to licence plates after a plate word (2,769) and stated names ("resident's name is …", 267).
+
+**Playbooks** (`config/playbooks.yaml`, `backend/playbooks.py`).
+- All 55 types have a playbook. Each carries a definition taken from real descriptions, so triage classifies the way the city files.
+- Each playbook also sets the program, mode, owners (from the recorded agency where there is one), close semantics, default priority, SLA by priority, on-site minutes, follow-up days and cue phrases.
+- Modes: 14 route, 19 inspection, 1 appointment, 3 sweep, 10 transfer, 1 outreach, 7 info.
+- Supervisor edits are whitelisted, validated (SLA can't shrink from P1 to P4; cues are phrases, never regex), versioned, and written atomically to `runtime/playbook_overrides.json`, with an audit line in `runtime/audit.jsonl`.
+- Runs pin a version.
+- **The key finding behind `close`:** the data dictionary says `closed_date` applies to the SR, not its work order. Hand-off types close the same day (Streets 98.7%), so their fix time is not in the data. The Playbooks tab says so instead of showing "0 days".
+
+**Crews** (`config/crews.yaml`, `backend/crews.py`).
+- 9 programs, 33 crews and 4 depots, all `simulated: true` and named "SIM …" everywhere.
+- What-if builds an adjusted copy and never writes the file.
+
+**Model.**
+- `backend/llm.py` ports PII's `OllamaChat` (tools, schema `format`, thinking, tool-call parsing, deadline, retries only before streaming).
+- `backend/lane.py` is one priority queue in front of the one model: research 0, a clicked plan 1, triage 2, background 3. FIFO within a level; a cancel releases the slot.
+- **num_batch, measured:** alternating `num_batch` 256 and the default reloaded the shared 22 GB model on every switch (9–10 s). A 1,889-token prompt at the default batch ran clean on Ollama 0.34.0. So `num_batch` is no longer sent (opt-in `OLLAMA_NUM_BATCH`) and the demo shares one resident runner with PII and Grant (KNOWN-ISSUES updated).
+- **Triage timing** (Phase 0's deferred item): a batch of 6 structured requests takes 6.9 s, i.e. 1.1 s each. One request alone takes 1.6 s.
+
+**Scheduling** (`backend/dispatch/`).
+- Travel model: haversine × 1.35 at 22/35 mph, plus 4 min to park.
+- OR-Tools routing: per-crew depots, a shift-minutes dimension, priority/overdue drop penalties, locks and overtime.
+- Greedy insertion + 2-opt as the fallback.
+- FIFO baseline.
+- Radius hotspot clustering for sweeps.
+- Zone-day appointment slots.
+- On 200 real open code-enforcement stops with 6 crews:
+
+  | Solver | Wall | Jobs | Travel |
+  |---|---|---|---|
+  | OR-Tools (deterministic, repeatable) | 1.9 s | 78 | 296 min |
+  | Greedy | 0.05 s | 75 | 423 min |
+  | FIFO | 0.01 s | 68 | 633 min |
+
+- 1,044 open illegal-dumping reports form 136 hotspots of 3 or more (the largest has 28).
+
+**Agent plumbing.**
+- `agent/world.py` is the leak-proof view: agent columns are separate from the truth columns only the scorer reads.
+- `agent/rules.py` sets the priority floor from cue phrases.
+- `agent/dedupe.py` is an H3 neighbour index that is type-agnostic for blind items.
+- `agent/events.py` is PII's EventLog.
+
+**UI.** A tab strip and a **Playbooks** tab: all 55 types with mode, owner, default priority, SLA, on-site time, real history (median/80th percentile for resolution types; "hand-off · 99% same day" for the rest) and open count, plus an edit drawer and the recent-edits list.
+
+**Infrastructure.**
+- `./runtime:/app/runtime` is the one read-write mount (untracked, created by `start.sh`, owned by the operator through `user:`).
+- `./config` is mounted read-only.
+- Added `ortools==9.15.6755` and `jsonschema`.
+
+**Research re-checked over 2025–2026.** All answers are correct.
+- "Monthly 2026 vs 2025" first summed both years per month. A rule (one column per year via FILTER, latest year incomplete) fixed it, and the briefing now notes that November 2026 is partial.
+
+**Verification:**
+```
+host:  python -m pytest tests -q            -> 484 passed, 23 skipped
+image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py   -> 152 passed
+       (new: test_metro311_playbooks, _solver, _lane; wildfire's in the same session)
+UI audit PASS; sync_ui/sync_metrics --check current
+Playbooks tab in headless Chromium: 55 rows, drawer edit, no JS errors
+```
