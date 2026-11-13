@@ -1,0 +1,363 @@
+"""Louisville 311 backend: the SQL fence, the map queries, the research pipeline.
+
+Ported from test_wildfire_backend.py. Runs against a small synthetic Parquet
+built in tmp_path, so it never needs the ArcGIS download or a model. Skips if
+DuckDB/sqlglot are not installed (they are listed in demos/requirements.txt);
+the demo image has both:
+
+    docker run --rm -v "$PWD:/demos" louisville-311-demo:latest sh -c \
+      "pip install -q pytest && cd /demos && python -m pytest tests/test_metro311_backend.py -q"
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+duckdb = pytest.importorskip("duckdb")
+pytest.importorskip("sqlglot")
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _metro311_import import load  # noqa: E402
+
+store_mod, sqlguard, research, main, llm = load(
+    "backend.store", "backend.sqlguard", "backend.research", "backend.main", "backend.llm")
+Store, Filters, h3_res_for_zoom = store_mod.Store, store_mod.Filters, store_mod.h3_res_for_zoom
+MAX_ROWS, SQLRejected, guard_select, guard_where = (
+    sqlguard.MAX_ROWS, sqlguard.SQLRejected, sqlguard.guard_select, sqlguard.guard_where)
+
+N = 1000
+SERVICES = ("Streets", "Illegal Dumping", "NSR Metro Agencies", "Graffiti")
+
+
+@pytest.fixture(scope="module")
+def store(tmp_path_factory):
+    path = tmp_path_factory.mktemp("m311") / "requests.parquet"
+    con = duckdb.connect()
+    # Deterministic synthetic requests: four types, a quarter of them info
+    # calls with no location (as the real NSR rows are), a third still open.
+    con.execute(f"""
+        COPY (
+          WITH base AS (
+            SELECT i, DATE '2025-01-01' + INTERVAL (i % 365) DAY AS d,
+                   ['Streets', 'Illegal Dumping', 'NSR Metro Agencies', 'Graffiti'][1 + i % 4] AS svc
+            FROM range({N}) t(i))
+          SELECT printf('SR-TEST-25-%06d', i) AS rid, 'E' AS era, 'test' AS layer, i::BIGINT AS source_oid,
+                 d::DATE AS requested_date,
+                 CASE WHEN i % 3 <> 0 THEN (d + INTERVAL (i % 10) DAY)::DATE END AS closed_date,
+                 CASE WHEN i % 3 <> 0 THEN 'CLOSED' ELSE 'OPEN' END AS status,
+                 svc AS service_name_raw, NULL::VARCHAR AS agency, 'Call Center' AS channel,
+                 CASE WHEN i % 10 = 0 THEN 'Caller saw rats near ' || i ELSE 'Report ' || i END AS description,
+                 CASE WHEN svc LIKE 'NSR%' THEN NULL ELSE i || ' MAIN ST' END AS address,
+                 '40202' AS zip,
+                 CASE WHEN i % 13 = 0 THEN NULL ELSE (1 + i % 26)::TINYINT END AS council_district,
+                 CASE WHEN svc LIKE 'NSR%' THEN NULL ELSE 38.0 + (i % 40) * 0.01 END AS lat,
+                 CASE WHEN svc LIKE 'NSR%' THEN NULL ELSE -85.9 + (i % 50) * 0.01 END AS lon,
+                 CASE WHEN svc LIKE 'NSR%' THEN 'placeholder' ELSE 'source' END AS geo_quality,
+                 year(d)::SMALLINT AS year, month(d)::TINYINT AS month,
+                 CASE WHEN i % 3 <> 0 THEN (i % 10)::INTEGER END AS days_to_close,
+                 svc AS service_name,
+                 CASE svc WHEN 'Streets' THEN 'Streets & traffic' WHEN 'Illegal Dumping' THEN 'Solid waste'
+                          WHEN 'Graffiti' THEN 'Property & code' ELSE 'Info call (NSR)' END AS service_group,
+                 svc LIKE 'NSR%' AS info_only,
+                 CASE WHEN svc NOT LIKE 'NSR%' THEN (608000000000000000 + (i % 5))::UBIGINT END AS h3_7,
+                 CASE WHEN svc NOT LIKE 'NSR%' THEN (612000000000000000 + (i % 9))::UBIGINT END AS h3_8,
+                 CASE WHEN svc NOT LIKE 'NSR%' THEN (617000000000000000 + (i % 17))::UBIGINT END AS h3_9,
+                 CASE WHEN svc NOT LIKE 'NSR%' THEN (621000000000000000 + (i % 33))::UBIGINT END AS h3_10
+          FROM base
+        ) TO '{path}' (FORMAT parquet)""")
+    return Store(path)
+
+
+# -- the SQL fence --------------------------------------------------------------
+
+@pytest.mark.parametrize("sql", [
+    "DROP TABLE requests",
+    "DELETE FROM requests",
+    "INSERT INTO requests SELECT * FROM requests",
+    "COPY requests TO '/tmp/x.csv'",
+    "ATTACH '/tmp/x.db' AS x",
+    "SELECT * FROM read_csv('/etc/passwd')",
+    "SELECT * FROM read_parquet('/app/data/requests.parquet')",
+    "SELECT * FROM 'data/requests.parquet'",
+    "SELECT * FROM requests; DROP TABLE requests",
+    "SELECT * FROM duckdb_settings()",
+    "SELECT getenv('HOME')",
+    "SELECT * FROM other_table",
+    "SELECT * FROM main.requests",
+    "PRAGMA database_list",
+    "SET enable_external_access = true",
+    "SELECT * FROM requests WHERE year = ?",
+    "SELECT * FROM requests WHERE fts_main_requests.match_bm25(rid, 'rats') > 0",
+])
+def test_guard_rejects(sql):
+    with pytest.raises(SQLRejected):
+        guard_select(sql)
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT council_district, count(*) FROM requests GROUP BY council_district",
+    "WITH o AS (SELECT * FROM requests WHERE status = 'OPEN') SELECT service_name, count(*) FROM o GROUP BY 1",
+    "SELECT month, median(days_to_close) FROM requests WHERE NOT info_only GROUP BY month ORDER BY month",
+    "SELECT rid FROM requests WHERE regexp_matches(description, '(?i)\\brats?\\b')",
+])
+def test_guard_accepts_plain_selects_and_caps_them(sql):
+    assert f"LIMIT {MAX_ROWS}" in guard_select(sql)
+
+
+def test_guard_keeps_a_smaller_limit_and_caps_a_larger_one():
+    assert guard_select("SELECT * FROM requests LIMIT 10").endswith("LIMIT 10")
+    assert guard_select("SELECT * FROM requests LIMIT 100000").endswith(f"LIMIT {MAX_ROWS}")
+
+
+@pytest.mark.parametrize("where", [
+    "1=1 UNION SELECT * FROM requests",
+    "year = 2025; DROP TABLE requests",
+    "year IN (SELECT year FROM read_csv('/etc/passwd'))",
+    "TRUE GROUP BY service_name",
+    "TRUE ORDER BY requested_date LIMIT 1",
+])
+def test_map_filter_must_be_a_bare_predicate(where):
+    with pytest.raises(SQLRejected):
+        guard_where(where)
+
+
+def test_map_filter_accepts_a_predicate():
+    assert guard_where("service_name = 'Graffiti' AND year >= 2025") == "service_name = 'Graffiti' AND year >= 2025"
+    assert guard_where("") == ""
+
+
+def test_database_itself_cannot_read_files_even_past_the_guard(store):
+    """The second fence: SQL that never went through sqlguard still cannot
+    reach the filesystem or turn external access back on."""
+    with pytest.raises(duckdb.Error):
+        store.run("SELECT * FROM read_csv('/etc/passwd')")
+    with pytest.raises(duckdb.Error):
+        store.run("SET enable_external_access = true")
+
+
+# -- map queries -------------------------------------------------------------------
+
+def test_zoom_switches_bins_to_points_at_city_scale():
+    assert h3_res_for_zoom(9.0) == 7
+    assert h3_res_for_zoom(11.0) == 8
+    assert h3_res_for_zoom(12.0) == 9
+    assert h3_res_for_zoom(13.5) == 10
+    assert h3_res_for_zoom(14.2) is None
+    assert h3_res_for_zoom(16.0) is None
+
+
+def test_bins_count_every_located_request_and_report_the_rest(store):
+    d = store.map(Filters(), None, zoom=9.5)
+    assert d["mode"] == "bins" and d["res"] == 7
+    assert sum(d["count"]) == d["total"] == 750
+    # The 250 info calls have no location: counted, not drawn, not dropped.
+    assert d["unmapped"] == 250
+    assert sum(d["open"]) == sum(1 for i in range(N) if i % 4 != 2 and i % 3 == 0)
+    assert all(isinstance(c, str) and int(c, 16) for c in d["cell"])
+
+
+def test_a_small_filtered_view_draws_points_before_the_zoom_threshold(store):
+    """POINT_BUDGET: a filter narrow enough to draw shows every request at
+    zoom 11, where an unfiltered view would still be hexes."""
+    assert h3_res_for_zoom(11.5) is not None
+    d = store.map(Filters(services=["Graffiti"]), None, zoom=11.5)
+    assert d["mode"] == "points" and d["total"] == 250 and not d["truncated"]
+    # Below POINTS_MIN_ZOOM the county view stays binned regardless.
+    assert store.map(Filters(services=["Graffiti"]), None, zoom=10.5)["mode"] == "bins"
+
+
+def test_points_are_filtered_bbox_bound_and_newest_first(store):
+    f = Filters(services=["Streets"], status="OPEN", date_from=dt.date(2025, 3, 1), date_to=dt.date(2025, 9, 30))
+    d = store.map(f, (-85.9, 38.0, -85.6, 38.5), zoom=15)
+    assert d["mode"] == "points" and d["total"] == len(d["id"]) > 0
+    assert all(-85.9 <= x <= -85.6 for x in d["lon"])
+    assert set(d["open"]) == {1}
+    names = [store.services[i]["name"] for i in d["svc"]]
+    assert set(names) == {"Streets"}
+    dates = [store.request(r)["requested_date"] for r in d["id"]]
+    assert dates == sorted(dates, reverse=True)
+
+
+def test_model_filter_is_applied_and_viewer_input_is_bound(store):
+    all_ = store.map(Filters(), None, zoom=9.5)["total"]
+    g = store.map(Filters(where="service_name = 'Graffiti'"), None, zoom=9.5)["total"]
+    assert 0 < g < all_
+    # A viewer-supplied value with SQL in it is a parameter, not SQL.
+    assert store.map(Filters(services=["Graffiti' OR '1'='1"]), None, zoom=9.5)["total"] == 0
+    with pytest.raises(SQLRejected):
+        Filters(where="1=1; DROP TABLE requests").sql()
+
+
+def test_timeline_ignores_the_date_range_and_buckets_by_week(store):
+    t = store.timeline(Filters(date_from=dt.date(2025, 6, 1), date_to=dt.date(2025, 6, 7)))
+    assert t["bucket"] == "week"
+    assert t["t"][0] <= "2025-01-01" and t["t"][-1] >= "2025-12-22"
+    assert sum(t["count"]) == N
+    # date_trunc('week') starts on Monday, which the browser's buckets assume.
+    assert all(dt.date.fromisoformat(d).weekday() == 0 for d in t["t"])
+
+
+def test_request_detail_and_summary(store):
+    r = store.request("SR-TEST-25-000020")  # i % 4 == 0 -> Streets; i % 10 == 0 -> the rats text
+    assert r["service_name"] == "Streets" and r["description"].startswith("Caller saw rats")
+    assert r["address"] == "20 MAIN ST" and r["status"] == "CLOSED" and r["days_to_close"] == 0
+    assert store.request("nope") is None
+    s = store.summary()
+    assert s["requests"] == N and s["geolocated"] == 750 and s["info_only"] == 250
+    assert {x["name"] for x in s["services"]} == set(SERVICES)
+    assert s["date_min"] == "2025-01-01" and s["bucket"] == "week"
+
+
+# -- the research pipeline ---------------------------------------------------------
+
+def test_plan_prompt_carries_the_schema_traps_and_the_real_types(store):
+    system = research.plan_messages("q?", store)[0]["content"]
+    for s in SERVICES:
+        assert f"'{s}'" in system
+    assert "NOT info_only" in system and "median(days_to_close)" in system
+    assert "2025-01-01 to 2025-12-31" in system
+    # Status is as of the republish, and an open request's age is computed, not averaged.
+    assert f"as of {store.as_of}" in system and f"DATE '{store.as_of}'" in system
+    # The few-shot regex reaches the model as valid JSON with an escaped backslash.
+    assert "(?i)\\\\brats?\\\\b" in system
+
+
+def test_parse_plan_tolerates_fences_and_prose():
+    p = research.parse_plan('Sure!\n```json\n{"title": "T", "sql": "SELECT 1 FROM requests", "map_where": ""}\n```')
+    assert p["sql"] == "SELECT 1 FROM requests" and p["title"] == "T"
+    with pytest.raises(ValueError):
+        research.parse_plan("I cannot help with that")
+
+
+def test_summary_sees_the_result_table_only_capped_and_clipped(store):
+    rows = [[f"D{i}", i, "x" * 400] for i in range(80)]
+    msg = research.summary_messages("q?", "SELECT ...", ["district", "n", "description"], rows, store)[0]["content"]
+    assert "D49 | 49" in msg and "D50 | 50" not in msg
+    assert "(50 of 80 rows)" in msg
+    assert "x" * 200 not in msg  # long free text is clipped
+    assert "2025-01-01 to 2025-12-31" in msg and f"status is as of {store.as_of}" in msg
+
+
+def test_status_date_defaults_to_the_latest_close_and_honours_the_manifest(store, tmp_path):
+    # Fixture: latest close is 2025-12-31 + up to 9 days.
+    assert store.as_of == max(dt.date(2025, 1, 1) + dt.timedelta(days=i % 365 + i % 10) for i in range(N) if i % 3)
+    assert Store(store.path, as_of=dt.date(2026, 11, 8)).as_of == dt.date(2026, 11, 8)
+
+
+class FakeModel:
+    """Scripted replies; records every prompt it was sent."""
+
+    def __init__(self, plans, summary="Briefing text."):
+        self.plans = list(plans)
+        self.summary = summary
+        self.seen: list[list[dict]] = []
+
+    async def __call__(self, messages, options, on_token=None):
+        self.seen.append(messages)
+        if on_token is None:
+            return {"text": self.plans.pop(0)}
+        for word in self.summary.split(" "):
+            await on_token(word + " ")
+        return {"text": self.summary}
+
+
+def _events(store, model, question="Which types?"):
+    async def collect():
+        out = []
+        async for chunk in main.answer(store, question, model):
+            ev = chunk.split("\n")[0].removeprefix("event: ")
+            data = json.loads(chunk.split("\n")[1].removeprefix("data: "))
+            out.append((ev, data))
+        return out
+
+    return asyncio.run(collect())
+
+
+def test_ask_runs_guarded_sql_and_streams_a_summary(store):
+    model = FakeModel([json.dumps({"title": "By type", "map_where": "service_name = 'Graffiti'",
+                                   "sql": "SELECT service_name, count(*) AS n FROM requests GROUP BY 1 ORDER BY 1"})])
+    ev = _events(store, model)
+    result = next(d for e, d in ev if e == "result")
+    assert result["columns"] == ["service_name", "n"]
+    assert result["rows"] == [[s, N // 4] for s in sorted(SERVICES)]
+    assert "LIMIT" in result["sql"] and result["map_where"] == "service_name = 'Graffiti'"
+    assert "".join(d["text"] for e, d in ev if e == "token").strip() == "Briefing text."
+    assert ev[-1][0] == "done"
+    # The summary prompt carried the result rows -- and no others.
+    summary_prompt = model.seen[-1][0]["content"]
+    assert "Graffiti | 250" in summary_prompt and "MAIN ST" not in summary_prompt
+
+
+def test_ask_repairs_once_after_a_rejected_query(store):
+    model = FakeModel([
+        json.dumps({"title": "x", "sql": "DROP TABLE requests", "map_where": ""}),
+        json.dumps({"title": "x", "sql": "SELECT count(*) AS n FROM requests", "map_where": ""}),
+    ])
+    ev = _events(store, model)
+    assert any(e == "status" and d["stage"] == "repair" for e, d in ev)
+    assert next(d for e, d in ev if e == "result")["rows"] == [[N]]
+    assert "only SELECT" in model.seen[1][-1]["content"]
+
+
+def test_ask_gives_up_after_two_bad_queries(store):
+    bad = json.dumps({"title": "x", "sql": "SELECT * FROM nope", "map_where": ""})
+    ev = _events(store, FakeModel([bad, bad]))
+    assert ev[-1][0] == "error" and not any(e == "result" for e, _ in ev)
+
+
+def test_ask_reports_an_unreachable_model_instead_of_hanging(store):
+    async def down(messages, options, on_token=None):
+        raise RuntimeError("connection refused")
+
+    ev = _events(store, down)
+    assert ev[-1][0] == "error" and "did not answer" in ev[-1][1]["text"]
+
+
+def test_ask_retries_once_on_a_cold_model_500(store, monkeypatch):
+    import httpx
+
+    real_sleep = asyncio.sleep
+    monkeypatch.setattr(llm.asyncio, "sleep", lambda _s: real_sleep(0))
+    ok = FakeModel([json.dumps({"title": "n", "sql": "SELECT count(*) AS n FROM requests", "map_where": ""})])
+    calls = {"n": 0}
+
+    async def cold(messages, options, on_token=None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            req = httpx.Request("POST", "http://localhost:11434/api/chat")
+            raise httpx.HTTPStatusError("500", request=req, response=httpx.Response(500, request=req))
+        return await ok(messages, options, on_token)
+
+    ev = _events(store, cold)
+    assert next(d for e, d in ev if e == "result")["rows"] == [[N]]
+    assert ev[-1][0] == "done"
+
+
+def test_every_model_call_uses_the_small_prompt_batch_and_no_num_ctx():
+    """num_batch 256: Ollama on GB10 crashes qwen3.6:35b on 1024+-token
+    prompts at the default 512 (KNOWN-ISSUES). No num_ctx: a differing one
+    reloads the 22 GB model shared with PII and Grant Machine."""
+    import httpx
+
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"content": "{}"}, "done": True,
+                                         "prompt_eval_count": 1, "eval_count": 1})
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            await llm.ollama_chat(http, [{"role": "user", "content": "x"}], {"json": True, "num_predict": 5})
+
+    asyncio.run(go())
+    assert sent[0]["model"] == "qwen3.6:35b"
+    assert sent[0]["options"]["num_batch"] == 256 and "num_ctx" not in sent[0]["options"]
+    assert sent[0]["think"] is False and sent[0]["format"] == "json"
+    assert "json" not in sent[0]["options"]

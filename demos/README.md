@@ -89,6 +89,7 @@ Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher
 | 8095 | Grant Machine (native, no Docker) | `grant-machine/` |
 | 8097 | Port-of-Entry Vehicle Inspection | `automotive-vehicle-inspection/` |
 | 8098 | Wildfire History Atlas | `wildfire-atlas/` |
+| 8099 | Louisville 311 Service Desk | `louisville-311/` |
 | 8000 | Maritime, Pharmacy, or PII (one at a time — they share the port by design) | their subdirs |
 | 8093 | NAWSCL Aircraft Classification | `ballistics-containerized-docker/` |
 | 8090 | Robotic Medical Triage | `Robotic-medical-AI-assistant/` |
@@ -111,6 +112,7 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 | NAWSCL Aircraft Classification | Docker, Ollama | 8093 | Aircraft classification (manned/unmanned) for range safety via qwen2.5vl:7b. |
 | Port-of-Entry Vehicle Inspection | Docker, Ollama | 8097 | A simulated RoRo vessel discharges Stellantis vehicles through a multi-camera portal: 2–4 views per vehicle, triaged live in one call and routed to Cleared / Needs inspection / Hold, with an inspector queue that shows which camera caught the damage, and a CSV report. Mistral Small 3.2 (24B). 20 vehicles in ~2:45 live, plus a labelled 57-vehicle replay. |
 | Wildfire History Atlas | Docker, Ollama + DuckDB | 8098 | 2.3M US wildfires (USFS FPA-FOD, 1992–2020) on an interactive map: H3 hex bins zoomed out, real burned-area circles zoomed in, year-by-year playback. Plain-English questions become DuckDB SQL via qwen3.6:35b; the briefing is written from the query result only. Offline basemap. |
+| Louisville 311 Service Desk | Docker, Ollama + DuckDB | 8099 | Louisville Metro's 311 service requests (182k for 2025, from the city's open-data FeatureServer) on an offline street map: H3 hex bins zoomed out, every request zoomed in, open vs. closed, week-by-week playback. A research chatbot turns plain-English questions into DuckDB SQL via qwen3.6:35b and briefs from the result table only. Phase 1 of a dispatcher-triage, crew-planning and citizen-assistant demo (`louisville-311/PROGRESS.md`). |
 | Construction Safety | Docker, voice-enabled | 8091 | OSHA Q&A with offline fallback for job-site use. |
 | Document Translation | Python venv, NLLB-200 | 8092 | 54 language pairs, fully on-device. |
 | Robotic Medical Triage | Docker, vLLM + Whisper + Piper | 8090 | Voice triage. Requires a Pollen Robotics Reachy Mini on the same network. |
@@ -141,7 +143,7 @@ Curtis Burkhalter authored the original versions of Maritime, Pharmacy, PII, Bal
 - Vehicle Inspection: vendored from `automotive-vehicle-inspection-demo` @ `61f7c46`, ported from in-container vLLM to a thin host-Ollama client (same pattern as Ballistics), port remapped from 8095 (Grant Machine's) to 8097, rebranded from Mercedes-Benz to Stellantis
 - All Docker demos: dynamic-IP detection so they bind to whichever interface the Nano is currently using
 
-Pipeline Pulse, AI Vision and Spectrum Duel are native (non-Docker) demos developed in this repo. Wildfire History Atlas is a Docker demo developed in this repo; data credits are in `wildfire-atlas/README.md`.
+Pipeline Pulse, AI Vision and Spectrum Duel are native (non-Docker) demos developed in this repo. Wildfire History Atlas and Louisville 311 Service Desk are Docker demos developed in this repo; data credits are in each demo's README.
 
 ## Stability and updates
 

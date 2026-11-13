@@ -47,6 +47,7 @@ FRONTENDS = {
     "grant":        ("grant-machine/web/index.html", "Public Sector / Research Funding"),
     "vehicle":      ("automotive-vehicle-inspection/frontend/index.html", "Automotive / Port Logistics"),
     "wildfire":     ("wildfire-atlas/frontend/index.html", "Public Safety / Emergency Mgmt"),
+    "metro311":     ("louisville-311/frontend/index.html", "Public Sector / City Services"),
 }
 
 

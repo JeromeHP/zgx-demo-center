@@ -1,0 +1,322 @@
+"""
+Louisville 311 Service Desk
+Powered by HP ZGX Nano AI Station
+
+Louisville Metro's 311 service requests on an interactive map, with a research
+chatbot that answers plain-language questions by writing SQL on a local LLM.
+
+  - DuckDB holds the record in memory; the map asks for H3 hex bins when
+    zoomed out and individual requests when zoomed in (store.py).
+  - A question goes to qwen3.6:35b on host Ollama -- the same resident copy
+    PII and Grant Machine use -- comes back as SQL plus a map filter, is
+    checked by sqlguard, runs, and is summarized from the result table alone
+    (research.py).
+  - The basemap is a PMTiles extract served from this container, so the demo
+    needs no internet once installed.
+
+Ported from wildfire-atlas (see README.md, "What came from Wildfire").
+Later phases add the dispatcher's triage agents, crew planning, the citizen
+assistant and the live 2026 feed (PROGRESS.md).
+
+Demo Center port: 8099 (RUNBOOK.md port map).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import json
+import logging
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import AsyncIterator
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+from backend import llm, research
+from backend.llm import LEDGER, MODEL_LABEL, OLLAMA_MODEL, chat_with_retry, ollama_chat
+from backend.sources import HISTORICAL, LIVE_SOURCES
+from backend.sqlguard import SQLRejected, guard_select, guard_where
+from backend.store import Filters, QueryTimeout, Store
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+                    datefmt="%Y-%m-%d %H:%M:%S")
+logger = logging.getLogger("louisville-311")
+
+# 0.0.0.0, not the tailnet IP: the install API's readiness probe hits
+# 127.0.0.1, and tools/lockdown-tailnet.sh filters at the network layer instead.
+HOST = os.environ.get("HOST", "0.0.0.0")
+PORT = int(os.environ.get("PORT", 8099))
+DATA_DIR = Path(os.environ.get("DATA_DIR", "/app/data"))
+FRONTEND_DIR = Path(os.environ.get("FRONTEND_DIR", "/app/frontend"))
+PARQUET = DATA_DIR / "requests.parquet"
+SERVICE_MARKER = "louisville-311"
+
+
+def _status_as_of() -> dt.date | None:
+    """The latest day the city edited any loaded layer (MANIFEST.json, from
+    the FeatureServer's editingInfo) -- what OPEN/CLOSED is true as of."""
+    try:
+        fetched = json.loads((DATA_DIR / "MANIFEST.json").read_text())["requests"]["fetched"]
+        stamps = [m.get("source_last_edit") or m.get("fetched_at") for m in fetched.values()]
+        return max(dt.datetime.fromisoformat(s).date() for s in stamps if s)
+    except (OSError, KeyError, ValueError, TypeError):
+        return None
+
+
+def _load_store() -> Store | None:
+    if not PARQUET.exists():
+        logger.error("%s missing -- run Install (scripts/fetch_data.sh)", PARQUET)
+        return None
+    store = Store(PARQUET, as_of=_status_as_of())
+    logger.info("Loaded %d requests (%s to %s, status as of %s) in %.1fs", store.rows, *store.date_range,
+                store.as_of, store.load_s)
+    return store
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    host_ip = os.environ.get("HOST_IP", "")
+    print("\n" + "=" * 66 + "\n  Louisville 311 Service Desk\n"
+          f"  {MODEL_LABEL} | Ollama | DuckDB\n" + "=" * 66
+          + f"\n\n  ➡  http://{host_ip or 'localhost'}:{PORT}\n" + "=" * 66 + "\n")
+    app.state.store = await asyncio.to_thread(_load_store)
+    app.state.http = httpx.AsyncClient(timeout=llm.INFERENCE_TIMEOUT)
+    try:
+        yield
+    finally:
+        await app.state.http.aclose()
+
+
+app = FastAPI(title="Louisville 311 Service Desk", version="0.1.0", lifespan=lifespan)
+
+# Basemap PMTiles and the glyph/sprite assets. StaticFiles answers HTTP Range
+# requests, which is how the PMTiles client reads the archive.
+for mount, sub in (("/tiles", "tiles"), ("/assets", "assets")):
+    if (DATA_DIR / sub).is_dir():
+        app.mount(mount, StaticFiles(directory=DATA_DIR / sub), name=sub)
+if FRONTEND_DIR.is_dir():
+    app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
+
+def _store(request: Request) -> Store:
+    store = request.app.state.store
+    if store is None:
+        raise HTTPException(503, "311 data not installed -- run Install from the Demo Center")
+    return store
+
+
+def _csv(v: str | None) -> list[str]:
+    return [x for x in (v or "").split(",") if x]
+
+
+def _date(v: str | None, name: str) -> dt.date | None:
+    if not v:
+        return None
+    try:
+        return dt.date.fromisoformat(v)
+    except ValueError:
+        raise HTTPException(400, f"{name} must be YYYY-MM-DD")
+
+
+def _filters(date_from, date_to, service, group, district, status, where) -> Filters:
+    try:
+        districts = [int(d) for d in _csv(district)]
+    except ValueError:
+        raise HTTPException(400, "district must be comma-separated numbers")
+    if status and status not in ("OPEN", "CLOSED"):
+        raise HTTPException(400, "status must be OPEN or CLOSED")
+    f = Filters(date_from=_date(date_from, "date_from"), date_to=_date(date_to, "date_to"),
+                services=_csv(service), groups=_csv(group), districts=districts,
+                status=status or None, where=where or "")
+    try:
+        f.sql()  # validates `where` once, up front, for a clean 400
+    except SQLRejected as e:
+        raise HTTPException(400, f"map filter rejected: {e}")
+    return f
+
+
+# -- pages and service --------------------------------------------------------
+
+@app.get("/", response_class=HTMLResponse)
+async def root():
+    index = FRONTEND_DIR / "index.html"
+    if index.exists():
+        return HTMLResponse(index.read_text(encoding="utf-8"))
+    return HTMLResponse("<h1>Louisville 311 Service Desk</h1><p>index.html not found.</p>")
+
+
+@app.get("/api/metrics")
+async def api_metrics():
+    """Session token totals for the shared chrome."""
+    return LEDGER.snapshot()
+
+
+@app.get("/api/health")
+async def health(request: Request):
+    """Ready = data loaded AND the model pulled in Ollama. Either missing is a
+    demo that will fail on first use, so it reports degraded, not healthy."""
+    store = request.app.state.store
+    model_ok, error = await llm.model_registered(request.app.state.http)
+    if store is None:
+        error = "311 data not installed (data/requests.parquet)"
+    return {
+        # Marker the container healthcheck greps for.
+        "service": SERVICE_MARKER,
+        "status": "healthy" if (model_ok and store is not None) else "degraded",
+        "requests_loaded": store.rows if store else 0,
+        "model": MODEL_LABEL, "ollama_model": OLLAMA_MODEL, "error": error,
+        "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
+    }
+
+
+@app.get("/api/summary")
+async def summary(request: Request):
+    return await asyncio.to_thread(_store(request).summary)
+
+
+@app.get("/api/sources")
+async def sources():
+    manifest = DATA_DIR / "MANIFEST.json"
+    return {
+        "historical": HISTORICAL.__dict__,
+        "live": [s.info.__dict__ for s in LIVE_SOURCES],
+        "manifest": json.loads(manifest.read_text()) if manifest.exists() else None,
+        "basemap": (DATA_DIR / "tiles" / "basemap.pmtiles").exists(),
+    }
+
+
+# -- map ------------------------------------------------------------------------
+
+@app.get("/api/map")
+async def map_requests(request: Request, zoom: float = 10.0, bbox: str | None = None,
+                       date_from: str | None = None, date_to: str | None = None,
+                       service: str | None = None, group: str | None = None,
+                       district: str | None = None, status: str | None = None, where: str | None = None):
+    store = _store(request)
+    f = _filters(date_from, date_to, service, group, district, status, where)
+    box = None
+    if bbox:
+        try:
+            box = tuple(float(x) for x in bbox.split(","))
+            assert len(box) == 4
+        except (ValueError, AssertionError):
+            raise HTTPException(400, "bbox must be west,south,east,north")
+    try:
+        return await asyncio.to_thread(store.map, f, box, zoom)
+    except QueryTimeout as e:
+        raise HTTPException(504, str(e))
+
+
+@app.get("/api/timeline")
+async def timeline(request: Request, service: str | None = None, group: str | None = None,
+                   district: str | None = None, status: str | None = None, where: str | None = None):
+    f = _filters(None, None, service, group, district, status, where)
+    return await asyncio.to_thread(_store(request).timeline, f)
+
+
+@app.get("/api/request/{rid}")
+async def request_detail(request: Request, rid: str):
+    row = await asyncio.to_thread(_store(request).request, rid)
+    if row is None:
+        raise HTTPException(404, "no such request")
+    return row
+
+
+# -- research (quick mode) -------------------------------------------------------
+
+def _sse(event: str, data) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
+
+
+async def answer(store: Store, question: str, chat) -> AsyncIterator[str]:
+    """The /api/research/ask pipeline as an SSE generator. `chat(messages,
+    options, on_token=None)` is the model; injected so tests can fake it.
+    Ported from wildfire-atlas main.answer() unchanged in shape: plan, one
+    repair round, result, streamed summary."""
+    yield _sse("status", {"stage": "plan", "text": f"Writing SQL with {MODEL_LABEL}…"})
+    messages = research.plan_messages(question, store)
+    plan = sql = map_where = None
+    cols = rows = None
+    ms = 0.0
+    last_error = ""
+    for attempt in range(2):  # one repair round
+        try:
+            reply = await chat_with_retry(chat, messages, {"json": True, "num_predict": 700})
+        except Exception as e:  # noqa: BLE001 -- model unreachable: say so, never hang the UI
+            logger.error("plan call failed: %s", e)
+            yield _sse("error", {"text": f"The model did not answer ({OLLAMA_MODEL}): {e}"})
+            return
+        try:
+            plan = research.parse_plan(reply["text"])
+            sql = guard_select(plan["sql"])
+            map_where = guard_where(plan["map_where"]) if plan["map_where"] else ""
+            cols, rows, ms = await asyncio.to_thread(store.run, sql)
+            break
+        except Exception as e:  # noqa: BLE001 -- parse, guard, timeout, DuckDB: all repairable
+            last_error = str(e).splitlines()[0][:300]
+            logger.info("ask attempt %d failed: %s", attempt + 1, last_error)
+            messages = messages + [{"role": "assistant", "content": reply["text"]},
+                                   {"role": "user", "content": research.REPAIR_PROMPT.format(error=last_error)}]
+            if attempt == 0:
+                yield _sse("status", {"stage": "repair", "text": f"Fixing the query: {last_error}"})
+    if rows is None:
+        yield _sse("error", {"text": f"Could not answer that one: {last_error}"})
+        return
+
+    data_rows = research.jsonable_rows(rows)
+    yield _sse("result", {"title": plan["title"], "sql": sql, "map_where": map_where,
+                          "columns": cols, "rows": data_rows, "ms": round(ms, 1)})
+    yield _sse("status", {"stage": "summary", "text": "Writing the briefing…"})
+
+    queue: asyncio.Queue = asyncio.Queue()
+
+    async def on_token(piece):
+        await queue.put(piece)
+
+    async def run_summary():
+        try:
+            await chat(research.summary_messages(question, sql, cols, data_rows, store), {"num_predict": 450},
+                       on_token=on_token)
+        finally:
+            await queue.put(None)
+
+    task = asyncio.create_task(run_summary())
+    while (piece := await queue.get()) is not None:
+        yield _sse("token", {"text": piece})
+    try:
+        await task
+    except Exception as e:  # noqa: BLE001
+        yield _sse("error", {"text": f"summary failed: {e}"})
+        return
+    yield _sse("done", {})
+
+
+@app.post("/api/research/ask")
+async def research_ask(request: Request):
+    body = await request.json()
+    question = str(body.get("question", "")).strip()[:500]
+    if not question:
+        raise HTTPException(400, "question is required")
+    store = _store(request)
+    http = request.app.state.http
+
+    async def chat(messages, options, on_token=None):
+        return await ollama_chat(http, messages, dict(options), on_token)
+
+    return StreamingResponse(answer(store, question, chat), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.exception_handler(SQLRejected)
+async def _rejected(_req, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=400)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host=HOST, port=PORT)

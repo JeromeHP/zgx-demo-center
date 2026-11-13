@@ -21,7 +21,9 @@ huggingface_hub
 # tests import it directly and should not depend on another package's extras.
 pytest
 PyYAML
-#   tests/test_wildfire_backend.py → duckdb, sqlglot (same pins as the wildfire
-#   container, wildfire-atlas/backend/requirements-docker.txt; skipped if absent)
+#   tests/test_wildfire_backend.py, tests/test_metro311_backend.py → duckdb, sqlglot
+#   (same pins as both containers' backend/requirements-docker.txt; skipped if absent).
+#   tests/test_metro311_build.py's end-to-end build also needs h3 + pyarrow and skips
+#   without them; the demo image has all four.
 duckdb==1.2.2
 sqlglot==26.16.4

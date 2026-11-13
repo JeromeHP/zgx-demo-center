@@ -386,6 +386,7 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
     <div class="card" style="--card-color:#2f6d5a;--icon-color:var(--ind-language)" data-industry="government" data-demo="10"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="9 15 11 17 15 13"/></svg></div><div class="card-tg"><div class="card-title">Grant Machine — Agentic Grant Writing</div><div class="card-industry">Public Sector · Higher Ed</div></div><span class="ibadge ib-missing" id="cbadge-grant">Needs Setup</span></div><div class="card-desc">Four things a research office actually needs. <strong>Discover</strong>: upload your documents and it searches the live federal catalogue for grants you could win. <strong>Intake</strong>: feed it any solicitation and it works to that document&#39;s requirements. <strong>Write</strong>: drafts cited sections and reviews its own work. <strong>Grade</strong>: scores a proposal you already wrote and cross-checks its figures against your own records. Your documents never leave the device &mdash; only published field terms do, and every byte that leaves is on screen.</div><div class="card-tags"><span class="tag" data-color="cyan">qwen3.6:35b</span><span class="tag" data-color="green">Ollama</span><span class="tag" data-color="violet">Agentic · 17 tools</span><span class="tag" data-color="orange">Audited Egress</span><span class="tag" data-color="amber">BM25 Retrieval</span><span class="tag" data-color="slate">Native</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8095</strong>~24GB · Ollama<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~10 sec to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(10)">Details</button><button class="btn btn-primary" id="card-btn-grant" onclick="loadAndOpen('grant')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-grant"></div></div>
     <div class="card" style="--card-color:#3b4a6b;--icon-color:var(--ind-vision)" data-industry="manufacturing" data-demo="11"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M5 17h14M6 17l1.5-5h9L18 17"/><path d="M8 12l1.5-4h5L16 12"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/></svg></div><div class="card-tg"><div class="card-title">Port-of-Entry Vehicle Inspection</div><div class="card-industry">Automotive · Port Logistics</div></div><span class="ibadge ib-missing" id="cbadge-vehicle">Needs Setup</span></div><div class="card-desc">A simulated RoRo vessel discharges Stellantis vehicles — new models, classics and damaged arrivals — through a drive-through portal. Each vehicle is photographed by 2–4 cameras and triaged live in one model call, then routed: <strong>Cleared</strong> (auto-released), <strong>Needs inspection</strong> or <strong>Hold</strong>, where an inspector makes the call and sees which camera caught the damage. Plus a labelled replay of a full 57-vehicle vessel. Mistral Small 3.2 (24B) via Ollama.</div><div class="card-tags"><span class="tag" data-color="cyan">mistral-small3.2</span><span class="tag" data-color="green">Ollama</span><span class="tag">Vision LM</span><span class="tag" data-color="amber">Human-in-the-loop</span><span class="tag" data-color="violet">Multi-camera</span><span class="tag" data-color="slate">Docker</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8097</strong>~15GB · Ollama<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~20–30 sec to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(11)">Details</button><button class="btn btn-primary" id="card-btn-vehicle" onclick="loadAndOpen('vehicle')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-vehicle"></div></div>
     <div class="card" style="--card-color:#9a3412;--icon-color:var(--ind-energy)" data-industry="government" data-demo="12"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 5 5.5 5 10.5A5 5 0 0 1 7 12.5c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3.5-1-5.5 1-9z"/><path d="M10 17.5a2 2 0 0 0 4 0c0-1.5-2-2.5-2-4-1 1-2 2.5-2 4z"/></svg></div><div class="card-tg"><div class="card-title">Wildfire History Atlas</div><div class="card-industry">Public Safety · Emergency Management</div></div><span class="ibadge ib-missing" id="cbadge-wildfire">Needs Setup</span></div><div class="card-desc">2.3 million US wildfires, 1992–2020, on one interactive map — hex-binned heat when zoomed out, every fire drawn at its real burned area when zoomed in, and a year-by-year playback. Ask in plain English (&ldquo;largest lightning fires in the West since 2010&rdquo;): a local LLM writes the SQL, the map filters to the fires it selected, and the briefing is written only from the numbers the query returned. Fully offline basemap. qwen3.6:35b via Ollama + DuckDB.</div><div class="card-tags"><span class="tag" data-color="cyan">qwen3.6:35b</span><span class="tag" data-color="green">Ollama</span><span class="tag" data-color="violet">Text-to-SQL</span><span class="tag" data-color="amber">DuckDB · 2.3M rows</span><span class="tag" data-color="orange">Geospatial</span><span class="tag" data-color="slate">Docker</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8098</strong>~22GB · Ollama<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~20–30 sec to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(12)">Details</button><button class="btn btn-primary" id="card-btn-wildfire" onclick="loadAndOpen('wildfire')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-wildfire"></div></div>
+    <div class="card" style="--card-color:#1d4e89;--icon-color:var(--ind-robotics)" data-industry="government" data-demo="13"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/><circle cx="12" cy="10.5" r="1.6"/></svg></div><div class="card-tg"><div class="card-title">Louisville 311 Service Desk</div><div class="card-industry">Public Sector · City Services</div></div><span class="ibadge ib-missing" id="cbadge-metro311">Needs Setup</span></div><div class="card-desc">Every 311 service request Louisville Metro logged in 2025 — 182,000 potholes, missed pickups, high weeds, illegal dumping and more, from the city&#39;s own open-data feed — on an offline street map: hex-binned heat zoomed out, every request zoomed in, open backlog vs. closed, week-by-week playback. Ask in plain English (&ldquo;which ZIP codes report the most high weeds?&rdquo;): a local LLM writes the SQL, the map lights up the requests it selected, and the briefing uses only the numbers the query returned. First phase of a dispatcher triage, crew-planning and citizen-assistant demo. qwen3.6:35b via Ollama + DuckDB.</div><div class="card-tags"><span class="tag" data-color="cyan">qwen3.6:35b</span><span class="tag" data-color="green">Ollama</span><span class="tag" data-color="violet">Text-to-SQL</span><span class="tag" data-color="amber">DuckDB · 182k rows</span><span class="tag" data-color="orange">Geospatial</span><span class="tag" data-color="slate">Docker</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8099</strong>~22GB · Ollama<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~10–20 sec to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(13)">Details</button><button class="btn btn-primary" id="card-btn-metro311" onclick="loadAndOpen('metro311')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-metro311"></div></div>
 
   </div></div>
 </div>
@@ -670,6 +671,28 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
       </div>
     </div>
 
+    <div class="install-row" id="row-metro311">
+      <div class="ir-header">
+        <div class="ir-icon" style="--icon-color:var(--ind-robotics)"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/><circle cx="12" cy="10.5" r="1.6"/></svg></div>
+        <div class="ir-info"><div class="ir-name">Louisville 311 Service Desk</div><div class="ir-meta">Public Sector · Port 8099 · ~22GB model + ~60MB data</div></div>
+        <span class="tag" style="--card-color:#1d4e89">Docker</span>
+        <span class="ibadge ib-missing" id="status-metro311">Needs Setup</span>
+        <div class="ir-actions">
+          <button class="btn btn-install" id="btn-metro311" onclick="startInstall('metro311')">⬇ Install</button>
+        </div>
+      </div>
+      <div class="ir-reqs">
+        <div class="rline met"><span class="ri">✓</span> <span class="hw-docker">—</span> · <span class="hw-runtime">—</span> · <span class="hw-mem">—</span></div>
+        <div class="rline unmet"><span class="ri">✗</span> qwen3.6:35b (~22GB, shared with Grant Machine and PII) · Louisville 311 records + offline street basemap (internet needed at install only)</div>
+      </div>
+      <div class="install-console" id="console-metro311">
+        <div class="ic-toolbar"><span class="ic-title" id="ict-metro311">Installing…</span><button class="ic-close" onclick="closeConsole('metro311')">✕</button></div>
+        <div class="step-bar" id="steps-metro311"></div>
+        <div class="step-label" id="steplbl-metro311">Preparing…</div>
+        <div class="ic-output" id="out-metro311"></div>
+      </div>
+    </div>
+
     <!-- ROBOTIC MEDICAL -->
     <div class="install-row" id="row-medical">
       <div class="ir-header">
@@ -787,8 +810,8 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
 <script>
 const API = `http://${window.location.hostname}:8086`;
 const nanoIP = window.location.hostname;
-const DEMO_IDS = ['maritime','pharmacy','pii','ballistics','medical','construction','translation','pipeline','vision','spectrum','grant','vehicle','wildfire'];
-const STEP_COUNTS = {maritime:3,pharmacy:3,pii:3,ballistics:2,medical:3,construction:2,translation:3,pipeline:0,vision:0,spectrum:3,grant:4,vehicle:3,wildfire:6};
+const DEMO_IDS = ['maritime','pharmacy','pii','ballistics','medical','construction','translation','pipeline','vision','spectrum','grant','vehicle','wildfire','metro311'];
+const STEP_COUNTS = {maritime:3,pharmacy:3,pii:3,ballistics:2,medical:3,construction:2,translation:3,pipeline:0,vision:0,spectrum:3,grant:4,vehicle:3,wildfire:6,metro311:5};
 
 // ── Phase 3 demo shell ────────────────────────────────────────────────────
 // Wraps each launched demo in an iframe overlay with a hot-zone Return panel
@@ -1017,7 +1040,7 @@ const PORT_CONFLICTS = {
   maritime: [8000], pharmacy: [8000], pii: [8000], ballistics: [8093],
   medical: [8090], construction: [8091], translation: [8092],
   pipeline: [8088], vision: [8094], spectrum: [8089], grant: [8095],
-  vehicle: [8097], wildfire: [8098]
+  vehicle: [8097], wildfire: [8098], metro311: [8099]
 };
 function portsOverlap(a, b) {
   for (const p of a) if (b.includes(p)) return true;
@@ -1032,7 +1055,7 @@ function portsOverlap(a, b) {
 // the back-end ports (8191/8192), not the static servers on 8091/8092.
 const HEALTH_CHECK_DEMOS = ['maritime', 'pharmacy', 'pii', 'ballistics', 'medical',
                             'construction', 'translation', 'pipeline', 'vision', 'spectrum',
-                            'grant', 'vehicle', 'wildfire'];
+                            'grant', 'vehicle', 'wildfire', 'metro311'];
 const HEALTH_CHECK_PATHS = {
   'maritime': '/api/health',
   'pharmacy': '/api/health',
@@ -1050,17 +1073,19 @@ const HEALTH_CHECK_PATHS = {
   'grant': '/api/health',
   'vehicle': '/api/health',
   // Reports degraded (not an error) while the model is cold; 200 once data is loaded.
-  'wildfire': '/api/health'
+  'wildfire': '/api/health',
+  // Same shape as wildfire: degraded while the model is cold, 200 once data is loaded.
+  'metro311': '/api/health'
 };
 const PORT_PATHS = {
   maritime:'/', pharmacy:'/', pii:'/app/', ballistics:'/',
   medical:'/', construction:'/', translation:'/',
-  pipeline:'/', vision:'/', spectrum:'/', grant:'/', vehicle:'/', wildfire:'/'
+  pipeline:'/', vision:'/', spectrum:'/', grant:'/', vehicle:'/', wildfire:'/', metro311:'/'
 };
 const MEM_GB = {
-  maritime:9, pharmacy:28, pii:20, ballistics:6, medical:6, construction:2, translation:2, pipeline:42, vision:44, spectrum:43, grant:24, vehicle:16, wildfire:23
+  maritime:9, pharmacy:28, pii:20, ballistics:6, medical:6, construction:2, translation:2, pipeline:42, vision:44, spectrum:43, grant:24, vehicle:16, wildfire:23, metro311:23
 };
-const DOCKER_DEMOS = ['maritime','pharmacy','pii','ballistics','medical','vehicle','wildfire'];
+const DOCKER_DEMOS = ['maritime','pharmacy','pii','ballistics','medical','vehicle','wildfire','metro311'];
 const LIGHT_DEMOS  = ['construction','translation'];
 
 // Track what is currently running
@@ -1247,7 +1272,7 @@ const LOAD_TIMES = {
   maritime:'3–5 min', pharmacy:'5–8 min', pii:'20–30 sec',
   medical:'2–4 min', construction:'30–60 sec', translation:'60–90 sec',
   ballistics:'20–30 sec', pipeline:'60–90 sec', vision:'60–90 sec',
-  spectrum:'30–60 sec', grant:'~10 sec', vehicle:'20–30 sec', wildfire:'20–30 sec'
+  spectrum:'30–60 sec', grant:'~10 sec', vehicle:'20–30 sec', wildfire:'20–30 sec', metro311:'10–20 sec'
 };
 
 // How long to wait for a demo before declaring the launch failed, in seconds.
@@ -1266,7 +1291,9 @@ const LAUNCH_BUDGET_S = {
   // Thin client like ballistics: binds in seconds; the 24B model loads on first use.
   vehicle: 120,
   // Loads 2.3M rows into DuckDB at startup (~5-10 s); the model loads on first question.
-  wildfire: 120
+  wildfire: 120,
+  // Same thin client; 182k rows load into DuckDB in ~1 s, the model on first question.
+  metro311: 120
 };
 const DEFAULT_LAUNCH_BUDGET_S = 180;
 const POLL_INTERVAL_MS = 5000;
@@ -1461,7 +1488,7 @@ async function loadAndOpen(id) {
 
   // Release Ollama GPU memory before starting vLLM/Ollama demos
   const VLLM_DEMOS = ['maritime', 'medical', 'pharmacy'];
-  const OLLAMA_DEMOS = ['pipeline', 'pii', 'vision', 'spectrum', 'grant'];
+  const OLLAMA_DEMOS = ['pipeline', 'pii', 'vision', 'spectrum', 'grant', 'metro311'];
   if ((VLLM_DEMOS.includes(id) || OLLAMA_DEMOS.includes(id)) && !runningDemos.has(id)) {
     try {
       await fetch(API+'/ollama_release', {method:'POST'});
@@ -2102,11 +2129,16 @@ const DEMOS=[
    talk:'"Twenty-nine years of every wildfire in the country, on one box with no network cable. Ask it something an analyst would ask — it writes the query, shows you the query, and every number in the answer came out of that query. Next step is the live incident feed on the same map."',
    pts:[{s:'The model writes SQL, not answers',t:' — the question becomes a query you can read; the briefing is written from its result table only, so there is no number on screen the database did not return.'},{s:'Fenced execution',t:' — one SELECT over the fire table is all that can run; the database has no file or network access and its configuration is locked.'},{s:'2.3M rows, interactive',t:' — DuckDB on the Grace CPU answers map queries in milliseconds; H3 hex bins when zoomed out, real burned-area circles when zoomed in.'},{s:'Offline by design',t:' — map tiles, fonts and libraries are all served from the device; the historical demo never touches the internet.'}],
    },
+  {id:13,icon:'🏙️',color:'#1d4e89',kicker:'Public Sector · City Services',title:'Louisville 311 Service Desk',port:8099,path:'/',
+   desc:'Louisville Metro publishes every 311 service request as open data. This demo loads the 2025 record — 182,489 requests across 55 request types, from missed trash pickups to potholes to high weeds — and puts it on an offline street map of Jefferson County: H3 hexes coloured by volume when zoomed out, every request drawn when zoomed in, open backlog versus closed, and a week-by-week timeline you can play. Ask a question in plain English: qwen3.6:35b on this box writes DuckDB SQL, the SQL is checked (one SELECT over the request table, nothing else) and run in milliseconds, the map lights up the requests it selected, and a briefing is written from the result table alone. Contact details in the free text are masked at install, and the 54,000 requests the city logged without a usable location are counted and reported, not drawn on a fake hotspot. This is phase 1: dispatcher triage agents, simulated-crew scheduling and a citizen assistant build on it.',
+   talk:'"This is a real city\'s 311 record — every call Louisville took last year — running on one box with no network cable. Ask it what a council member would ask: it writes the query, shows you the query, and every number in the answer came out of that query. Next, the same model starts triaging new requests as they come in."',
+   pts:[{s:'Real civic data',t:' — the city\'s own published 311 feed, fetched at install; nothing synthetic on the map.'},{s:'The model writes SQL, not answers',t:' — the briefing is written from the query\'s result table only, so there is no number on screen the database did not return.'},{s:'Fenced execution',t:' — one SELECT over the request table is all that can run; the database has no file or network access and its configuration is locked.'},{s:'Honest about gaps',t:' — the source puts every unlocated request on one placeholder point; the build detects it and the map reports those requests instead of drawing a fake hotspot.'}],
+   },
 ];
 
 // Maps a DEMOS entry's numeric id → the string demo key used by openDemo /
 // PORT_CONFLICTS / PORT_PATHS (which are string-keyed, e.g. 'vision').
-const DEMO_KEY_BY_ID=['pipeline','vision','maritime','pharmacy','pii','construction','translation','medical','ballistics','spectrum','grant','vehicle','wildfire'];
+const DEMO_KEY_BY_ID=['pipeline','vision','maritime','pharmacy','pii','construction','translation','medical','ballistics','spectrum','grant','vehicle','wildfire','metro311'];
 
 function openModal(idx){
   const d=DEMOS[idx];

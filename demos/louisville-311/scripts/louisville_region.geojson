@@ -1,0 +1,2 @@
+{"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"name": "Louisville / Jefferson County KY, with a margin across the Ohio River"},
+ "geometry": {"type": "Polygon", "coordinates": [[[-86.03, 37.92], [-85.32, 37.92], [-85.32, 38.46], [-86.03, 38.46], [-86.03, 37.92]]]}}]}
