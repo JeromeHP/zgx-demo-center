@@ -17,6 +17,12 @@ Partner (transfer) programs get a packet per partner instead of routes.
 The submit gate (missing()) refuses a plan until it is solved on its latest
 version, every P1 is on a route or escalated, every due job left off the
 routes has a reason, and the baseline comparison and briefings are current.
+
+Rules (defer_rules, escalate_rules) cover whatever is left off the routes by
+type and/or priority, and are evaluated against the CURRENT solution, so a
+re-solve that drops a different P1 is still covered. (An escalate_rule that
+moved the jobs it matched once, at call time, sent the agent round a
+treadmill: every re-solve left a fresh handful of P1s off the routes.)
 """
 
 from __future__ import annotations
@@ -67,6 +73,7 @@ class PlanRun:
     swept: set[str] = field(default_factory=set)              # hotspot ids merged into one stop
     deferred: dict[str, str] = field(default_factory=dict)     # ref -> reason
     defer_rules: list[dict] = field(default_factory=list)      # {type?, priority?, reason}
+    escalate_rules: list[dict] = field(default_factory=list)   # {type?, priority?, to, reason}
     escalated: dict[str, dict] = field(default_factory=dict)   # ref -> {to, reason}
     locks: dict[str, str] = field(default_factory=dict)        # job id -> crew id
     overtime: dict[str, dict] = field(default_factory=dict)    # crew id -> {minutes, reason}
@@ -131,6 +138,16 @@ class PlanRun:
         self.jobs = out
         self.version += 1
 
+    def program_types(self) -> list[str]:
+        """The request types this program's playbooks name (what a rule's `type` may be)."""
+        return sorted(pb.service for pb in self.pins.types.values() if pb.program == self.program)
+
+    def refresh_metrics(self) -> None:
+        """Re-count after a rule change: rules decide what the gate and the numbers
+        count as deferred or escalated, but do not change the routes."""
+        if self.solution:
+            self.metrics = self._metrics(self.solution)
+
     def capacity_jobs(self) -> int:
         cap = sum(c.capacity_min for c in self.crews)
         avg = sum(j.service_min for j in self.jobs.values()) / max(1, len(self.jobs)) + AVG_STOP_OVERHEAD_MIN
@@ -166,9 +183,12 @@ class PlanRun:
         m.update({k: v for k, v in sol.metrics(list(self.jobs.values()), self.plan_date).items()
                   if k in ("overtime_min", "seconds", "jobs", "assigned_jobs", "unassigned_jobs")})
         # P1/escalation: escalated work is accounted for, deferred is not.
-        m["p1_escalated"] = sum(1 for r in self.escalated if self.items.get(r) and self.items[r].priority == "P1")
-        m["deferred"] = len(self.deferred) + sum(1 for j in self.unassigned_jobs() if self._rule_for(j))
-        m["escalated"] = len(self.escalated)
+        by_rule = self.rule_escalations()
+        esc = {**by_rule, **self.escalated}
+        m["p1_escalated"] = sum(1 for r in esc if self.items.get(r) and self.items[r].priority == "P1")
+        m["deferred"] = len(self.deferred) + sum(1 for j in self.unassigned_jobs()
+                                                 if self._rule_for(j) and not self._escalation_for(j))
+        m["escalated"] = len(esc)
         m["unlocated"] = len(self.unlocated)
         m["booked_later"] = len(self.booked_later)
         m["hotspots_swept"] = sum(1 for h in self.hotspots if h["id"] in self.swept)
@@ -226,11 +246,35 @@ class PlanRun:
         done = self.solution.assigned_ids()
         return [j for j in self.jobs.values() if j.id not in done]
 
+    @staticmethod
+    def _matches(r: dict, j: Job) -> bool:
+        return (not r.get("type") or r["type"] == j.type) and (not r.get("priority") or r["priority"] == j.priority)
+
     def _rule_for(self, j: Job) -> dict | None:
-        for r in self.defer_rules:
-            if (not r.get("type") or r["type"] == j.type) and (not r.get("priority") or r["priority"] == j.priority):
-                return r
-        return None
+        return next((r for r in self.defer_rules if self._matches(r, j)), None)
+
+    def _escalation_for(self, j: Job) -> dict | None:
+        return next((r for r in self.escalate_rules if self._matches(r, j)), None)
+
+    def rule_escalations(self) -> dict[str, dict]:
+        """ref -> {to, reason} for every request left off the current routes
+        that an escalate_rule covers (explicit escalations are separate)."""
+        out = {}
+        for j in self.unassigned_jobs():
+            r = self._escalation_for(j)
+            if r:
+                for m in (j.members or (j.id,)):
+                    out[m] = {"to": r.get("to") or "duty supervisor", "reason": r["reason"], "rule": True}
+        return out
+
+    def covered(self, rule: dict, kind: str) -> int:
+        """How many jobs left off the current routes a rule covers: P1s for an
+        escalate rule, due work for a defer rule. Reported back to the agent so
+        a rule that matches nothing is visible at once."""
+        un = [j for j in self.unassigned_jobs() if self._matches(rule, j)]
+        if kind == "defer":
+            un = [j for j in un if j.due is not None and j.due <= self.plan_date]
+        return len(un)
 
     # -- the gate --------------------------------------------------------------------------------
 
@@ -239,12 +283,16 @@ class PlanRun:
         if self.solved_v != self.version:
             need.append("solve: the plan changed since it was last solved")
             return need
-        open_p1 = [j.id for j in self.unassigned_jobs() if j.priority == "P1"]
+        open_p1 = [j.id for j in self.unassigned_jobs() if j.priority == "P1" and not self._escalation_for(j)]
         if open_p1:
-            need.append(f"P1 jobs not on any route and not escalated: {', '.join(open_p1[:8])} -- add overtime, "
-                        "lock them to a crew, or escalate them with a reason")
+            # The total, not just a sample: listing 8 of 110 made the agent escalate 8 a turn.
+            how = ("too many for overtime or locks -- escalate them all at once with escalate_rule "
+                   "{priority: P1, reason}" if len(open_p1) > 3 else
+                   "add overtime, lock them to a crew, or escalate them with a reason")
+            need.append(f"{len(open_p1)} P1 job(s) not on any route and not escalated "
+                        f"(first {min(8, len(open_p1))}: {', '.join(open_p1[:8])}) -- {how}")
         due = [j for j in self.unassigned_jobs() if j.due is not None and j.due <= self.plan_date
-               and not self._rule_for(j)]
+               and not self._rule_for(j) and not self._escalation_for(j)]
         if due:
             kinds = Counter((j.type, j.priority) for j in due)
             need.append("due or overdue work left off the routes with no reason: "
@@ -290,7 +338,7 @@ class PlanRun:
                 "pool": len(self.items), "jobs": len(self.jobs), "unlocated": len(self.unlocated),
                 "booked_later": len(self.booked_later), "hotspots": len(self.hotspots),
                 "swept": len(self.swept), "deferred": len(self.deferred), "defer_rules": self.defer_rules,
-                "escalated": len(self.escalated), "overtime": self.overtime, "follow_ups": len(self.follow_ups),
+                "escalate_rules": self.escalate_rules, "escalated": len(self.escalated) + len(self.rule_escalations()), "overtime": self.overtime, "follow_ups": len(self.follow_ups),
                 "extra_crews": self.extra_crews, "extra_minutes": self.extra_minutes, "fallback": self.fallback,
                 "summary": self.summary_text, "decision": self.decision, "seconds": self.seconds,
                 "missing": self.missing() if self.solution else []}
@@ -299,12 +347,17 @@ class PlanRun:
         d = self.summary()
         d["crews"] = self.crew_view()
         unassigned = self.unassigned_jobs()
+        def why(j):
+            e = self._escalation_for(j)
+            if e:
+                return f"escalated to {e.get('to') or 'duty supervisor'}: {e['reason']}"
+            return (self._rule_for(j) or {}).get("reason")
         d["unassigned"] = [{"job": j.id, "type": j.type, "priority": j.priority, "due": j.due.isoformat() if j.due else None,
-                            "reason": (self._rule_for(j) or {}).get("reason")} for j in
+                            "reason": why(j)} for j in
                            sorted(unassigned, key=lambda j: (PRIORITY_RANK[j.priority], j.due or dt.date.max))[:200]]
         d["unassigned_total"] = len(unassigned)
         d["deferred_items"] = [{"ref": r, "reason": why} for r, why in list(self.deferred.items())[:100]]
-        d["escalations"] = [{"ref": r, **v} for r, v in self.escalated.items()]
+        d["escalations"] = [{"ref": r, **v} for r, v in {**self.rule_escalations(), **self.escalated}.items()]
         d["hotspot_list"] = [{**{k: h[k] for k in ("id", "type", "n", "lat", "lon")}, "swept": h["id"] in self.swept}
                              for h in self.hotspots[:60]]
         d["follow_up_list"] = self.follow_ups[:200]

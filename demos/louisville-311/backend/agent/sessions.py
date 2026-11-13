@@ -487,6 +487,7 @@ class SessionManager:
                 for r in st["refs"]:
                     crew_of[r] = (c["crew"], st["n"], st["arrive"], len(st["refs"]))
         follow = {f["ref"]: dt.date.fromisoformat(f["date"]) for f in plan.follow_ups}
+        by_rule = plan.rule_escalations()   # left off the routes and covered by an escalate rule
         for ref, it in plan.items.items():
             if ref in crew_of:
                 it.state = "scheduled"
@@ -500,6 +501,9 @@ class SessionManager:
             elif ref in plan.escalated:
                 it.state = "escalated"
                 it.reason = f"Escalated to {plan.escalated[ref]['to']}: {plan.escalated[ref]['reason']}"
+            elif ref in by_rule:
+                it.state = "escalated"
+                it.reason = f"Escalated to {by_rule[ref]['to']}: {by_rule[ref]['reason']}"
             elif ref in plan.deferred:
                 it.reason = f"Deferred: {plan.deferred[ref]}"
 
@@ -529,7 +533,7 @@ class SessionManager:
         clone.swept = {h for h in base.swept if h in {x["id"] for x in clone.hotspots}}
         clone.deferred, clone.defer_rules = dict(base.deferred), list(base.defer_rules)
         crew_ids = {c.id for c in clone.crews}
-        clone.escalated = dict(base.escalated)
+        clone.escalated, clone.escalate_rules = dict(base.escalated), list(base.escalate_rules)
         clone.locks = {j: c for j, c in base.locks.items() if c in crew_ids}
         clone.overtime = {c: v for c, v in base.overtime.items() if c in crew_ids}
         clone.rebuild()

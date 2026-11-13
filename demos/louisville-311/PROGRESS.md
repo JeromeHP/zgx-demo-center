@@ -391,6 +391,62 @@ host:  python -m pytest tests -q  -> 505 passed, 26 skipped;  UI audit PASS;  sy
 ```
 
 ### Open items
-- Exercise **Install / Load Demo from the launcher** (still only run by hand).
-- Code enforcement on very large backlogs sometimes needs all 16 turns. A first-turn "escalate the P1s you cannot reach" hint, or a pre-computed escalation proposal in the brief, would save turns.
+- ~~Exercise **Install / Load Demo from the launcher**~~ (done below).
+- ~~Code enforcement on very large backlogs sometimes needs all 16 turns~~ (fixed below).
 - Phase 3: older eras (2010–2024).
+
+## After Phase 2 — launcher install, planner turn budget (2026-11-13)
+
+**Install and Load Demo from the launcher, on a clean slate.** The demo was taken down, `data/` moved
+aside and the image deleted, then:
+
+| Step | Result |
+|---|---|
+| `docker compose build --no-cache` (a box with no cache) | 24 s; pip, the ortools aarch64 wheel and tzdata from nothing |
+| Launcher **Install** (headless Chromium driving :8085, the real button) | 46 s, 5/5 steps exit 0: model check, build, glyphs, 349,492 requests (= the server's counts), basemap 32 MB |
+| Card before / after | "Needs Setup" → "Installed" |
+| **Load Demo** | live in 10–11 s (launcher records 10.1 s; the card says ~10–20 s) |
+| **Launch** | opens :8099 in the launcher's shell; health `healthy` |
+| **Stop**, then **Load Demo** again | Installed → Live, 11 s |
+| Files | none in `data/` owned by root; `runtime/` (playbook edits, audit log) untouched; no JS errors |
+
+Nothing needed fixing. (`data/.gitkeep` went with the moved folder; restored from git.)
+
+**Why the planner ran out of turns.** The booth's four fallback plans were not slow; they were stuck:
+- `missing()` listed 8 unreached P1s and never the total, so the agent escalated 8 a turn: 14 turns of
+  "escalate 8, solve" against 65–110 P1s, each re-solve showing 8 more.
+- `escalate_rule {"type": "all", "priority": "P1"}` matched no type called "all", silently.
+- On the ice-storm roads plan, `defer_rule {"type": "Streets P2"}` (priority written into the type) was
+  applied, matched nothing, and was re-sent for 16 turns while `submit_plan` was refused.
+
+**Fixed:**
+- Escalate rules are now rules: evaluated against the current solution like defer rules, so a re-solve
+  that drops a different P1 is still covered. Rules change no routes, so they need no new solve.
+- The gate gives the total ("110 P1 job(s) not on any route (first 8: …)") and, above 3, says to use one
+  `escalate_rule`.
+- A rule's `type` is read the way it was meant: "all"/"any" = every type, "Streets P2" = type + priority,
+  any case. An unknown type is an error the agent sees, with the valid types; never a silent no-op.
+  Every rule reports how many jobs it covers ("covers 110 job(s)"); 0 is visible at once.
+- An escalate rule needs a priority or a type (escalating every leftover is not a plan).
+- The brief carries `suggested_first_adjust`: the computed adjust that would complete the drafted plan
+  (escalate the P1s that do not fit; one catch-all reason for the rest). The agent may take it, change it,
+  or do better.
+- Approval marks rule-covered jobs `escalated`, so citizen notes say "passed to a supervisor".
+
+**Measured (live, qwen3.6:35b), the three cases that had failed, 3 runs each:**
+
+| Plan | Before | After (3 runs) |
+|---|---|---|
+| Code enforcement 2025-08-13 (9,367 open) | 16 turns, fixed pipeline, 88.8 s | agent, 6 / 4 / 4 turns, 29 / 18 / 22 s |
+| Code enforcement 2025-03-12 | 16 turns, fixed pipeline | agent, 4 / 5 / 5 turns, 19 / 25 / 22 s |
+| Roads 2025-01-16 (ice storm) | 16 turns, fixed pipeline | agent, 3 / 4 / 4 turns, 14 / 16 / 14 s |
+
+**Booth, 3 cycles:** 25 of 25 plans by the agent (was 38 of 42), 0 errors, 0 container exceptions, cycles
+179–194 s (was 218–271 s), memory 352–427 MB.
+
+**Verification:**
+```
+image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py  -> 226 passed
+       (new in test_metro311_planner: the "type all" and "Streets P2" shapes, a rule that survives a
+        re-solve, the gate's total, the suggested adjust finishing in one turn)
+```

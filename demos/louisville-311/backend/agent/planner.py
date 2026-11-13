@@ -21,6 +21,7 @@ import datetime as dt
 import json
 import logging
 import os
+import re
 import time
 from collections import Counter
 
@@ -36,6 +37,11 @@ MAX_TURNS = int(os.environ.get("PLANNER_MAX_TURNS", "16"))
 THINK = os.environ.get("PLANNER_THINK", "0") == "1"
 TOOL_RESULT_CHARS = 4000
 SAMPLING = {"temperature": 0.6, "top_p": 0.95, "top_k": 20, "num_predict": 3000}
+# A rule `type` that means "every type". Seen live: {"type": "all", "priority": "P1"}
+# was taken literally, matched nothing, and the agent spent 14 turns escalating
+# P1s eight at a time instead.
+ANY_TYPE = {"", "all", "any", "*", "every", "everything", "all types", "any type", "all requests"}
+DEFAULT_ESCALATE_TO = "duty supervisor"
 BRIEF_OPTIONS = {"temperature": 0.3, "num_predict": 1800}
 
 
@@ -105,19 +111,25 @@ A solver has drafted the routes. Your job is the exceptions:
    sends one crew to several nearby reports at once).
 2. Every P1 must be on a route today: lock it to a crew, add overtime (max 120 min, with a reason), or
    escalate it with a reason. Overtime and locks only help a few: when more P1s are off the routes than
-   that, use escalate_rule (priority P1) right after the first solve -- it hands every unreached P1 to a
-   supervisor at once. Locking P1s to full crews does not make them fit.
+   that, use escalate_rule {{"priority": "P1", "reason": ...}} -- it hands every P1 left off the routes to a
+   supervisor, now and after any later solve. Locking P1s to full crews does not make them fit.
 3. Due or overdue work that cannot fit today needs a reason: defer it or escalate it. A defer_rule with only
    a reason covers EVERY due job left off the routes; add type/priority only to give some a different reason.
-4. solve, then compare_baseline, then write_briefing, then submit_plan with two plain sentences for the
-   supervisor: what the plan does and what it leaves for later.
+   In a rule, `type` is one of the types above (or left out for every type) and the priority goes in
+   `priority` -- never "Streets P2" in `type`. Each rule tells you how many jobs it covers; 0 means it
+   matched nothing.
+4. compare_baseline, then write_briefing, then submit_plan with two plain sentences for the supervisor:
+   what the plan does and what it leaves for later. Rules do not change the routes, so they need no new
+   solve; sweeps, deferrals of single jobs, locks, escalations of single jobs and overtime do.
 submit_plan is refused until all of this is done; every tool result lists what is still `remaining`.
 A job is left off the routes for one reason only: the crews' shifts are full. Say exactly that in
 reasons; never invent another cause (location, access, materials) -- you have no such information.
-The brief already lists the P1s not on a route and the due work that needs a reason -- you do not need
-to search for them. A good first turn is ONE adjust call (sweeps, P1 locks/overtime/escalations, and
-defer_rule entries covering the listed due work) followed by solve. Then compare_baseline,
-write_briefing and submit_plan -- you may call those in a single turn. Write in plain English.
+The brief already counts the P1s not on a route and the due work that needs a reason -- you do not need
+to search for them -- and gives `suggested_first_adjust`: arguments for ONE adjust call that would make
+the drafted plan complete. Use it as it is, change it, or do better (overtime or a lock for one or two
+P1s, different sweeps, a different reason for some types). A good first turn is that adjust call (plus
+solve only if you changed the routes), then write_briefing and submit_plan -- several tools may be called
+in one turn. Write in plain English.
 {('Supervisor note on the previous version: ' + plan.note) if plan.note else ''}"""
 
 
@@ -197,30 +209,59 @@ class Planner:
                        "near": first.address if first else None})
         return {"hotspots": hs, "total": len(p.hotspots), "swept": len(p.swept)}
 
+    def _rule(self, r: dict) -> tuple[dict | None, str | None]:
+        """A rule as the agent wrote it -> (normalised rule, None) or (None, error).
+        Lenient where the meaning is plain ("all" = every type; "Streets P2" =
+        type Streets, priority P2; any case), strict where it is not: an unknown
+        type is an error the agent sees, never a rule that silently matches nothing."""
+        out = {k: r[k] for k in ("priority", "reason", "to") if r.get(k)}
+        t = re.sub(r"\s+", " ", str(r.get("type") or "")).strip()
+        m = re.match(r"^(.*?)[\s,/:-]*\b(P[1-4])$", t, re.I)
+        if m and (not out.get("priority") or out["priority"] == m.group(2).upper()):
+            t, out["priority"] = m.group(1).strip(), m.group(2).upper()
+        if t.lower() in ANY_TYPE:
+            return out, None
+        types = self.p.program_types()
+        hit = next((x for x in types if x.lower() == t.lower()), None)
+        if hit is None:
+            return None, (f"no type '{r.get('type')}' in this program -- use one of: {', '.join(types)}; or leave "
+                          "type out to cover every type. The priority goes in `priority`.")
+        out["type"] = hit
+        return out, None
+
     async def t_adjust(self, sweep=(), unsweep=(), defer=(), defer_rule=(), lock=(), escalate=(), escalate_rule=(),
                        overtime=()) -> dict:
         p, applied, errors = self.p, [], []
+        changed = False   # rules alone do not change the routes, so they need no new solve
         hs = {h["id"] for h in p.hotspots}
         crews = {c.id for c in p.crews}
         for h in sweep:
             if h in hs:
                 p.swept.add(h)
                 applied.append(f"sweep {h}")
+                changed = True
             else:
                 errors.append(f"no hotspot {h}")
         for h in unsweep:
             p.swept.discard(h)
             applied.append(f"unsweep {h}")
+            changed = True
         for d in defer:
             if d["ref"] in p.items or d["ref"] in p.jobs:
                 for r in (p.jobs[d["ref"]].members if d["ref"] in p.jobs and p.jobs[d["ref"]].members else (d["ref"],)):
                     p.deferred[r] = d["reason"]
                 applied.append(f"defer {d['ref']}")
+                changed = True
             else:
                 errors.append(f"no request {d['ref']}")
         for r in defer_rule:
-            p.defer_rules.append({k: r[k] for k in ("type", "priority", "reason") if r.get(k)})
-            applied.append(f"defer rule {r.get('type', 'any type')}/{r.get('priority', 'any priority')}")
+            rule, err = self._rule(r)
+            if err:
+                errors.append("defer_rule: " + err)
+                continue
+            p.defer_rules.append(rule)
+            applied.append(f"defer rule {rule.get('type', 'any type')}/{rule.get('priority', 'any priority')}: "
+                           f"covers {p.covered(rule, 'defer')} due job(s) left off the routes")
         for lk in lock:
             if lk["crew"] not in crews:
                 errors.append(f"no crew {lk['crew']} (crews: {', '.join(sorted(crews))})")
@@ -229,30 +270,41 @@ class Planner:
             else:
                 p.locks[lk["ref"]] = lk["crew"]
                 applied.append(f"lock {lk['ref']} to {lk['crew']}")
+                changed = True
         for e in escalate:
             if e["ref"] in p.items or e["ref"] in p.jobs:
                 for r in (p.jobs[e["ref"]].members if e["ref"] in p.jobs and p.jobs[e["ref"]].members else (e["ref"],)):
                     p.escalated[r] = {"to": e["to"], "reason": e["reason"]}
                 applied.append(f"escalate {e['ref']} to {e['to']}")
+                changed = True
             else:
                 errors.append(f"no request {e['ref']}")
         for r in escalate_rule:
-            # Every job left off the current routes that matches: the honest way to
-            # hand a supervisor 100 P1s that cannot all fit today.
-            hit = [j for j in p.unassigned_jobs() if (not r.get("type") or j.type == r["type"])
-                   and (not r.get("priority") or j.priority == r["priority"])]
-            for j in hit:
-                for m in (j.members or (j.id,)):
-                    p.escalated[m] = {"to": r.get("to") or "duty supervisor", "reason": r["reason"]}
-            applied.append(f"escalate rule {r.get('type', 'any type')}/{r.get('priority', 'any priority')}: {len(hit)} job(s)")
+            # Covers every matching job left off the routes, now and after any later
+            # solve: the honest way to hand a supervisor 100 P1s that cannot fit today.
+            rule, err = self._rule(r)
+            if err:
+                errors.append("escalate_rule: " + err)
+                continue
+            if not rule.get("type") and not rule.get("priority"):
+                errors.append("escalate_rule: give a priority or a type -- escalating every job left off the routes "
+                              "is not a plan; use defer_rule for the rest")
+                continue
+            rule.setdefault("to", DEFAULT_ESCALATE_TO)
+            p.escalate_rules.append(rule)
+            applied.append(f"escalate rule {rule.get('type', 'any type')}/{rule.get('priority', 'any priority')} "
+                           f"to {rule['to']}: covers {p.covered(rule, 'escalate')} job(s) left off the routes")
         for o in overtime:
             if o["crew"] in crews:
                 p.overtime[o["crew"]] = {"minutes": int(o["minutes"]), "reason": o["reason"]}
                 applied.append(f"overtime {o['crew']} +{o['minutes']} min")
+                changed = True
             else:
                 errors.append(f"no crew {o['crew']}")
-        if applied:
+        if changed:
             p.rebuild()
+        elif applied:
+            p.refresh_metrics()
         out = {"applied": applied}
         if errors:
             out["errors"] = errors
@@ -262,8 +314,10 @@ class Planner:
         m = self.p.solve(deterministic=False, time_limit_s=min(5.0, max(1.0, float(time_limit_s))))
         self.s.events.emit("plan_draft", pid=self.p.id, summary=self.p.summary())
         unassigned = self.p.unassigned_jobs()
-        return {"metrics": m, "unassigned_p1": [{"ref": j.id, "type": j.type, "why": "did not fit in the crews' shifts today"}
-                                                for j in unassigned if j.priority == "P1"][:10],
+        open_p1 = [j for j in unassigned if j.priority == "P1" and not self.p._escalation_for(j)]
+        return {"metrics": m, "unassigned_p1_total": len(open_p1),
+                "unassigned_p1": [{"ref": j.id, "type": j.type, "why": "did not fit in the crews' shifts today"}
+                                  for j in open_p1][:10],
                 "unassigned_due": sum(1 for j in unassigned if j.due and j.due <= self.p.plan_date),
                 "crews": [{"crew": c["crew"], "stops": len(c["stops"]), "end": c["end"]} for c in self.p.crew_view()]}
 
@@ -393,21 +447,20 @@ class Planner:
         had_briefings = p.briefing_v == p.version and bool(p.briefings)
         s.events.emit("fallback", pid=p.id, reason=reason, missing=p.missing() if p.solution else [])
         sid, t0 = self.step("system", "Fixed pipeline", by="fallback")
-        agent_work = bool(p.deferred or p.defer_rules or p.escalated or p.locks or p.overtime)
+        agent_work = bool(p.deferred or p.defer_rules or p.escalated or p.escalate_rules or p.locks or p.overtime)
         if p.solved_v != p.version:
             p.solve(deterministic=True)
-        open_p1 = [j for j in p.unassigned_jobs() if j.priority == "P1"]
-        for j in open_p1:
-            for r in (j.members or (j.id,)):
-                p.escalated[r] = {"to": "duty supervisor", "reason": "P1 did not fit today's routes (fixed pipeline)"}
-        due = {(j.type, j.priority) for j in p.unassigned_jobs() if j.due and j.due <= p.plan_date}
+        if any(j.priority == "P1" and not p._escalation_for(j) for j in p.unassigned_jobs()):
+            p.escalate_rules.append({"priority": "P1", "to": DEFAULT_ESCALATE_TO,
+                                     "reason": "P1 did not fit today's routes (fixed pipeline)"})
+        due = {(j.type, j.priority) for j in p.unassigned_jobs() if j.due and j.due <= p.plan_date
+               and not p._rule_for(j) and not p._escalation_for(j)}
         for t, pr in sorted(due):
             p.defer_rules.append({"type": t, "priority": pr, "reason": "did not fit today's routes (fixed pipeline)"})
-        changed = bool(open_p1)
-        if changed:
-            p.rebuild()
-            p.solve(deterministic=True)
-        p.compare_baseline()
+        changed = False   # rules only: the routes stand
+        p.refresh_metrics()
+        if p.baseline_v != p.version:
+            p.compare_baseline()
         if not (had_briefings and not changed):
             p.briefings = template_briefings(p, self.crews_label)
         p.briefing_v = p.version
@@ -429,17 +482,36 @@ def brief(p: PlanRun, crews_label: str) -> dict:
         types.setdefault(t, {})[pr] = n
     due = sum(1 for j in p.base_jobs.values() if j.due and j.due <= p.plan_date)
     un = p.unassigned_jobs()
-    p1_open = [{"ref": j.id, "type": j.type, "reports": j.weight, "why": "did not fit in the crews' shifts today"} for j in un if j.priority == "P1"][:10]
-    need_reason = Counter((j.type, j.priority) for j in un if j.due and j.due <= p.plan_date and not p._rule_for(j))
+    open_p1 = [j for j in un if j.priority == "P1" and not p._escalation_for(j)]
+    p1_open = [{"ref": j.id, "type": j.type, "reports": j.weight, "why": "did not fit in the crews' shifts today"}
+               for j in open_p1][:10]
+    need = [j for j in un if j.due and j.due <= p.plan_date and not p._rule_for(j) and not p._escalation_for(j)]
+    need_reason = Counter((j.type, j.priority) for j in need)
     return {"plan_date": p.plan_date.isoformat(), "crews": [c.id for c in p.crews], "crew_label": crews_label,
             "simulated_crews": True, "open_requests_located": len(p.base_jobs), "unlocated": len(p.unlocated),
             "appointments_booked_for_later_days": len(p.booked_later), "due_or_overdue": due,
             "by_type_and_priority": types, "hotspots": len(p.hotspots), "hotspots_swept": len(p.swept),
             "draft": p.metrics, "fifo_baseline": p.baseline,
+            "p1_not_on_a_route_total": len(open_p1),
             "p1_not_on_a_route": p1_open,
             "due_work_left_off_routes_needing_a_reason": [{"type": t, "priority": pr, "jobs": n}
                                                           for (t, pr), n in need_reason.most_common(12)],
+            "suggested_first_adjust": suggested_adjust(p, open_p1, need),
             "remaining": p.missing() if p.solution else ["solve"]}
+
+
+def suggested_adjust(p: PlanRun, open_p1: list, need: list) -> dict:
+    """The adjust arguments that would make the drafted plan pass the gate:
+    hand the P1s that do not fit to a supervisor, and give the due work left
+    off the one true reason. Computed, not guessed -- the agent may take it,
+    change it, or do better (overtime or a lock for one or two P1s)."""
+    out: dict = {}
+    if open_p1:
+        out["escalate_rule"] = [{"priority": "P1", "to": DEFAULT_ESCALATE_TO,
+                                 "reason": "P1 that did not fit in the crews' shifts today"}]
+    if any(j.priority != "P1" for j in need):
+        out["defer_rule"] = [{"reason": "did not fit in the crews' shifts today; stays in line by priority and age"}]
+    return out
 
 
 def draft_line(p: PlanRun) -> str:

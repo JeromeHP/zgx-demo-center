@@ -168,14 +168,14 @@ def test_a_p1_that_does_not_fit_must_be_escalated_or_given_overtime():
     far = [wi("FAR", "Exterior", 38.40, -85.40, pri="P1")]
     p = make_plan("code_enforcement", code_pool(12) + far, extra_crews=-7, extra_minutes=-360)
     p.solve()
-    assert any("P1 jobs not on any route" in x for x in p.missing())
+    assert any("P1 job(s) not on any route" in x for x in p.missing())
     p.escalated["FAR"] = {"to": "duty supervisor", "reason": "shifts are full"}
     for j in list(p.unassigned_jobs()):
         if j.priority == "P1" and j.id != "FAR":
             p.escalated[j.id] = {"to": "duty supervisor", "reason": "shifts are full"}
     p.rebuild()
     p.solve()
-    assert not any("P1 jobs" in x for x in p.missing())
+    assert not any("P1 job(s)" in x for x in p.missing())
 
 
 # -- the agent loop -------------------------------------------------------------------------
@@ -301,14 +301,82 @@ def test_escalate_rule_hands_every_unreached_p1_to_a_person():
     p = make_plan("code_enforcement", pool, extra_crews=-7, extra_minutes=-300)
     p.solve()
     unreached = {j.id for j in p.unassigned_jobs()}
-    assert unreached and any("P1 jobs" in x for x in p.missing())
+    need = " ".join(p.missing())
+    # The gate gives the TOTAL and says how to clear it in one call (listing 8 of
+    # 110 sent the live agent round escalating 8 a turn for 14 turns).
+    assert f"{len(unreached)} P1 job(s) not on any route" in need and "escalate_rule" in need
     pl = planner_mod.Planner(session(), p, None, crews_label="crew", program_name="x")
+    v = p.version
     r = asyncio.run(pl.call("adjust", {"escalate_rule": [{"priority": "P1", "to": "duty supervisor",
                                                           "reason": "the crews' shifts are full"}]}))
-    assert f"{len(unreached)} job(s)" in r["applied"][0]
-    assert set(p.escalated) == unreached
+    assert f"covers {len(unreached)} job(s)" in r["applied"][0]
+    assert set(p.rule_escalations()) == unreached and p.version == v     # a rule needs no re-solve
+    assert not any("P1 job(s)" in x for x in p.missing())
+    assert p.metrics["p1_escalated"] == len(unreached)
+
+
+def test_an_escalate_rule_still_covers_p1s_a_later_solve_leaves_off():
+    pool = [wi(f"Q{i}", "Exterior", 38.15 + (i % 9) * 0.02, -85.85 + (i // 9) * 0.03, pri="P1", days_ago=40)
+            for i in range(60)]
+    p = make_plan("code_enforcement", pool, extra_crews=-6, extra_minutes=-300)
     p.solve()
-    assert not any("P1 jobs" in x for x in p.missing())
+    p.escalate_rules.append({"priority": "P1", "to": "duty supervisor", "reason": "shifts are full"})
+    before = set(p.rule_escalations())
+    p.crews = p.crews[:1]          # lose a crew: a re-solve now leaves off P1s that were on a route
+    p.rebuild()
+    p.solve()
+    after = set(p.rule_escalations())
+    assert after - before                   # P1s that were on a route before are off it now ...
+    assert not any("P1 job(s)" in x for x in p.missing())   # ... and the rule still covers them
+
+
+def test_rule_types_are_read_the_way_the_agent_meant_them():
+    p = make_plan("code_enforcement", code_pool(days_ago=60), extra_crews=-7, extra_minutes=-300)
+    p.solve()
+    pl = planner_mod.Planner(session(), p, None, crews_label="crew", program_name="x")
+    r = asyncio.run(pl.call("adjust", {
+        "escalate_rule": [{"type": "all", "priority": "P1", "reason": "shifts are full"}],       # live: matched nothing
+        "defer_rule": [{"type": "Zoning Concern P3", "reason": "shifts are full"},             # live: "Streets P2"
+                       {"type": "exterior", "reason": "shifts are full"},
+                       {"type": "Potholes", "reason": "shifts are full"}]}))
+    assert p.escalate_rules == [{"priority": "P1", "reason": "shifts are full", "to": "duty supervisor"}]
+    assert {"type": "Zoning Concern", "priority": "P3", "reason": "shifts are full"} in p.defer_rules
+    assert {"type": "Exterior", "reason": "shifts are full"} in p.defer_rules
+    assert len(p.defer_rules) == 2 and "Potholes" in r["errors"][0] and "Exterior" in r["errors"][0]
+    assert all("covers" in a for a in r["applied"])
+    r = asyncio.run(pl.call("adjust", {"escalate_rule": [{"reason": "everything"}]}))
+    assert r["errors"] and len(p.escalate_rules) == 1          # escalating every leftover is not a plan
+
+
+def test_the_suggested_first_adjust_completes_the_plan_in_one_turn():
+    pool = [wi(f"Q{i}", "Exterior", 38.15 + (i % 9) * 0.02, -85.85 + (i // 9) * 0.03,
+               pri="P1" if i % 4 == 0 else None, days_ago=60) for i in range(80)]
+    p = make_plan("code_enforcement", pool, extra_crews=-6, extra_minutes=-300)
+
+    def first(plan):
+        sug = planner_mod.brief(plan, "inspector")["suggested_first_adjust"]
+        assert sug["escalate_rule"] and sug["defer_rule"]
+        return [("adjust", sug), ("write_briefing", {}),
+                ("submit_plan", {"summary": "Routes the P1s that fit; the rest go to a supervisor or wait in line."})]
+    chat = FakeChat(p, [first])
+    s = run(p, chat)
+    assert p.by == "agent" and not p.fallback and chat.agent_turns == 1 and p.missing() == []
+    assert ("submit_plan", "done") in tool_steps(s)
+
+
+def test_the_roads_plan_that_looped_for_16_turns_now_finishes():
+    """Replay of a booth plan (2025-01-16, roads): the agent put the priority in
+    `type`, the rule matched nothing, and it re-sent the same call until the
+    turn limit. Now the rule is read as meant and the plan is submitted."""
+    pool = [wi(f"S{i}", "Streets", 38.15 + (i % 10) * 0.02, -85.85 + (i // 10) * 0.03, pri="P2", days_ago=30)
+            for i in range(90)]
+    p = make_plan("roads", pool, extra_crews=-3)
+    turns = [[("adjust", {"defer_rule": [{"reason": "Crews' shifts are full; cannot fit today.", "type": "Streets P2"}]}),
+              ("compare_baseline", {}), ("write_briefing", {"focus": "due work deferred"}),
+              ("submit_plan", {"summary": "Serves what fits on the routes; the rest of the P2 street work waits."})]]
+    chat = FakeChat(p, turns)
+    run(p, chat)
+    assert p.by == "agent" and chat.agent_turns == 1 and p.defer_rules[0]["type"] == "Streets"
 
 
 class Garbled(FakeChat):
