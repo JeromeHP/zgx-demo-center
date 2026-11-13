@@ -27,6 +27,18 @@
     {"id": "harbor", "edge": ["Hw", "He"],   "name": "Harbor Bridge",    "label_dy": 40}
   ],
   "disruption": {"bridge": "mill", "affected_vehicle": "t1"},
+  "intents": [
+    {"id": "ontime",   "label": "Keep both deliveries on time",
+     "instruction": "Keep both shelter deliveries on time. Spending the reserve truck is acceptable."},
+    {"id": "preserve", "label": "Preserve the reserve if possible",
+     "instruction": "Keep the reserve truck available if possible. A late delivery is acceptable unless the situation makes lateness unacceptable."}
+  ],
+  "chips": [
+    {"id": "medical", "label": "North houses medical patients",
+     "fact": "North Shelter houses medical patients who depend on this delivery; a late arrival puts them at risk."},
+    {"id": "storm",   "label": "Second storm cell in 2 h",
+     "fact": "A second storm cell is forecast to arrive in 2 h, which may cause another disruption needing a spare truck."}
+  ],
   "depot": {"node": "D", "label": "DEPOT", "total_kits": 12},
   "shelters": {
     "N": {"node": "NS", "label": "NORTH SHELTER", "short": "North", "needs_kits": 4, "deadline_min": 27, "label_dy": -34},

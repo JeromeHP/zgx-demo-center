@@ -29,6 +29,9 @@ services:
       - PORT=8099
       - OLLAMA_URL=http://localhost:11434
       - OLLAMA_MODEL=mission-advisor
+      - MODEL_LABEL=Qwen3.6 35B
+      # Seconds before the advisor gives up and the labelled fallback is shown.
+      - ADVISOR_TIMEOUT_S=8
     # NOT a restart policy: a crash-loop scrolls the real error away.
     restart: "no"
     stop_grace_period: 10s

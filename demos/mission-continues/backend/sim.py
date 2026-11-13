@@ -398,6 +398,8 @@ class Mission:
         sc = self.sc
         return {k: sc[k] for k in ("name", "clock_base", "speed", "pacing", "nodes", "roads", "bridges",
                                    "depot", "shelters", "map", "disruption")} | {
+            "intents": [{"id": i["id"], "label": i["label"]} for i in sc["intents"]],
+            "chips": [{"id": c["id"], "label": c["label"]} for c in sc["chips"]]} | {
             "vehicles": {vid: {k: v.get(k) for k in ("label", "color", "glyph", "capacity", "reserve")}
                          for vid, v in sc["vehicles"].items()}}
 

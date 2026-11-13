@@ -66,7 +66,7 @@ fi
 LLM_DEMOS="ballistics-containerized-docker pii-demo-containerized-docker \
 healthcare-pharmacy-containerized-docker Fed-Navy-containerized-docker \
 ai-vision ew-spectrum-duel pipeline-pulse grant-machine \
-automotive-vehicle-inspection wildfire-atlas"
+automotive-vehicle-inspection wildfire-atlas mission-continues"
 missing=""
 for d in $LLM_DEMOS; do
   if ! grep -rqs '"/api/metrics"' "$d" --include=*.py; then

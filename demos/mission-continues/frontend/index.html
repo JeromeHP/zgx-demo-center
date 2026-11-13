@@ -7,7 +7,8 @@
 <!--
   Mission Continues — the booth page. The backend (backend/sim.py) owns every
   time, route and count; this page draws its snapshots. The AI recommendation is
-  still SAMPLE TEXT (labelled on screen) until phase 3 wires the local model.
+  comes from the local model via /api/recommend, validated before it is shown;
+  anything else is shown as a labelled CALCULATED FALLBACK.
 -->
 <style>
 :root {
@@ -115,7 +116,8 @@ svg#map { width: 100%; height: 100%; display: block; }
 .ai { border-radius: 12px; border: 1px solid var(--line); background: #0e1622; padding: 14px; }
 .ai .who { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em;
   display: flex; justify-content: space-between; gap: 8px; }
-.ai .who .sample { color: var(--late); font-weight: 800; }
+.ai .who .fb { color: var(--late); font-weight: 800; }
+.ai .notice { margin-top: 8px; font-size: 14px; color: var(--late); }
 .ai .rtext { font-size: clamp(16px, 1.05vw, 19px); margin-top: 8px; }
 .ai .rtext b { color: #fff; }
 .thinking { display: flex; align-items: center; gap: 10px; color: var(--dim); margin-top: 8px; }
@@ -200,20 +202,14 @@ svg#map { width: 100%; height: 100%; display: block; }
       <!-- D: commander's intent + situation chips -->
       <section class="step" id="sD">
         <h2>Commander's intent</h2>
-        <div class="intents">
-          <button class="intent" data-intent="ontime">Keep both deliveries on time</button>
-          <button class="intent" data-intent="preserve">Preserve the reserve if possible</button>
-        </div>
+        <div class="intents" id="intents"></div>
         <div class="chips-label">Situation (optional)</div>
-        <div class="chips">
-          <button class="chip" data-chip="medical">North houses medical patients</button>
-          <button class="chip" data-chip="storm">Second storm cell in 2 h</button>
-        </div>
+        <div class="chips" id="chips"></div>
       </section>
       <!-- E: AI recommendation -->
       <section class="step" id="sE">
         <div class="ai">
-          <div class="who"><span>Local AI recommendation</span><span class="sample">SAMPLE TEXT · NOT MODEL OUTPUT</span></div>
+          <div class="who"><span id="aiWho">Local AI recommendation</span><span id="aiMeta"></span></div>
           <div id="aiBody"></div>
         </div>
       </section>
@@ -235,8 +231,8 @@ svg#map { width: 100%; height: 100%; display: block; }
 
   <footer class="foot">
     <span class="st"><i id="svcDot"></i><span id="svcStatus">Mission service: connecting…</span></span>
-    <span class="st"><i id="aiDot"></i><span id="aiStatus">Local AI: not connected yet (sample recommendations)</span></span>
-    <span class="st"><i></i><span>External network: not checked</span></span>
+    <span class="st"><i id="aiDot"></i><span id="aiStatus">Local AI: checking…</span></span>
+    <span class="st"><i id="netDot"></i><span id="netStatus">External network: not checked</span></span>
     <span class="grow"></span>
     <button id="btnReset">↺ Reset mission</button>
   </footer>
@@ -493,6 +489,7 @@ function setStage(st) {
 function resetUI() {
   Object.assign(UI, { cand: null, intent: null, chips: new Set(), rec: null });
   UI.recRev++;
+  if (recAbort) recAbort.abort();
   for (const b of document.querySelectorAll(".intent,.chip")) b.classList.remove("sel", "on");
   G.trace.innerHTML = ""; G.preview.innerHTML = "";
 }
@@ -557,32 +554,67 @@ async function resetMission() {
   try { adopt(await api("/api/reset", {})); } catch { setOnline(false); }
 }
 
-/* SAMPLE recommender — a stand-in until phase 3 wires the local model. It is
-   labelled on screen as sample text; nothing here is presented as model output.
-   Its numbers come from the backend's candidate impacts. */
-function sampleRec(intent, chips) {
-  const det = cand("detour");
-  let pick = intent === "ontime" ? "reserve" : "detour", why;
-  if (intent === "preserve" && chips.has("medical")) {
-    pick = "reserve"; why = "Medical patients at North make a late delivery the larger risk, so it outweighs keeping the reserve.";
-  } else if (intent === "ontime" && chips.has("storm") && !chips.has("medical")) {
-    why = "Keeps both deliveries on time as you asked, but a second storm in 2 h may need that reserve.";
-  } else if (pick === "reserve") why = "It is the only option that keeps both deliveries on time.";
-  else why = chips.has("storm") ? "Holds the reserve for the incoming storm; North receives its supplies late." : "Keeps the reserve available; North receives its supplies late.";
-  const cost = pick === "reserve" ? "No reserve truck remains available." : `North arrives ${lateText(det.impacts.north_late_min)}.`;
-  return { cand: pick, title: pick === "reserve" ? "Dispatch the reserve." : "Detour Truck 1.", why, cost };
-}
-function requestRec() {
+/* The recommendation comes from the backend: the local model chooses among the
+   candidates the simulation validated, and the backend rejects anything that
+   fails validation. A fallback is always labelled as calculated, never as AI. */
+let recAbort = null;
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function requestRec() {
   setStage("E");
   const token = ++UI.recRev, rev = SNAP.revision, body = $("aiBody");
-  body.innerHTML = `<div class="thinking"><span class="spinner"></span>Weighing your intent against the two calculated options…</div>`;
-  setTimeout(() => {
-    if (token !== UI.recRev || rev !== SNAP.revision || UI.stage !== "E") return;   // stale
-    UI.rec = sampleRec(UI.intent, UI.chips);
-    UI.cand = UI.rec.cand; drawPreview();
-    body.innerHTML = `<div class="rtext"><b>${UI.rec.title}</b> ${UI.rec.why} <span style="color:var(--dim)">Trade-off: ${UI.rec.cost}</span></div>`;
-    setStage("E");
-  }, 1600);
+  if (recAbort) recAbort.abort();
+  recAbort = new AbortController();
+  $("aiWho").textContent = "Local AI recommendation"; $("aiMeta").textContent = "";
+  body.innerHTML = `<div class="thinking"><span class="spinner"></span>Weighing your intent against the calculated options…</div>`;
+  let r;
+  try {
+    const res = await fetch("/api/recommend", { method: "POST", signal: recAbort.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revision: rev, intent: UI.intent, chips: [...UI.chips] }) });
+    r = await res.json();
+    if (!res.ok) { if (r && r.state) adopt(r.state); return; }   // stale: the mission moved on
+  } catch (e) {
+    if (e.name === "AbortError") return;
+    r = null;
+  }
+  if (token !== UI.recRev || rev !== SNAP.revision || UI.stage !== "E") return;   // superseded
+  if (!r) {
+    body.innerHTML = `<div class="notice">Mission service unreachable. Calculated options remain available.</div>`;
+    return;
+  }
+  UI.rec = { cand: r.candidate };
+  UI.cand = r.candidate; drawPreview();
+  if (r.source === "model") {
+    $("aiWho").textContent = "Local AI recommendation";
+    $("aiMeta").textContent = `on this ZGX Nano · ${(r.latency_ms / 1000).toFixed(1)} s`;
+    body.innerHTML = `<div class="rtext"><b>${esc(r.recommendation)}</b> ${esc(r.reason)} <span style="color:var(--dim)">Trade-off: ${esc(r.tradeoff)}</span></div>`;
+  } else {
+    $("aiWho").innerHTML = `<span class="fb">Calculated fallback</span>`;
+    $("aiMeta").textContent = "rule-based · not AI";
+    body.innerHTML = `<div class="notice">${esc(r.notice)}</div>
+      <div class="rtext"><b>${esc(r.recommendation)}</b> ${esc(r.reason)} <span style="color:var(--dim)">Trade-off: ${esc(r.tradeoff)}</span></div>`;
+  }
+  setStage("E");
+}
+
+/* ═════════ Footer status: what is verified, and when ═════════ */
+async function pollStatus() {
+  let st;
+  try { st = await api("/api/status"); } catch { return; }
+  const ai = st.ai, net = st.network;
+  const AI = { ready: ["ok", `Local AI: ${ai.label} on this ZGX Nano · ready`],
+               cold: ["", `Local AI: ${ai.label} on this ZGX Nano · loading`],
+               missing: ["bad", "Local AI: model not installed · calculated options only"],
+               unreachable: ["bad", "Local AI unavailable · calculated options only"] }[ai.state] || ["", "Local AI: checking…"];
+  $("aiDot").className = AI[0]; $("aiStatus").textContent = AI[1];
+  const at = net.checked_at ? new Date(net.checked_at * 1000).toLocaleTimeString([], { hour12: false }) : "";
+  if (net.external === "unreachable") {
+    $("netDot").className = "ok";
+    $("netStatus").textContent = `Running on this HP ZGX Nano · External network disconnected (checked ${at})`;
+  } else if (net.external === "reachable") {
+    $("netDot").className = "";
+    $("netStatus").textContent = `External network: reachable (checked ${at})`;
+  } else { $("netDot").className = ""; $("netStatus").textContent = "External network: not checked"; }
 }
 
 /* ═════════ Loop ═════════ */
@@ -598,17 +630,22 @@ $("btnClose").onclick = closeBridge;
 $("btnApply").onclick = applyPlan;
 $("btnReset").onclick = resetMission;
 for (const b of document.querySelectorAll(".card")) b.onclick = () => pickCand(b.dataset.cand);
-for (const b of document.querySelectorAll(".intent")) b.onclick = () => pickIntent(b.dataset.intent);
-for (const b of document.querySelectorAll(".chip")) b.onclick = () => toggleChip(b.dataset.chip);
+function buildIntents() {
+  $("intents").innerHTML = SC.intents.map(i => `<button class="intent" data-intent="${esc(i.id)}">${esc(i.label)}</button>`).join("");
+  $("chips").innerHTML = SC.chips.map(c => `<button class="chip" data-chip="${esc(c.id)}">${esc(c.label)}</button>`).join("");
+  for (const b of document.querySelectorAll(".intent")) b.onclick = () => pickIntent(b.dataset.intent);
+  for (const b of document.querySelectorAll(".chip")) b.onclick = () => toggleChip(b.dataset.chip);
+}
 
 (async function boot() {
   for (;;) {
     try { SC = await api("/api/scenario"); break; }
     catch { setOnline(false); await new Promise(r => setTimeout(r, 2000)); }
   }
-  drawMap();
+  drawMap(); buildIntents();
   await poll();
   setInterval(poll, 1500);
+  pollStatus(); setInterval(pollStatus, 5000);
   requestAnimationFrame(tick);
 })();
 </script>

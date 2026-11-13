@@ -71,11 +71,17 @@ def test_page_carries_the_shared_chrome_and_no_external_assets():
     assert "fonts.googleapis" not in html
 
 
-def test_sample_recommendations_are_labelled_as_such():
+def test_fallback_is_labelled_on_screen_and_no_sample_text_remains():
     """Spec §10: never present canned text as a model response."""
     html = (DEMO / "frontend" / "index.html").read_text(encoding="utf-8")
-    if "function sampleRec" in html:
-        assert "SAMPLE TEXT · NOT MODEL OUTPUT" in html
+    assert "sampleRec" not in html
+    assert "Calculated fallback" in html and "not AI" in html
+
+
+def test_presenter_page_is_separate_and_offline():
+    html = (DEMO / "frontend" / "presenter.html").read_text(encoding="utf-8")
+    assert "/api/presenter" in html
+    assert not re.search(r"""(src|href)=["']https?://""", html)
 
 
 # ── HTTP contract ───────────────────────────────────────────────────────────
@@ -84,8 +90,11 @@ def test_sample_recommendations_are_labelled_as_such():
 def client():
     pytest.importorskip("httpx")
     import importlib.util
+    import os
 
     from fastapi.testclient import TestClient
+
+    os.environ["MISSION_BACKGROUND"] = "off"   # no probe loop or model warm-up in tests
 
     from sim import Mission
 
@@ -95,7 +104,8 @@ def client():
     main = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(main)
     main.app.state.mission = Mission()
-    return TestClient(main.app)
+    with TestClient(main.app) as c:
+        yield c
 
 
 def test_health_carries_the_marker_the_healthcheck_greps_for(client):
@@ -137,3 +147,24 @@ def test_apply_after_reset_is_stale(client):
     client.post("/api/reset")
     r = client.post("/api/apply", json={"revision": s["revision"], "candidate": "reserve"})
     assert r.status_code == 409 and r.json()["state"]["phase"] == "underway"
+
+
+def test_presenter_and_metrics_are_served(client):
+    assert "presenter" in client.get("/presenter").text
+    assert client.get("/api/metrics").json()["total_tokens"] == 0
+    p = client.get("/api/presenter").json()
+    assert {"ai", "network", "metrics", "last_advice", "events"} <= set(p)
+
+
+def test_recommend_with_a_stale_revision_is_409(client):
+    rev = client.get("/api/state").json()["revision"]
+    s = client.post("/api/close_bridge", json={"revision": rev}).json()
+    r = client.post("/api/recommend", json={"revision": rev, "intent": "ontime"})
+    assert r.status_code == 409 and r.json()["state"]["revision"] == s["revision"]
+
+
+def test_recommend_with_unknown_intent_is_422(client):
+    rev = client.get("/api/state").json()["revision"]
+    s = client.post("/api/close_bridge", json={"revision": rev}).json()
+    r = client.post("/api/recommend", json={"revision": s["revision"], "intent": "hurry"})
+    assert r.status_code == 422
