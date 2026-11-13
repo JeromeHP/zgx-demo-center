@@ -132,3 +132,22 @@ def test_travel_model_is_sane():
     downtown, east = (38.2527, -85.7585), (38.2350, -85.6000)
     assert travel.minutes(downtown, downtown) == 0
     assert 15 <= travel.minutes(downtown, east) <= 35   # ~14 km by road at suburban speed
+
+
+def test_hotspot_ids_are_unique_even_in_one_h3_neighbourhood():
+    """Regression: ids built from the H3 cell suffix collided (res-9 cells end
+    in padding digits), and a colliding sweep stop silently dropped another
+    cluster's requests -- P1s included."""
+    js = []
+    for c in range(30):
+        lat, lon = 38.20 + (c // 6) * 0.01, -85.80 + (c % 6) * 0.01
+        js += [Job(f"C{c}-{i}", lat + i * 1e-4, lon, 30, "P1" if c == 7 and i == 0 else "P3", D, D, "Illegal Dumping")
+               for i in range(3)]
+    found = clusters.find(js, min_size=3)
+    assert len(found) == 30 and len({h["id"] for h in found}) == 30
+    merged = js
+    for h in found:
+        merged = clusters.merge(merged, h)
+    members = [m for j in merged for m in clusters.unpack(j)]
+    assert sorted(members) == sorted(j.id for j in js)            # every request still in the plan
+    assert any(j.priority == "P1" for j in merged)

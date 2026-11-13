@@ -9,6 +9,13 @@ import {LANE, fitTo, flyTo, setWorkLayers, setWorkMode} from "./map.js";
 const LANES = [["review", "Review"], ["routed", "Routed"], ["duplicate", "Duplicates"], ["info", "Info calls"]];
 let sid = null, es = null, mode = null, items = new Map(), order = [], lane = "review", score = null;
 let types = [], countdowns = new Map(), hl = null, renderQueued = false, firstFit = false, visible = false;
+// Other tabs (Plan) listen to the same session stream: one EventSource per session.
+const subs = [];
+export function subscribe(fn) { subs.push(fn); }
+export function sessionId() { return sid; }
+export function sessionMode() { return mode; }
+const PLAN_EVENTS = ["plan_started", "plan_draft", "step_started", "step_finished", "thinking", "agent_note",
+  "plan_ready", "approval_requested", "plan_decided", "plan_finished", "partners_sent"];
 
 const pri = (p) => p ? `<span class="pri ${p}">${p}</span>` : "";
 
@@ -124,8 +131,13 @@ function reset() {
 function attach(id) {
   reset();
   sid = id;
+  subs.forEach((f) => f("attached", {id}));
   es = new EventSource(`/api/sessions/${id}/events`);
-  const on = (type, fn) => es.addEventListener(type, (m) => { fn(JSON.parse(m.data).data); queue(); });
+  const on = (type, fn) => es.addEventListener(type, (m) => {
+    const d = JSON.parse(m.data).data;
+    fn(d); subs.forEach((f) => f(type, d)); queue();
+  });
+  for (const t of PLAN_EVENTS) on(t, () => {});
   on("session_started", (d) => {
     mode = d.mode;
     $("d-status").textContent = d.mode === "replay"
@@ -141,10 +153,10 @@ function attach(id) {
   on("review_resolved", (d) => { countdowns.delete(d.item.ref); upsert(d.item); });
   on("score", (d) => { score = d.score; });
   on("triage_finished", (d) => { score = d.score; $("d-status").textContent = `Done: ${fmt(d.score.processed)} requests triaged — ${fmt(d.score.llm)} by the model, ${fmt(d.score.rules)} by the playbook rules.`; });
-  on("fallback", (d) => { $("d-status").textContent = d.reason; });
+  on("fallback", (d) => { if (!d.pid) $("d-status").textContent = d.reason; });
   on("hands_free", (d) => { $("d-hf").checked = d.on; if (!d.on) countdowns.clear(); });
   on("playbook_changed", (d) => { $("d-status").textContent = `Playbook ${d.service} edited (${d.version}): ${d.note}.`; });
-  on("run_error", (d) => { $("d-status").textContent = "Error: " + d.error; });
+  on("run_error", (d) => { if (!d.pid) $("d-status").textContent = "Error: " + d.error; });
   on("session_finished", () => { setControls("done"); es?.close(); });
 }
 

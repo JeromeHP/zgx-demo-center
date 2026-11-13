@@ -133,6 +133,12 @@ class LLMError(RuntimeError):
     pass
 
 
+class ModelOutputError(LLMError):
+    """The model answered, but Ollama could not parse what it produced (e.g.
+    "XML syntax error" in a tool call). A bad turn, not an outage: an agent
+    loop retries with a nudge instead of giving up."""
+
+
 @dataclass
 class ToolCall:
     name: str
@@ -215,7 +221,7 @@ class OllamaChat:
                                     continue
                                 chunk = json.loads(line)
                                 if chunk.get("error"):
-                                    raise LLMError(chunk["error"])
+                                    raise ModelOutputError(chunk["error"])
                                 msg = chunk.get("message") or {}
                                 if msg.get("thinking"):
                                     started = True
@@ -235,6 +241,8 @@ class OllamaChat:
                 if self.ledger is not None:
                     self.ledger.record(done, fallback_text=res.content + res.thinking, wall_s=res.elapsed)
                 return res
+            except ModelOutputError:
+                raise
             except TimeoutError as e:
                 raise LLMError(f"model call exceeded {CALL_DEADLINE_S:.0f}s") from e
             except (httpx.ConnectError, httpx.ReadTimeout, httpx.RemoteProtocolError) as e:
@@ -242,6 +250,9 @@ class OllamaChat:
             except httpx.HTTPStatusError as e:
                 if e.response is not None and e.response.status_code < 500:
                     raise LLMError(f"Ollama rejected the request: {e}") from e
+                body = str(e)
+                if "syntax error" in body or "parse" in body.lower():
+                    raise ModelOutputError(body[:300]) from e
                 last_err = e
             if started or attempt == len(RETRY_DELAYS):
                 break

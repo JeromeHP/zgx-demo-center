@@ -10,9 +10,9 @@ layer became Phase 2, ahead of the older eras.
 | 0 | Preflight | done |
 | 1 | Wildfire port: 2025 data, map, research chatbot (quick mode), registration | done |
 | 2A | Agent foundations: 2026 backlog, per-type playbooks, simulated crews, model lane, agent LLM client, solver | done |
-| 2B | Triage agent + day replay + review queue + agreement scoring | **done** |
-| 2C | Program planner agents + scheduling (route/inspection/appointment/sweep/transfer) + approval + what-if | next |
-| 2D | Citizen status notes, visitor "report an issue", hands-free booth loop | |
+| 2B | Triage agent + day replay + review queue + agreement scoring | done |
+| 2C | Program planner agents + scheduling (route/inspection/appointment/sweep/transfer) + approval + what-if | **done** |
+| 2D | Citizen status notes, visitor "report an issue", hands-free booth loop | next |
 | 3 | Older eras 2010–2024: adapters A–D, crosswalk, Era D geocoding, districts, FTS | |
 | 4 | Research deep mode (agent loop, text search, charts) + leadership insights | |
 | 5 | Hardening: recorded booth replay, AMD ROCm run | |
@@ -245,4 +245,71 @@ Agreement is reported as such, never as accuracy.
 image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py  -> 179 passed
        (new: test_metro311_triage 18, test_metro311_sessions 9, incl. the leakage test)
 Dispatch tab in headless Chromium: 60-request replay of 2025-08-12, no JS errors
+```
+
+## Phase 2C — Planner agents, scheduling per type, approval, what-if (2026-11-13)
+
+**One plan per crew program per day** (`agent/plan.py`).
+- The work is every routed request whose playbook names the program and that has a location. Unlocated requests are counted, not dropped.
+- Each request type's playbook **mode** is scheduled its own way:
+
+  | Mode | How it's scheduled |
+  |---|---|
+  | route | a stop |
+  | inspection | a stop, plus a follow-up booked `follow_up_days` later |
+  | appointment | zone-day slots; only today's become stops, the rest are booked for later |
+  | sweep | ≥ 3 reports within 200 m become one stop |
+  | transfer | partner packets with SLA tracking |
+  | outreach | always a person |
+
+**The planner agent** (`agent/planner.py`, PII's loop).
+- OR-Tools drafts the routes first. The agent's tools are `program_brief`, `list_candidates`, `cluster_hotspots`, `adjust` (sweep/unsweep, defer + `defer_rule`, lock, escalate + `escalate_rule`, overtime), `solve`, `compare_baseline`, `write_briefing` (its own call, route data only, never residents' text) and `submit_plan`.
+- **`submit_plan` is gated.** It is refused until the plan is solved on its latest version, every P1 is on a route or escalated, every due job left off has a reason, and the baseline and briefings are current.
+- **Guardrails:** 16 turns, refusal of repeated calls, schema-checked arguments with errors returned as data, and a retry with a nudge for an unparseable tool call.
+- **If the agent can't finish, a labelled fixed pipeline does.** "Fixed pipeline" when it planned alone; "finished the agent's plan" when the agent got most of the way. A plan that was complete at the turn limit stays the agent's and says so.
+
+**The supervisor.**
+- **Approve** commits the plan to the requests: scheduled with crew, stop and time; booked; or escalated.
+- **Override** applies changes and re-solves with no model.
+- **Send back** re-plans with a note, at most twice.
+- **Hands-free** approves after a 20 s countdown.
+- **What-if** re-solves a copy with ±crews or ±shift minutes, holding the agent's decisions fixed: deterministic, about 0.1–2 s, nothing saved. "Re-plan with these crews" runs the agent on them.
+- Every decision goes to `runtime/audit.jsonl`.
+
+**Live, qwen3.6:35b. Replay 2025-08-12 (60 triaged), then "Plan every program" for 2025-08-13:**
+all 9 programs in **133 s**; the first draft in 2.2 s.
+
+| Program | Who | Time | P1 served (FIFO) | Driving / request (FIFO) | Notes |
+|---|---|---|---|---|---|
+| Code enforcement (9,363 open) | agent | 45.9 s | 84/197 + 113 escalated (8) | 3.1 (9.3) | 87 follow-up inspections |
+| Health & air quality | agent | 10.7 s | 7/7 (2) | 4.5 (11.6) | |
+| Bulk pickup & dumping | agent | 14–20 s | 1/1 (1) | 1.4 (6.7) | 57 hotspot sweeps; 564 appointments booked for later days |
+| Roads | agent | 7.7 s | 2/2 (2) | 5.0 (9.7) | simulated hand-off queue |
+| Parks / Signs / Collection / Animal / Vector | agent | 6–16 s | all | equal or better | |
+
+On the **live 2026 backlog** (33k open): bulk & dumping took 13.3 s and served 174 requests vs FIFO's 52 (6/6 P1 vs 1/6, 0.7 vs 6.7 min driving per request); +1 truck → 209 (0.54 s). Code enforcement took 39.6 s, P1 24/24 vs 1/24. Roads took 30.4 s, P1 52/56 with 4 escalated and overtime added.
+
+**Found by running it, and fixed:**
+- Hotspot ids built from the H3 cell suffix collided: res-9 cells end in padding digits, and a colliding sweep stop **silently dropped another cluster's requests, P1s included**. Ids are now positional; a regression test checks every request is still accounted for.
+- The agent invented causes ("not routable, location issue") for escalations. Tool results now state the only real one (the shifts are full), and the prompt forbids inventing others.
+- A briefing told a crew to "start with the P1" when the optimized route began elsewhere. Briefings now follow route order.
+- Escalating 100+ P1s one at a time cannot fit in the turn budget, so `escalate_rule` was added (by type/priority, after solving).
+- A malformed tool call from the model ("XML syntax error" in Ollama's parser) was treated as the model being down; it is now one retried turn.
+- What-if deltas were applied to the config default instead of the plan's own crews ("+1" added 7); they are now relative to the plan.
+- Large-item slots were reduced to 15 per zone-day (60/day; the city averaged ~75/day).
+
+**UI.** A **Plan** tab:
+- the program list with open, P1 and due counts and plan status;
+- "Plan every program";
+- the agent timeline (each turn and tool, with results);
+- a plan panel: the plan vs first-come-first-served (wins highlighted), what-if, Approve / Send back with a note, a hands-free countdown, crew cards with briefings and timed stops, deferrals with reasons, escalations, and follow-up and appointment counts;
+- a partner-agency and outreach panel with "Send packets";
+- the map: all routes in one hue, the selected crew in orange with numbered stops, a white ring for P1, large dots for sweeps, and depots labelled SIM (dataviz rule: identity by label, not by more hues).
+
+**Verification:**
+```
+image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py  -> 198 passed; host suite 484 passed, 26 skipped
+       (new: test_metro311_planner 18 -- gate, P1 escalation, sweeps, follow-ups, appointments,
+        fallback, turn cap, malformed calls, approve/override/what-if)
+Plan tab in headless Chromium: plan, approve, route view; no JS errors; audit line written
 ```

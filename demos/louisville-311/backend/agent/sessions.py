@@ -25,6 +25,8 @@ import time
 from collections import OrderedDict
 
 from backend.agent import rules, score, triage
+from backend.agent.plan import PlanRun, next_workday, partner_packets, pool_for
+from backend.agent.planner import Planner, template_briefings
 from backend.agent.session import Cancelled, Session
 from backend.agent.world import WorkItem
 from backend.lane import Lane, gated
@@ -34,6 +36,7 @@ logger = logging.getLogger("louisville-311.sessions")
 
 MAX_SESSIONS = 5
 REVIEW_COUNTDOWN_S = 12.0     # hands-free: time a person has to take over an item
+APPROVAL_COUNTDOWN_S = 20.0   # hands-free: time before a submitted plan is approved
 PACE_S = 0.12                 # rules-only items: a beat apart, so the queue visibly fills
 HANDOFF_WINDOW_DAYS = 3       # replay: the simulated work-order queue for hand-off types
 
@@ -315,3 +318,216 @@ class SessionManager:
         s.score = score.compute(s)
         s.events.emit("score", score=s.score)
         return out
+
+
+    # -- planning (2C) -------------------------------------------------------------------
+
+    def plan_date(self, s: Session) -> dt.date:
+        return next_workday(s.day or self.world.store.as_of)
+
+    def programs(self, s: Session) -> dict:
+        """Every crew program with its open work, plus partners and outreach."""
+        out = []
+        latest = {}
+        for p in s.plans.values():
+            latest[p.program] = p
+        for pid, cfg in self.crews.programs.items():
+            pool = pool_for(s.items, pid)
+            d = self.plan_date(s)
+            out.append({"program": pid, "name": cfg["name"], "crews": cfg["crews"], "crew_label": cfg["crew_label"],
+                        "open": len(pool), "p1": sum(1 for it in pool if it.priority == "P1"),
+                        "due": sum(1 for it in pool if it.due and it.due <= d),
+                        "unlocated": sum(1 for it in pool if it.lat is None),
+                        "modes": sorted({it.mode for it in pool if it.mode}),
+                        "plan": latest[pid].summary() if pid in latest else None})
+        out.sort(key=lambda x: (-x["p1"], -x["due"], -x["open"]))
+        outreach = [it.public() for it in s.items.values() if it.program == "outreach" and it.state in ("routed", "review")]
+        return {"plan_date": self.plan_date(s).isoformat(), "programs": out,
+                "partners": partner_packets(s.items, self.plan_date(s)), "outreach": outreach[:50],
+                "outreach_total": len(outreach), "simulated_crews": True}
+
+    def _new_plan(self, s: Session, program: str, extra_crews: int = 0, extra_minutes: int = 0) -> PlanRun:
+        if program not in self.crews.programs:
+            raise ValueError(f"no crew program {program!r}")
+        crews = self.crews.crews_for(program, extra_crews=extra_crews, extra_minutes=extra_minutes)
+        plan = PlanRun(program=program, plan_date=self.plan_date(s), pins=s.pins, crews=crews,
+                       extra_crews=extra_crews, extra_minutes=extra_minutes)
+        plan.load(pool_for(s.items, program), self.crews)
+        return plan
+
+    def start_plan(self, s: Session, program: str, *, extra_crews: int = 0, extra_minutes: int = 0,
+                   priority: int = Lane.PLAN_CLICKED) -> PlanRun:
+        if s.status in ("loading", "running", "paused"):
+            raise ValueError("finish triaging the day before planning it")
+        plan = self._new_plan(s, program, extra_crews, extra_minutes)
+        s.plans[plan.id] = plan
+        s.events.emit("plan_started", pid=plan.id, program=program, name=self.crews.program_name(program),
+                      plan_date=plan.plan_date.isoformat(), crews=len(plan.crews), pool=len(plan.items))
+        self.tasks[plan.id] = asyncio.create_task(self._run_plan(s, plan, priority))
+        return plan
+
+    def plan_all(self, s: Session) -> list[str]:
+        if s.status in ("loading", "running", "paused"):
+            raise ValueError("finish triaging the day before planning it")
+        order = [p["program"] for p in self.programs(s)["programs"] if p["open"]]
+        plans = []
+        for program in order:
+            plan = self._new_plan(s, program)
+            s.plans[plan.id] = plan
+            s.events.emit("plan_started", pid=plan.id, program=program, name=self.crews.program_name(program),
+                          plan_date=plan.plan_date.isoformat(), crews=len(plan.crews), pool=len(plan.items), queued=True)
+            plans.append(plan)
+
+        async def run_all():
+            for plan in plans:
+                await self._run_plan(s, plan, Lane.BACKGROUND)
+        self.tasks["all-" + s.id] = asyncio.create_task(run_all())
+        return [p.id for p in plans]
+
+    async def _run_plan(self, s: Session, plan: PlanRun, priority: int) -> None:
+        cfg = self.crews.programs[plan.program]
+        planner = Planner(s, plan, gated(self.chat, self.lane, priority), crews_label=cfg["crew_label"],
+                          program_name=cfg["name"])
+        t0 = time.time()
+        try:
+            await planner.run()
+        except (Cancelled, asyncio.CancelledError):
+            plan.status = "cancelled"
+            s.events.emit("plan_finished", pid=plan.id, status="cancelled")
+            return
+        except Exception as e:  # noqa: BLE001
+            logger.exception("plan %s failed", plan.id)
+            plan.status = "failed"
+            s.events.emit("run_error", pid=plan.id, error=str(e))
+            return
+        plan.seconds = round(time.time() - t0, 1)
+        s.events.emit("plan_ready", pid=plan.id, summary=plan.summary(), seconds=plan.seconds)
+        self._approval_requested(s, plan)
+
+    def _approval_requested(self, s: Session, plan: PlanRun) -> None:
+        s.events.emit("approval_requested", pid=plan.id, countdown_s=APPROVAL_COUNTDOWN_S if s.hands_free else None)
+        if s.hands_free:
+            async def countdown():
+                await asyncio.sleep(APPROVAL_COUNTDOWN_S)
+                if plan.status == "awaiting_approval":
+                    self.decide_plan(s, plan.id, {"action": "approve"}, by="hands-free")
+            s.review_timers["plan-" + plan.id] = asyncio.create_task(countdown())
+
+    def decide_plan(self, s: Session, pid: str, decision: dict, *, by: str = "supervisor") -> dict:
+        plan = s.plans.get(pid)
+        if plan is None:
+            raise ValueError("no such plan")
+        if plan.status != "awaiting_approval":
+            raise ValueError(f"plan is {plan.status}, not awaiting approval")
+        t = s.review_timers.pop("plan-" + pid, None)
+        if t:
+            t.cancel()
+        action = decision.get("action")
+        if action == "approve":
+            self._apply(s, plan)
+            plan.status, plan.decision = "approved", {"action": "approve", "by": by}
+        elif action == "override":
+            adj = decision.get("adjust") or {}
+            self._override(s, plan, adj)
+            plan.decision = {"action": "override", "by": by, "adjust": adj}
+            s.events.emit("plan_ready", pid=plan.id, summary=plan.summary(), seconds=0, overridden=True)
+            self._approval_requested(s, plan)
+        elif action == "send_back":
+            if plan.sendbacks >= 2:
+                raise ValueError("sent back twice already: approve, override or start a new plan")
+            plan.sendbacks += 1
+            plan.note = str(decision.get("note") or "Please try again.")[:300]
+            plan.status, plan.decision = "planning", {"action": "send_back", "by": by, "note": plan.note}
+            plan.solved_v = plan.baseline_v = plan.briefing_v = -1
+            self.tasks[plan.id] = asyncio.create_task(self._run_plan(s, plan, Lane.PLAN_CLICKED))
+        else:
+            raise ValueError("action must be approve, override or send_back")
+        self.audit.write("plan_decision", session=s.id, pid=pid, program=plan.program,
+                         plan_date=plan.plan_date.isoformat(), decision=plan.decision,
+                         playbook_version=s.pins.version, metrics=plan.metrics)
+        s.events.emit("plan_decided", pid=pid, decision=plan.decision, summary=plan.summary())
+        return plan.summary()
+
+    def _override(self, s: Session, plan: PlanRun, adj: dict) -> None:
+        """A supervisor's changes: no model -- apply, re-solve, re-compare,
+        and regenerate the briefings from the template (labelled)."""
+        crews = {c.id for c in plan.crews}
+        for d in adj.get("defer", []):
+            plan.deferred[d["ref"]] = d.get("reason") or "deferred by the supervisor"
+        for lk in adj.get("lock", []):
+            if lk.get("crew") in crews:
+                plan.locks[lk["ref"]] = lk["crew"]
+        for e in adj.get("escalate", []):
+            plan.escalated[e["ref"]] = {"to": e.get("to", "duty supervisor"), "reason": e.get("reason", "supervisor")}
+        for o in adj.get("overtime", []):
+            if o.get("crew") in crews:
+                plan.overtime[o["crew"]] = {"minutes": max(0, min(120, int(o.get("minutes", 0)))),
+                                            "reason": o.get("reason", "supervisor")}
+        for h in adj.get("unsweep", []):
+            plan.swept.discard(h)
+        for h in adj.get("sweep", []):
+            plan.swept.add(h)
+        plan.rebuild()
+        plan.solve(deterministic=True)
+        plan.compare_baseline()
+        plan.briefings = template_briefings(plan, self.crews.programs[plan.program]["crew_label"])
+        plan.briefing_v = plan.version
+        plan.status = "awaiting_approval"
+
+    def _apply(self, s: Session, plan: PlanRun) -> None:
+        """Approval commits the plan to the requests themselves."""
+        crew_of = {}
+        for c in plan.crew_view():
+            for st in c["stops"]:
+                for r in st["refs"]:
+                    crew_of[r] = (c["crew"], st["n"], st["arrive"])
+        for ref, it in plan.items.items():
+            if ref in crew_of:
+                it.state = "scheduled"
+                it.reason = (f"{plan.plan_date.isoformat()}: {crew_of[ref][0]} stop {crew_of[ref][1]} "
+                             f"at {crew_of[ref][2]} (SIMULATED crew)")
+            elif ref in plan.booked_later:
+                it.state = "booked"
+                it.reason = f"Appointment booked for {plan.booked_later[ref]}"
+            elif ref in plan.escalated:
+                it.state = "escalated"
+                it.reason = f"Escalated to {plan.escalated[ref]['to']}: {plan.escalated[ref]['reason']}"
+            elif ref in plan.deferred:
+                it.reason = f"Deferred: {plan.deferred[ref]}"
+
+    def send_partners(self, s: Session) -> dict:
+        n = 0
+        for it in s.items.values():
+            if it.program == "partners" and it.state == "routed":
+                it.state = "transferred"
+                it.reason = f"Packet sent to {it.owner} on {self.plan_date(s).isoformat()}; SLA due {it.due}"
+                n += 1
+        self.audit.write("partners_sent", session=s.id, requests=n, plan_date=self.plan_date(s).isoformat())
+        s.events.emit("partners_sent", requests=n)
+        return {"sent": n}
+
+    def whatif(self, s: Session, pid: str, extra_crews: int, extra_minutes: int) -> dict:
+        """Re-solve a copy with different crews, holding every decision fixed.
+        Deterministic, no model, nothing saved."""
+        base = s.plans.get(pid)
+        if base is None:
+            raise ValueError("no such plan")
+        if base.metrics is None:
+            raise ValueError("the plan has not been solved yet")
+        # Deltas are relative to THIS plan's crews ("+1" = one more than it has).
+        total_crews, total_minutes = base.extra_crews + extra_crews, base.extra_minutes + extra_minutes
+        clone = self._new_plan(s, base.program, total_crews, total_minutes)
+        clone.swept = {h for h in base.swept if h in {x["id"] for x in clone.hotspots}}
+        clone.deferred, clone.defer_rules = dict(base.deferred), list(base.defer_rules)
+        crew_ids = {c.id for c in clone.crews}
+        clone.escalated = dict(base.escalated)
+        clone.locks = {j: c for j, c in base.locks.items() if c in crew_ids}
+        clone.overtime = {c: v for c, v in base.overtime.items() if c in crew_ids}
+        clone.rebuild()
+        t0 = time.time()
+        clone.solve(deterministic=True)
+        clone.compare_baseline()
+        return {"current": base.metrics, "current_crews": len(base.crews), "what_if": clone.metrics,
+                "what_if_crews": len(clone.crews), "extra_crews": extra_crews, "extra_minutes": extra_minutes,
+                "replan_extra_crews": total_crews, "replan_extra_minutes": total_minutes,
+                "fifo_what_if": clone.baseline, "seconds": round(time.time() - t0, 2)}

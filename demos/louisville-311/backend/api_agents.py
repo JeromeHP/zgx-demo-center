@@ -201,3 +201,57 @@ async def session_review(request: Request, sid: str):
 @router.get("/sessions/{sid}/score")
 async def session_score(request: Request, sid: str):
     return _session(request, sid).score
+
+
+# -- planning ---------------------------------------------------------------------------
+
+@router.get("/sessions/{sid}/programs")
+async def session_programs(request: Request, sid: str):
+    return _mgr(request).programs(_session(request, sid))
+
+
+@router.post("/sessions/{sid}/plans")
+async def start_plan(request: Request, sid: str):
+    body = await request.json()
+    s, mgr = _session(request, sid), _mgr(request)
+    try:
+        if body.get("program") == "all":
+            return {"plans": mgr.plan_all(s)}
+        plan = mgr.start_plan(s, str(body.get("program", "")), extra_crews=int(body.get("extra_crews", 0)),
+                              extra_minutes=int(body.get("extra_minutes", 0)))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"plans": [plan.id]}
+
+
+@router.get("/sessions/{sid}/plans/{pid}")
+async def plan_detail(request: Request, sid: str, pid: str):
+    plan = _session(request, sid).plans.get(pid)
+    if plan is None:
+        raise HTTPException(404, "no such plan")
+    return plan.detail()
+
+
+@router.post("/sessions/{sid}/plans/{pid}/decision")
+async def plan_decision(request: Request, sid: str, pid: str):
+    body = await request.json()
+    try:
+        return _mgr(request).decide_plan(_session(request, sid), pid, body)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.post("/sessions/{sid}/plans/{pid}/whatif")
+async def plan_whatif(request: Request, sid: str, pid: str):
+    body = await request.json()
+    try:
+        extra_crews = max(-10, min(10, int(body.get("extra_crews", 0))))
+        extra_minutes = max(-240, min(240, int(body.get("extra_minutes", 0))))
+        return _mgr(request).whatif(_session(request, sid), pid, extra_crews, extra_minutes)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.post("/sessions/{sid}/partners/send")
+async def partners_send(request: Request, sid: str):
+    return _mgr(request).send_partners(_session(request, sid))

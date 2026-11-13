@@ -1,22 +1,29 @@
 # Louisville 311 Service Desk
 
-Louisville Metro's own 311 service requests — **182,489 requests for 2025**, 55 request types,
-from the city's open-data FeatureServer — on an offline street map, with a research chatbot
-that answers plain-English questions by writing SQL on a local LLM. Demo Center port **8099**.
+Louisville Metro's own 311 service requests — **2025 and 2026, about 350,000 requests, 55
+request types**, from the city's open-data FeatureServer — worked by local AI agents on an offline
+street map. Demo Center port **8099**. Four tabs:
 
-This is **phase 1** of a larger demo (see `PROGRESS.md`): dispatcher triage agents,
-simulated-crew scheduling, a citizen assistant and the live 2026 feed build on this base.
+- **Dispatch — the triage agent.** Replay a real day: requests arrive in the city's own order (on a
+  simulated clock; the source has dates only). The agent classifies each one from its description,
+  **blind** to the type the city filed (then scored against it, as agreement, not accuracy), sets a
+  priority above the playbook's hazard-phrase floor, checks nearby open requests for duplicates and
+  routes it by the playbook. A person reviews what changes who does the work, every P1 and every
+  sensitive case; hands-free mode gives each a countdown and a fail-safe decision.
+- **Plan — a planner agent per crew program.** Every request type has a playbook (owner, mode, SLA,
+  on-site time, hazard phrases). OR-Tools drafts tomorrow's routes for the program's SIMULATED
+  crews; the agent handles the exceptions — hotspot sweeps, P1s (overtime, locks, escalation),
+  deferrals with reasons — and briefs each crew. Inspections book follow-ups, large-item pickups
+  fill appointment slots, partner work becomes packets. A gate refuses an incomplete plan; the plan
+  is shown against first-come-first-served on the same crews; a supervisor approves, overrides or
+  sends it back. What-if re-solves with more crews or longer shifts in seconds.
+- **Playbooks** — every type's rules and its real history, editable by a supervisor (saved to the
+  untracked `runtime/`; every run pins the version it used).
+- **Research** — plain-English questions become checked SQL over the record, with the map filtered
+  to the answer (Phase 1, below).
 
-- **Zoomed out:** requests aggregate into H3 hexes coloured by count; **3D** extrudes them.
-- **Zoomed in** (zoom ≥ 14.2, or sooner when a filter leaves ≤ 8,000 requests in view): every
-  request is a point, **open** (orange) or **closed** (blue). Click one for its record.
-- **Timeline:** requests per week, a draggable range, ▶ to play the year week by week.
-- **Ask the 311 record:** a question becomes DuckDB SQL (qwen3.6:35b via host Ollama). The SQL
-  is checked, run, and shown; the map filters to the requests it selected; a briefing is
-  written **from the result table only**.
-
-Everything is served from the container — libraries, basemap, fonts — so once installed the
-demo needs no internet.
+The city publishes no crew, shift or work-order data: crews and depots are simulated and say so
+everywhere. Everything else is the city's record. Measured numbers are in `PROGRESS.md`.
 
 ## How a question is answered
 
@@ -51,7 +58,8 @@ so the SQL avoids them and the briefing states them:
 ## The data
 
 `config/sources.yaml` lists every Louisville 311 layer from 2010 to 2026 (18 layers, about
-2.4M rows, five schema eras). Phase 1 enables 2025; Phase 3 adds the other eras.
+2.4M rows, five schema eras). 2025 (the replay year) and 2026 (the live backlog) are enabled;
+Phase 3 adds the older eras.
 
 `backend/build/fetch.py` pages each layer from ArcGIS (1000 rows a query): every ObjectId in one
 call, cut into 1000-id range queries, each of which must come back complete. 2025 fetches in

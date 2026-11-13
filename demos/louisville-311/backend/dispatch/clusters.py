@@ -48,9 +48,14 @@ def find(jobs: list[Job], min_size: int = 3, radius_m: int = 200) -> list[dict]:
         taken.update(o.id for o in near)
         lat = sum(o.lat for o in near) / len(near)
         lon = sum(o.lon for o in near) / len(near)
-        out.append({"id": f"HS-{cell_of[seed.id][-6:]}-{seed.type[:3].upper()}", "type": seed.type, "n": len(near),
-                    "lat": lat, "lon": lon, "members": sorted(o.id for o in near)})
-    return sorted(out, key=lambda c: (-c["n"], c["id"]))
+        out.append({"type": seed.type, "n": len(near), "lat": lat, "lon": lon, "members": sorted(o.id for o in near)})
+    out.sort(key=lambda c: (-c["n"], c["members"][0]))
+    # Ids are positional and unique. (Not the H3 cell: at res 9 the last hex
+    # digits are padding, so a suffix of the cell id collides -- and two
+    # sweep stops with one id silently lose one cluster's requests.)
+    for k, c in enumerate(out):
+        c["id"] = f"HS{k + 1:03d}-{''.join(w[0] for w in c['type'].split())[:3].upper()}"
+    return out
 
 
 def merge(jobs: list[Job], cluster: dict) -> list[Job]:

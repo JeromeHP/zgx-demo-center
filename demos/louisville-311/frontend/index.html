@@ -281,6 +281,35 @@
   .by { font-size: 10px; color: var(--text-2); text-transform: uppercase; letter-spacing: .05em; }
   .empty { color: var(--text-2); font-size: 12px; padding: 14px 4px; line-height: 1.5; }
 
+  /* ---------- plan ---------- */
+  .prog { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 10px; border: 1px solid var(--border);
+    border-radius: 8px; margin: 6px 0; background: var(--bg-2); cursor: pointer; }
+  .prog.sel { border-color: var(--hp-blue-light); box-shadow: 0 0 0 1px var(--hp-blue-light) inset; }
+  .prog .nm { font-weight: 650; font-size: 12.5px; }
+  .prog .st { font-size: 11px; color: var(--text-2); grid-column: 1 / -1; }
+  .prog .btn { padding: 3px 9px; font-size: 11.5px; }
+  .chipst { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-strong); margin-left: 4px; }
+  .chipst.wait { border-color: #f2c46d; color: #f2c46d; } .chipst.ok { border-color: var(--ok); color: var(--ok); }
+  .chipst.run { border-color: var(--hp-blue-light); color: #9ec5f4; } .chipst.fp { border-color: var(--text-2); }
+  #timeline-cards .step { border-left: 2px solid var(--border-strong); padding: 3px 0 5px 9px; margin: 3px 0; font-size: 11.5px; }
+  #timeline-cards .step.warn { border-left-color: #f2c46d; } #timeline-cards .step.agent { border-left-color: var(--hp-blue-light); }
+  #timeline-cards .step .t { color: var(--text-0); font-weight: 600; } #timeline-cards .step .s { color: var(--text-1); }
+  #timeline-cards .think { color: var(--text-2); font-style: italic; white-space: pre-wrap; max-height: 70px; overflow: hidden; }
+  #plan-panel { position: absolute; z-index: 5; top: 12px; right: 12px; bottom: 12px; width: 410px; overflow-y: auto;
+    background: rgba(19,24,32,.96); border: 1px solid var(--border-strong); border-radius: 8px; padding: 12px 14px; display: none; }
+  body.plan-on #plan-panel { display: block; } body.plan-on #legend { right: 434px; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; margin: 6px 0; }
+  table.cmp th, table.cmp td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: right; }
+  table.cmp th:first-child, table.cmp td:first-child { text-align: left; color: var(--text-2); }
+  table.cmp td.win { color: var(--ok); font-weight: 650; }
+  .crew { border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px; margin: 6px 0; cursor: pointer; background: var(--bg-2); }
+  .crew.sel { border-color: #d95926; }
+  .crew .h { display: flex; justify-content: space-between; font-size: 12px; font-weight: 650; }
+  .crew .b { font-size: 11.5px; color: var(--text-1); margin-top: 3px; line-height: 1.4; }
+  .wi { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; margin: 6px 0; }
+  .wi input { width: 56px; background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px 6px; }
+  .h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); font-weight: 600; margin: 12px 0 4px; }
+
   @media (max-width: 1000px) {
     :root { --panel-w: 300px; }
     #stats { min-width: 150px; }
@@ -292,6 +321,7 @@
   <aside id="panel">
     <nav id="tabs" role="tablist">
       <button type="button" data-tab="dispatch" role="tab">Dispatch</button>
+      <button type="button" data-tab="plan" role="tab">Plan</button>
       <button type="button" data-tab="research" class="on" role="tab">Research</button>
       <button type="button" data-tab="playbooks" role="tab">Playbooks</button>
     </nav>
@@ -344,6 +374,18 @@
       <div class="lanes" id="d-lanes"></div>
       <div class="scroll" id="cards"></div>
     </div>
+    <div class="tabpane" id="tab-plan" hidden>
+      <div class="sect">
+        <h2>Plan &amp; schedule <span class="sim">SIMULATED CREWS</span></h2>
+        <p class="lede" id="p-lede">Start a session in Dispatch first (a replayed day or the live backlog).</p>
+        <div style="display:flex;gap:6px;align-items:center"><button class="btn primary" id="p-all" type="button" disabled>Plan every program</button><span class="meta" id="p-status"></span></div>
+      </div>
+      <div class="scroll" style="padding:4px 12px 14px">
+        <div id="p-programs"></div>
+        <div class="h3" id="p-tl-h" hidden>Agent timeline</div>
+        <div id="timeline-cards"></div>
+      </div>
+    </div>
     <div class="tabpane" id="tab-playbooks" hidden>
       <div class="sect scroll">
         <h2>How each request type is handled</h2>
@@ -369,6 +411,7 @@
     <button class="btn" id="btn-downtown" type="button">Downtown</button>
   </div>
   <div id="legend" class="overlay"></div>
+  <div id="plan-panel"></div>
   <div id="notice" class="overlay"></div>
   <div id="basemap-warn" class="overlay">Basemap not installed — requests are drawn without a map underneath. Re-run Install to fetch it.</div>
   <div id="detail" class="overlay"><button class="x" id="detail-x" type="button">✕</button><div id="detail-body"></div></div>

@@ -44,7 +44,8 @@ programs:
     crews: 4
     depots: [W, C, E, S]
     appointments:
-      slots_per_zone_day: 45   # Large Item Appointment capacity per zone per day
+      slots_per_zone_day: 15   # Large Item Appointment slots per zone per day (60/day over 4 zones;
+                               # the city averaged ~75 a day in 2025-26)
       lead_days: 2             # earliest slot after the request
       days: [Mon, Tue, Wed, Thu, Fri]
   code_enforcement:
