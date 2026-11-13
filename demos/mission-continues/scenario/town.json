@@ -5,11 +5,14 @@
   "start_min": 2,
   "speed": 70,
   "pacing": {
-    "_comment": "rate_* are simulated minutes per real second.",
+    "_comment": "rate_* are simulated minutes per real second. idle_loop_s: with nobody at the booth, the mission restarts after waiting this long at the decision point. abandoned_reset_s: mid-decision or after the outcome, it restarts after this long with no touch.",
     "rate_underway": 0.06,
     "rate_executing": 2.0,
     "consequence_pause_ms": 1100,
-    "trace_fade_ms": 2500
+    "trace_fade_ms": 2500,
+    "outcome_delay_ms": 3500,
+    "idle_loop_s": 25,
+    "abandoned_reset_s": 180
   },
   "nodes": {
     "D":   [380, 430], "J2": [380, 150], "MBw": [720, 150], "MBe": [840, 150], "NS": [1080, 110],
@@ -35,7 +38,7 @@
   ],
   "chips": [
     {"id": "medical", "label": "North houses medical patients",
-     "fact": "North Shelter houses medical patients who depend on this delivery; a late arrival puts them at risk."},
+     "fact": "North Shelter houses medical patients who depend on this delivery. Any late arrival at North puts them at risk, so lateness at North is not acceptable."},
     {"id": "storm",   "label": "Second storm cell in 2 h",
      "fact": "A second storm cell is forecast to arrive in 2 h, which may cause another disruption needing a spare truck."}
   ],

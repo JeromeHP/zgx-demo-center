@@ -50,14 +50,24 @@ with `think: false`, temperature 0, `num_batch 256`, and a JSON schema whose
 - the commander's intent
 - the selected situation reports (the chips)
 
-It receives no coordinates or routes. The schema asks for `reason` *before*
-`candidate_id`. With the ID first, the model committed before reasoning and picked
-whichever candidate was listed first, every time.
+It receives no coordinates or routes.
+
+**The schema's field order is deliberate.** The model writes, in this order:
+1. an `assessment` of every candidate: which hard constraint from the intent or
+   reports it breaks, and whether it is acceptable
+2. its `reason`
+3. only then its `candidate_id`
+
+When the ID came first, the model committed before reasoning and picked whichever
+candidate was listed first, every time.
 
 **Validation before display** (`Advisor.validate`):
 - the JSON parses and has exactly the expected fields
 - the revision matches
 - the candidate is one that was offered
+- the assessment covers each candidate exactly once, and **the pick is one the model
+  itself marked acceptable**. This checks consistency, not the answer; the model still
+  decides what the plain-language reports rule out.
 - the prose is at most 60 words
 - **every number in the prose, digits or spelled out, is one the model was given**
 
@@ -83,12 +93,12 @@ screen. It shows:
 
 | | |
 |---|---|
-| Recommendation, warm | 0.9–1.5 s end to end (~640 prompt / ~70 output tokens, ~95 tok/s decode) |
+| Recommendation, warm | median 1.78 s, p95 1.96 s, max 2.07 s over 640 calls (~95 tok/s decode; the per-candidate assessment roughly doubles the output) |
 | Cold model load | 7.6–8+ s. Can exceed the 8 s timeout, which is why the closure warm-up exists. |
 | Model evicted → close bridge → pick intent 10 s later | loaded in time, answer from the model in 1.3 s |
 | Model evicted → recommendation requested at once | labelled fallback at 8.0 s; the next request came from the model in 1.2 s |
 
-All eight intent × chip combinations, validated, at temperature 0:
+What the booth story needs:
 
 | Intent | Situation | Pick |
 |---|---|---|
@@ -96,7 +106,58 @@ All eight intent × chip combinations, validated, at temperature 0:
 | Preserve | none | Detour |
 | Preserve | medical | **Reserve** (the chip flips the pick) |
 | Preserve | storm | Detour |
-| Preserve | medical + storm | Detour: the storm risk outweighs. A judgment worth discussing at the booth. |
+| Preserve | medical + storm | Reserve. "Not acceptable" is a hard constraint; a possible storm is a preference. |
+
+**Check it on the device:** `scripts/advisor_check.py` (`--full` sweeps 640 calls) runs
+every combination across the closure window and across revision numbers. Run it after
+any change to the prompt, the intents or chips, Ollama, or the model.
+
+Why it sweeps: a temperature-0 model is not stable at a decision boundary. The first
+medical report said lateness "puts them at risk", and preserve + medical then chose
+the reserve 60/60 times in a coarse sweep. It still chose the detour *every time* at
+revision 7 with one particular closure time; the revision number alone tipped it.
+Medical + storm also failed once when the calls ran in a different order, with a
+reason that contradicted its own choice.
+
+Three fixes. None of them hardcodes an answer:
+- The medical report now says lateness at North is not acceptable.
+- The prompt says how to rank a hard constraint against a preference.
+- **The per-candidate assessment and its consistency check.** After the first two
+  fixes, a 640-call sweep still had medical + storm choose the detour 20/80 times. The
+  reasons showed why: "North lateness is unacceptable; detour avoids this risk". The
+  model had misread the late plan as on time. Judging each candidate with its facts in
+  front of it fixed that. Result of the full sweep: **640/640 as expected, no fallbacks**
+  (2026-11-13).
+
+## At the booth
+
+- **One obvious action per stage.** A one-line hint says what to do, and disappears once
+  it has been acted on. Apply appears only once there is a plan to apply.
+- **Outcome after motion.** Approving shows "Plan approved" while the revised mission
+  moves for `outcome_delay_ms` (3.5 s), then the summary appears. Each shelter is marked
+  on the map when its kits arrive.
+- **Attract loop.** With nobody at the booth, the scene waits at the decision point for
+  `idle_loop_s` (25 s), then the mission restarts, so a passer-by sees motion. A
+  mission abandoned mid-decision or after the outcome restarts after `abandoned_reset_s`
+  (3 min) with no touch: long enough never to cut off a presenter mid-conversation.
+- **Presenter controls.** `R` on the booth page resets the mission. `/presenter`, on a
+  laptop, shows diagnostics and also has a Reset button.
+- **Screen sizes.** Built for 1920×1080. On a 1366×768 laptop the panel scrolls, the
+  recommendation is scrolled into view, and the action button is pinned so it can never
+  be pushed off screen.
+
+Pacing, from the scenario values. A visitor who reads at a normal pace finishes in
+about a minute of interaction, leaving the rest of the spec's two minutes for the
+closing question.
+
+| Stage | Time |
+|---|---|
+| Mission underway, until the visitor closes the bridge | visitor-paced. The scene holds at the decision point after ~29 s. |
+| Consequence shown before the choices | 1.1 s |
+| Compare plans, pick an intent | visitor-paced |
+| Recommendation | ~1 s |
+| Plan approved → outcome summary | 3.5 s |
+| Revised mission completes | ~10 s (reserve) / ~13 s (detour) |
 
 ## Network status
 
@@ -146,7 +207,7 @@ it is installed.
 | 1 Storyboard | done |
 | 2 Deterministic simulation and suite wiring | done. 2026-11-13: installed and launched on the ZGX Nano through the Demo Center API. |
 | 3 Local AI | done. Advisor, validation, labelled fallback, network probe, presenter view. Clicked through end to end on the device over the Chrome DevTools Protocol, with no console errors. |
-| 4 Booth polish | — |
+| 4 Booth polish | done: hints, pacing, attract loop, laptop layout, shelter marks, advisor robustness. **Still needs a person to judge readability from booth distance on a real monitor.** |
 | 5 Device rehearsal (unplugged, latency, 20 cycles, recording) | — |
 
 Tests:

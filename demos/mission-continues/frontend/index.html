@@ -69,11 +69,18 @@ button { font: inherit; color: inherit; }
 .clock .paused { color: var(--late); font-weight: 700; }
 
 /* ── Main: map 75 / panel 25 ────────────────────── */
-.main { display: grid; grid-template-columns: 3fr 1fr; min-height: 0; }
+.main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(380px, 1fr); min-height: 0; }
 .mapwrap { position: relative; min-height: 0; padding: 10px; }
 svg#map { width: 100%; height: 100%; display: block; }
-.panel { background: var(--panel); border-left: 1px solid var(--line); padding: 20px 22px;
-  display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: hidden; }
+/* The panel's content scrolls; the action button never does, so it can never
+   be pushed off a short (laptop) screen. */
+.panel { background: var(--panel); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; min-height: 0; }
+.pbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px 22px 8px;
+  display: flex; flex-direction: column; gap: 16px; }
+.actions { flex: 0 0 auto; padding: 10px 22px 18px; border-top: 1px solid transparent; }
+.panel.scrolls .actions { border-top-color: var(--line); }
+.hint { margin: 8px 0 0; color: var(--dim); font-size: clamp(14px, 0.9vw, 17px); }
 
 .step { opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; display: none; }
 .step.show { display: block; }
@@ -95,7 +102,7 @@ svg#map { width: 100%; height: 100%; display: block; }
 .card { text-align: left; width: 100%; padding: 12px 14px; border-radius: 12px; cursor: pointer;
   background: var(--panel-2); border: 2px solid var(--line); position: relative; min-height: 64px; }
 .card .c-title { font-size: clamp(16px, 1.1vw, 20px); font-weight: 700; display: flex; align-items: center; gap: 8px; }
-.card .c-sub { font-size: 14px; color: var(--dim); margin-top: 4px; }
+.card .c-sub { font-size: clamp(14px, 0.9vw, 17px); color: var(--dim); margin-top: 4px; }
 .card .swatch { width: 26px; height: 0; border-top: 4px dashed; flex: 0 0 auto; }
 .card.sel { border-color: var(--fg); background: #1d2a40; }
 .card .rec { display: none; position: absolute; top: -10px; right: 12px; font-size: 11px; font-weight: 800;
@@ -132,7 +139,25 @@ svg#map { width: 100%; height: 100%; display: block; }
   color: var(--late); margin-bottom: 6px; }
 .outcome .kind.final { color: var(--ok); }
 .ask { margin-top: 14px; font-size: clamp(18px, 1.25vw, 24px); font-weight: 650; }
-.panel .spacer { flex: 1; }
+.shelter-tag { font-size: 18px; font-weight: 800; paint-order: stroke; stroke: var(--land); stroke-width: 6px; }
+
+/* Short screens (a 1366×768 laptop): same layout, tighter. */
+@media (max-height: 860px) {
+  .mission { padding: 8px 22px; gap: 6px 22px; }
+  .mission h1 { font-size: 24px; }
+  .badge { padding: 5px 12px; min-width: 260px; }
+  .badge .b-val { font-size: 15px; }
+  .clock .t { font-size: 20px; }
+  .pbody { padding: 12px 16px 6px; gap: 10px; }
+  .actions { padding: 8px 16px 12px; }
+  .card { padding: 8px 12px; min-height: 0; }
+  .intent { min-height: 44px; padding: 8px; font-size: 14px; }
+  .chip { min-height: 34px; padding: 5px 10px; font-size: 13px; }
+  .chips { margin-top: 6px; } .chips-label { margin-top: 8px; }
+  .primary { min-height: 52px; padding: 12px; }
+  .ai { padding: 10px 12px; }
+  .lead { font-size: 17px; }
+}
 
 /* ── Demo footer (inside the content area, above the chrome footer) ─── */
 .foot { display: flex; align-items: center; gap: 22px; padding: 8px 20px; border-top: 1px solid var(--line);
@@ -177,10 +202,12 @@ svg#map { width: 100%; height: 100%; display: block; }
     <div class="mapwrap"><svg id="map" viewBox="200 28 1260 728" preserveAspectRatio="xMidYMid meet" aria-label="Town map"></svg></div>
 
     <aside class="panel" id="panel">
+      <div class="pbody" id="pbody">
       <!-- A: mission underway -->
       <section class="step" id="sA">
         <h2>Mission underway</h2>
         <p class="lead">Supplies are moving after a storm. Both deliveries are on schedule.</p>
+        <p class="hint">Try it: close the Mill Bridge and see what happens.</p>
       </section>
       <!-- B: what changed -->
       <section class="step" id="sB">
@@ -190,6 +217,7 @@ svg#map { width: 100%; height: 100%; display: block; }
       <!-- C: responses -->
       <section class="step" id="sC">
         <h2>Choose a response</h2>
+        <p class="hint" id="cHint">Tap a plan to preview it on the map.</p>
         <div class="cards">
           <button class="card" data-cand="detour"><span class="rec">AI PICK</span>
             <div class="c-title"><span class="swatch" style="border-color:var(--t1)"></span>Detour Truck 1</div>
@@ -202,6 +230,7 @@ svg#map { width: 100%; height: 100%; display: block; }
       <!-- D: commander's intent + situation chips -->
       <section class="step" id="sD">
         <h2>Commander's intent</h2>
+        <p class="hint" id="dHint">What matters most? The local AI recommends a plan; you decide.</p>
         <div class="intents" id="intents"></div>
         <div class="chips-label">Situation (optional)</div>
         <div class="chips" id="chips"></div>
@@ -213,6 +242,11 @@ svg#map { width: 100%; height: 100%; display: block; }
           <div id="aiBody"></div>
         </div>
       </section>
+      <!-- F0: plan approved, outcome follows after a few seconds of motion -->
+      <section class="step" id="sF0">
+        <h2>Plan approved</h2>
+        <p class="lead" id="f0Lead">Watch the revised mission.</p>
+      </section>
       <!-- F: outcome -->
       <section class="step outcome" id="sF">
         <h2>Your decision</h2>
@@ -223,9 +257,11 @@ svg#map { width: 100%; height: 100%; display: block; }
         <div class="row"><span>Reserve truck</span><b id="oR">—</b></div>
         <div class="ask">What would change this decision in your environment?</div>
       </section>
-      <div class="spacer"></div>
-      <button class="primary danger" id="btnClose">Close the bridge</button>
-      <button class="primary" id="btnApply" style="display:none" disabled>Apply selected plan</button>
+      </div>
+      <div class="actions">
+        <button class="primary danger" id="btnClose">Close the Mill Bridge</button>
+        <button class="primary" id="btnApply" style="display:none" disabled>Apply selected plan</button>
+      </div>
     </aside>
   </div>
 
@@ -370,6 +406,11 @@ function drawMap() {
     el("path", { d: `M${x-26} ${y+18} V${y-6} L${x} ${y-28} L${x+26} ${y-6} V${y+18} Z`, fill: "#22314a", stroke: "#cbd5e1", "stroke-width": 3 });
     el("text", { x, y: y + sh.label_dy, "text-anchor": "middle", class: "lm-label" }).textContent = sh.label;
   }
+  G.shTag = {};
+  for (const [sid, sh] of Object.entries(SC.shelters)) {
+    const [x, y] = P(sh.node);
+    G.shTag[sid] = el("text", { x, y: sh.label_dy < 0 ? y + 50 : y - 40, "text-anchor": "middle", class: "shelter-tag" });
+  }
   G.veh = {};
   for (const [id, v] of Object.entries(SC.vehicles)) {
     const g = el("g", {});
@@ -401,6 +442,13 @@ function drawVehicles() {
     G.veh[id].setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
   }
   G.depotKits.textContent = `${SNAP.depot_kits} kits in stock`;
+  // Delivered: mark it on the map itself, from the same ETA the badges use.
+  for (const [sid, d] of Object.entries(SNAP.deliveries)) {
+    const tag = G.shTag[sid], done = SNAP.phase !== "decision" && d.eta != null && t >= d.eta - 1e-9;
+    const kits = SC.shelters[sid].needs_kits;
+    tag.textContent = done ? (d.late_min > 0 ? `${kits} kits · late` : `✓ ${kits} kits · on time`) : "";
+    tag.setAttribute("fill", d.late_min > 0 ? "var(--late)" : "var(--ok)");
+  }
 }
 function drawPreview() {
   G.preview.innerHTML = "";
@@ -481,10 +529,23 @@ function setStage(st) {
   UI.stage = st;
   $("btnClose").style.display = st === "A" ? "" : "none";
   $("btnClose").disabled = false;
-  $("btnApply").style.display = "CDE".includes(st) ? "" : "none";
+  // One obvious action per stage: Apply appears once there is a plan to apply.
+  $("btnApply").style.display = "CDE".includes(st) && UI.cand ? "" : "none";
   $("btnApply").disabled = !UI.cand;
-  show({ A: ["sA"], B: ["sB"], C: ["sB", "sC"], D: ["sC", "sD"], E: ["sC", "sD", "sE"], F: ["sF"] }[st]);
+  // A hint has done its job once acted on; hiding it keeps the panel on one screen.
+  $("cHint").style.display = UI.cand ? "none" : "";
+  $("dHint").style.display = UI.intent ? "none" : "";
+  show({ A: ["sA"], B: ["sB"], C: ["sB", "sC"], D: ["sC", "sD"], E: ["sC", "sD", "sE"], F0: ["sF0"], F: ["sF"] }[st]);
   renderCards(); renderBadges(); renderOutcome();
+  requestAnimationFrame(fitPanel);
+}
+function fitPanel() {
+  const b = $("pbody");
+  $("panel").classList.toggle("scrolls", b.scrollHeight > b.clientHeight + 1);
+}
+function revealRec() {
+  // On a short screen the recommendation may land below the fold: bring it in.
+  requestAnimationFrame(() => { fitPanel(); $("sE").scrollIntoView({ block: "nearest", behavior: "smooth" }); });
 }
 function resetUI() {
   Object.assign(UI, { cand: null, intent: null, chips: new Set(), rec: null });
@@ -518,7 +579,16 @@ function adopt(snap) {
       routeLine(remainingPts(old, prev.clock.sim), SC.vehicles[id].color, "trace", G.trace);
       setTimeout(() => G.trace.querySelectorAll("path").forEach(p => p.animate([{ opacity: .28 }, { opacity: 0 }], { duration: 1500, fill: "forwards" })), SC.pacing.trace_fade_ms);
     }
-    G.preview.innerHTML = ""; setStage("F");
+    G.preview.innerHTML = "";
+    if (live === "decision") {
+      // Spec F: let the revised plan move for a few seconds before summarising it.
+      $("f0Lead").textContent = snap.applied === "reserve"
+        ? "The reserve is loading at the depot. Truck 1 heads back with its kits."
+        : "Truck 1 is taking the long way round to North.";
+      setStage("F0");
+      const rev = snap.revision;
+      setTimeout(() => { if (SNAP.revision === rev && UI.stage === "F0") setStage("F"); }, SC.pacing.outcome_delay_ms);
+    } else setStage("F");
   }
   drawRoutes(); drawVehicles(); drawPreview();
 }
@@ -588,11 +658,13 @@ async function requestRec() {
     $("aiWho").textContent = "Local AI recommendation";
     $("aiMeta").textContent = `on this ZGX Nano · ${(r.latency_ms / 1000).toFixed(1)} s`;
     body.innerHTML = `<div class="rtext"><b>${esc(r.recommendation)}</b> ${esc(r.reason)} <span style="color:var(--dim)">Trade-off: ${esc(r.tradeoff)}</span></div>`;
+    revealRec();
   } else {
     $("aiWho").innerHTML = `<span class="fb">Calculated fallback</span>`;
     $("aiMeta").textContent = "rule-based · not AI";
     body.innerHTML = `<div class="notice">${esc(r.notice)}</div>
       <div class="rtext"><b>${esc(r.recommendation)}</b> ${esc(r.reason)} <span style="color:var(--dim)">Trade-off: ${esc(r.tradeoff)}</span></div>`;
+    revealRec();
   }
   setStage("E");
 }
@@ -617,11 +689,33 @@ async function pollStatus() {
   } else { $("netDot").className = ""; $("netStatus").textContent = "External network: not checked"; }
 }
 
+/* ═════════ Attract loop ═════════
+   Nobody at the booth: once the scene has waited at the decision point for
+   idle_loop_s, start the mission again, so a passer-by sees motion rather than
+   a frozen map. Any interaction pauses it. */
+let lastTouch = performance.now(), waitingSince = null;
+for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => { lastTouch = performance.now(); }, true);
+function attract() {
+  // Walked away mid-decision or after the outcome: a much longer timeout, so it
+  // never cuts a presenter off mid-conversation.
+  if (SNAP && SNAP.phase !== "underway" && performance.now() - lastTouch > SC.pacing.abandoned_reset_s * 1000) {
+    lastTouch = performance.now(); resetMission(); return;
+  }
+  if (!SNAP || SNAP.phase !== "underway" || CLK.cap == null || simNow() < CLK.cap - 1e-6) { waitingSince = null; return; }
+  const now = performance.now();
+  waitingSince ??= now;
+  const idle = SC.pacing.idle_loop_s * 1000;
+  if (now - waitingSince > idle && now - lastTouch > idle) { waitingSince = null; resetMission(); }
+}
+// Presenter shortcut: R resets (never captured while a text field has focus; there are none).
+addEventListener("keydown", e => { if ((e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && !e.altKey) resetMission(); });
+
 /* ═════════ Loop ═════════ */
 function tick() {
   if (SNAP) {
     if (CLK.running) { drawRoutes(); renderBadges(); renderOutcome(); }
     drawVehicles();
+    attract();
   }
   requestAnimationFrame(tick);
 }
@@ -646,6 +740,7 @@ function buildIntents() {
   await poll();
   setInterval(poll, 1500);
   pollStatus(); setInterval(pollStatus, 5000);
+  addEventListener("resize", fitPanel);
   requestAnimationFrame(tick);
 })();
 </script>

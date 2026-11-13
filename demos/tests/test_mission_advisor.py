@@ -44,7 +44,10 @@ def ollama(content, *, status=200, raise_exc=None, hook=None, calls=None):
 
 
 def good(m, cid="reserve", **over):
-    out = {"state_revision": m.revision, "reason": "Dispatch the reserve to keep both deliveries on time.",
+    out = {"state_revision": m.revision,
+           "assessment": [{"candidate_id": "detour", "violates": "none", "acceptable": cid == "detour"},
+                          {"candidate_id": "reserve", "violates": "none", "acceptable": cid == "reserve"}],
+           "reason": "Dispatch the reserve to keep both deliveries on time.",
            "tradeoff": "No reserve truck remains available.", "candidate_id": cid,
            "recommendation": "Dispatch the reserve truck."}
     return out | over
@@ -67,9 +70,17 @@ def test_valid_answer_is_presented_as_the_models_and_metered():
     assert body["format"]["properties"]["candidate_id"]["enum"] == ["detour", "reserve"]
 
 
-def test_the_model_reasons_before_it_commits_to_an_id():
+def test_the_model_assesses_and_reasons_before_it_commits_to_an_id():
     props = list(response_schema(["a"])["properties"])
-    assert props.index("reason") < props.index("candidate_id")
+    assert props.index("assessment") < props.index("reason") < props.index("candidate_id")
+
+
+def test_when_no_candidate_is_acceptable_any_offered_one_may_be_chosen():
+    m = decided()
+    none_ok = [{"candidate_id": c, "violates": "x", "acceptable": False} for c in ("detour", "reserve")]
+    r = _bad(m, good(m, cid="detour", assessment=none_ok,
+                     reason="Neither plan meets every constraint; the detour keeps the reserve."))
+    assert r["source"] == "model" and r["candidate"] == "detour"
 
 
 def test_the_prompt_carries_calculated_facts_not_geometry():
@@ -110,6 +121,11 @@ def _bad(m, content, **kw):
     (lambda m: good(m, reason="It arrives 7 minutes early, which keeps both on time."), "unsupported number"),
     (lambda m: good(m, reason="It arrives seven minutes early, which keeps both on time."), "unsupported number"),
     (lambda m: good(m, reason=" ".join(["word"] * 70)), "too long"),
+    # Its own assessment says the reserve is the acceptable plan, but it picks the detour.
+    (lambda m: good(m) | {"candidate_id": "detour"}, "inconsistent"),
+    (lambda m: good(m, assessment=[{"candidate_id": "reserve", "violates": "none", "acceptable": True}]),
+     "exactly once"),
+    (lambda m: good(m, assessment="looks fine"), "malformed"),
 ])
 def test_invalid_output_falls_back_with_a_label(make, why):
     m = decided()

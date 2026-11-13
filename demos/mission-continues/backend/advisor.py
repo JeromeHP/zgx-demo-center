@@ -45,6 +45,10 @@ Rules:
 - candidate_id must be exactly one of the candidate ids given.
 - state_revision must equal the state_revision given.
 - The commander's intent is your primary guide. Situation reports can change what "if possible" or "acceptable" means; when one changes your choice, say so.
+- A situation report that says an outcome is not acceptable is a hard constraint: rule out every candidate that produces it. A possible future need is a preference: weigh it only among candidates that meet the hard constraints.
+- First, assess every candidate: in "violates", name any hard constraint from the intent or situation reports that the candidate's calculated outcome breaks ("none" if it breaks none); "acceptable" is false if it breaks one.
+- Choose an acceptable candidate. If none or several are acceptable, choose the one that best fits the intent and preferences.
+- Your reason must not contradict your assessment or your choice.
 - Use only numbers and times that appear in the input, written exactly as given. Never calculate or estimate a new number.
 - Each candidate states whether it keeps all deliveries on time and whether the reserve truck stays available. These are calculated facts; rely on them, do not re-derive them.
 - reason: one sentence, at most 25 words, naming the chosen action and connecting it to the intent and situation.
@@ -57,17 +61,31 @@ Rules:
 def response_schema(candidate_ids: list[str]) -> dict:
     return {
         "type": "object",
-        # Order matters: the model writes its reason BEFORE it commits to an id,
-        # so the choice follows the reasoning instead of being made first. With
-        # candidate_id first it picked whichever candidate was listed first.
+        # Order matters: the model judges every candidate, then writes its
+        # reason, and only then commits to an id, so the choice follows the
+        # reasoning. With candidate_id first it picked whichever candidate was
+        # listed first; without the per-candidate assessment it sometimes
+        # misread a late plan as on time when two reports pulled opposite ways.
         "properties": {
             "state_revision": {"type": "integer"},
+            "assessment": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "candidate_id": {"type": "string", "enum": candidate_ids},
+                        "violates": {"type": "string"},
+                        "acceptable": {"type": "boolean"},
+                    },
+                    "required": ["candidate_id", "violates", "acceptable"],
+                },
+            },
             "reason": {"type": "string"},
             "tradeoff": {"type": "string"},
             "candidate_id": {"type": "string", "enum": candidate_ids},
             "recommendation": {"type": "string"},
         },
-        "required": ["state_revision", "reason", "tradeoff", "candidate_id", "recommendation"],
+        "required": ["state_revision", "assessment", "reason", "tradeoff", "candidate_id", "recommendation"],
     }
 
 
@@ -163,16 +181,29 @@ class Advisor:
             raise ValueError("output is not valid JSON")
         if not isinstance(out, dict):
             raise ValueError("output is not a JSON object")
-        need = {"state_revision", "candidate_id", "recommendation", "reason", "tradeoff"}
+        need = {"state_revision", "assessment", "candidate_id", "recommendation", "reason", "tradeoff"}
         if set(out) != need:
             raise ValueError(f"fields {sorted(out)} != {sorted(need)}")
-        if not all(isinstance(out[k], str) and out[k].strip() for k in need - {"state_revision"}):
+        if not all(isinstance(out[k], str) and out[k].strip() for k in need - {"state_revision", "assessment"}):
             raise ValueError("an explanation field is empty or not text")
         if out["state_revision"] != facts["state_revision"]:
             raise ValueError(f"stale: answered revision {out['state_revision']}, asked {facts['state_revision']}")
         ids = [c["id"] for c in facts["candidates"]]
         if out["candidate_id"] not in ids:
             raise ValueError(f"unknown candidate {out['candidate_id']!r}")
+        # The model's own per-candidate judgment must cover every candidate
+        # once, and its pick must be one it judged acceptable (when any was).
+        # This checks consistency, not the answer: the model still decides what
+        # the plain-language intent and reports rule out.
+        a = out["assessment"]
+        if not isinstance(a, list) or not all(isinstance(x, dict) and isinstance(x.get("acceptable"), bool)
+                                              and isinstance(x.get("violates"), str) for x in a):
+            raise ValueError("assessment is malformed")
+        if sorted(x.get("candidate_id") for x in a) != sorted(ids):
+            raise ValueError("assessment does not cover each candidate exactly once")
+        ok = {x["candidate_id"] for x in a if x["acceptable"]}
+        if ok and out["candidate_id"] not in ok:
+            raise ValueError(f"inconsistent: chose {out['candidate_id']!r}, which its own assessment marked unacceptable")
         prose = " ".join(out[k] for k in ("recommendation", "reason", "tradeoff"))
         words = len(prose.split())
         if words > MAX_WORDS:
