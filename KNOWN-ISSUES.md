@@ -40,7 +40,7 @@ after some future change.
 
 ### Ollama crashes qwen3.6:35b on prompts of 1024+ tokens (affects Grant Machine too)
 - **Severity:** degrades-demo
-- **Area:** env, grant, wildfire
+- **Area:** env, grant, wildfire, pii
 - **Found:** 2026-11-04
 - **Symptom:** a request to `qwen3.6:35b` (or a model built `FROM` it) returns HTTP 500
   `CUDA error: an illegal memory access was encountered`. It repeats on every retry while the
@@ -52,7 +52,9 @@ after some future change.
   `num_batch: 256` (default 512) made the same prompts, and 2.8k/4.6k-token ones, run.
 - **Workaround:** Wildfire Atlas sends `num_batch: 256` on every call
   (`wildfire-atlas/backend/main.py` `NUM_BATCH`). Grant Machine does not. If Grant fails with
-  a 500 on a long prompt, this is the first suspect.
+  a 500 on a long prompt, this is the first suspect. The PII Redaction Agent does not set
+  `num_batch` either; its prompts are well past 1024 tokens and it ran clean on Ollama 0.34.0
+  (the version on the ZGX Nano as of 2026-11-12), so re-test it before upgrading Ollama there.
 - **Fix:** not scheduled. Options: pass `num_batch` from Grant's client, add
   `PARAMETER num_batch 256` to a Grant Modelfile, or re-test on a newer Ollama.
 
@@ -67,6 +69,20 @@ after some future change.
 - **Workaround:** frame the demo as 29 years of history. The live layer is the next phase.
 - **Fix:** phase 2 adds live NIFC WFIGS incidents (`wildfire-atlas/backend/sources/`). WFIGS
   yearly archives could fill 2021→present.
+
+### Upgrading PyMuPDF to 2.x breaks PII redaction layout
+- **Severity:** latent
+- **Area:** pii
+- **Found:** 2026-11-12
+- **Symptom:** in a redacted PDF, the words right after each black box are partly hidden under
+  it ("presented" renders as "resented"). The text layer still has them, so nothing leaks, but
+  the page reads as damaged.
+- **Cause:** PyMuPDF 2.1's `apply_redactions` shifts every later glyph on the line ~9-12pt
+  left. 1.28.2 keeps positions exactly (measured on base-14 Helvetica and on HTML-rendered PDFs).
+- **Workaround:** none needed while the pin holds:
+  `pii-demo-containerized-docker/backend/requirements-docker.txt` pins `PyMuPDF==1.28.2`, and
+  `tests/test_pii_redaction.py::test_redaction_does_not_move_neighbouring_text` fails if it moves.
+- **Fix:** re-test on each PyMuPDF release; lift the pin when that test passes on 2.x.
 
 ### Vehicle Inspection's open photo set has no minor damage, and few damaged brands
 - **Severity:** degrades-demo
@@ -224,7 +240,7 @@ after some future change.
   stopped.
 - **Cause:** `demo_install_server.py` `/running` resolves `discovery.type: port_probe`
   against `plan["port"]` alone. Teardown now also frees `extra_ports`
-  (8083 for pii, 8191/8192 for construction/translation), but discovery does not read
+  (8191/8192 for construction/translation), but discovery does not read
   that key, so its view of "running" is still single-port.
 - **Workaround:** none needed — teardown is the path that mattered, and it is fixed.
 - **Fix:** have `port_probe` discovery consider `extra_ports` as well.

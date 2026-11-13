@@ -1,31 +1,38 @@
 # =============================================================================
-# PII Masking Demo - Ollama-client image (thin FastAPI front for backend/main.py)
+# PII Redaction Agent - FastAPI app + CPU-side detectors
 #
-# Inference runs in HOST Ollama (qwen2.5:32b base + pii-detector finetuned).
-# This container is just the FastAPI client, so we DON'T build
-# llama-cpp-python / CUDA here — that path crashes on SM 12.1 anyway, which
-# is why the demo moved to Ollama. Modeled on the pharmacy demo's thin-client
-# container.
+# The LLM runs in HOST Ollama (qwen3.6:35b); this image holds the agent, the
+# GLiNER2 PII detector (CPU torch -- no GPU API, so the same image works on the
+# CUDA, ROCm and CPU-only profiles) and Tesseract for scanned pages.
+# The GLiNER2 weights are NOT baked in: install downloads them to ./models,
+# which compose mounts read-only.
 # =============================================================================
 FROM python:3.12-slim
 
-ENV PYTHONUNBUFFERED=1
-ENV TOKENIZERS_PARALLELISM=false
-ENV OMP_NUM_THREADS=4
+ENV PYTHONUNBUFFERED=1 \
+    TOKENIZERS_PARALLELISM=false \
+    HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl tesseract-ocr tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/* \
+    # tessdata lives under a version-numbered directory that moves between
+    # Debian releases; give PyMuPDF one stable path to find it.
+    && ln -s "$(dirname "$(find /usr/share/tesseract-ocr -name eng.traineddata | head -1)")" /usr/share/tessdata
+ENV TESSDATA_PREFIX=/usr/share/tessdata
 
 WORKDIR /app
 
+RUN pip install --no-cache-dir torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 COPY backend/requirements-docker.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
 COPY backend/ /app/backend/
+COPY samples/ /app/samples/
 COPY frontend/ /app/frontend/
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
-    CMD curl -f http://localhost:8000/api/health || exit 1
+    CMD curl -fs http://localhost:8000/api/health | grep -q pii-agent || exit 1
 
 CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

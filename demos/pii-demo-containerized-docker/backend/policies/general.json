@@ -1,0 +1,26 @@
+{
+  "id": "general",
+  "name": "General PII (NIST)",
+  "short": "NIST",
+  "citation": "NIST SP 800-122 §2.1",
+  "summary": "Remove information that distinguishes or traces an individual, plus information linked or linkable to them.",
+  "guidance": "NIST SP 800-122 defines PII as information that can distinguish or trace an individual's identity (name, SSN, date and place of birth, biometric records) plus any other information that is linked or linkable to the individual, such as medical, educational, financial and employment information. Identify everyone in the document, not just the main subject: spouses, references, contacts and foreign nationals are individuals too. Investigators and officials named in an official capacity are lower risk: propose keep with a reason, and a human will decide.",
+  "ner_labels": ["state_or_region", "country", "sensitive_date", "username", "routing_number"],
+  "contextual_focus": "family members, references and contacts in prose; place of birth; employment and financial details tied to a person; foreign contacts",
+  "default": {"action": "redact", "rule": "§2.1 Information linked or linkable to an individual"},
+  "groups": [
+    {"action": "redact", "rule": "§2.1 Name", "categories": ["PERSON"]},
+    {"action": "redact", "rule": "§2.1 Personal identification numbers (SSN, passport, DL, taxpayer, patient, account/card)", "categories": ["SSN", "PASSPORT", "DRIVERS_LICENSE", "GOV_ID", "LICENSE", "MRN", "HEALTH_PLAN", "ACCOUNT", "CREDIT_CARD", "STUDENT_ID", "EMPLOYEE_ID", "RECORD_ID"]},
+    {"action": "redact", "rule": "§2.1 Address information (street, email)", "categories": ["ADDRESS", "ZIP", "EMAIL"]},
+    {"action": "review", "rule": "§2.1 Place of birth and other geographic indicators", "categories": ["LOCATION"]},
+    {"action": "keep", "rule": "State/country alone does not identify an individual", "categories": ["STATE", "COUNTRY"]},
+    {"action": "redact", "rule": "§2.1 Asset information (IP, URL)", "categories": ["IP", "URL"]},
+    {"action": "redact", "rule": "§2.1 Telephone numbers", "categories": ["PHONE"]},
+    {"action": "redact", "rule": "§2.1 Date of birth", "categories": ["DOB", "AGE"]},
+    {"action": "review", "rule": "§2.1 Other dates: linkable only in context", "categories": ["DATE"]},
+    {"action": "redact", "rule": "§2.1 Information identifying personally owned property (VIN, title)", "categories": ["VEHICLE_ID", "DEVICE_ID"]},
+    {"action": "redact", "rule": "§2.1 Linked medical, religious and other sensitive information", "categories": ["SPECIAL", "SECRET"]},
+    {"action": "review", "rule": "§2.1 Officials, case numbers and routing numbers: judgement call", "categories": ["BADGE", "CASE_NUMBER", "ROUTING", "NPI", "ORGANIZATION", "QUASI"]},
+    {"action": "review", "rule": "§2.1 Personal characteristics: photographs, handwriting, signatures", "categories": ["SIGNATURE", "PHOTO", "HANDWRITING"]}
+  ]
+}

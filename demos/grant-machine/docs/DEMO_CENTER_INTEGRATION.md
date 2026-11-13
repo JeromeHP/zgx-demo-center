@@ -10,7 +10,7 @@ The open questions it listed have since been answered on real hardware; the answ
 ## Port: 8095 — confirmed against the live registry
 
 Checked against `install_plans.py`, the launcher's `PORT_CONFLICTS` / `PORT_PATHS` /
-`HEALTH_CHECK_PATHS`, and `RUNBOOK.md`'s port map. In use: 8000 (+8083) maritime/pharmacy/pii,
+`HEALTH_CHECK_PATHS`, and `RUNBOOK.md`'s port map. In use: 8000 maritime/pharmacy/pii,
 8085 launcher UI, 8086 install API, 8088 pipeline, 8089 spectrum, 8090 medical, 8091 (+8191)
 construction, 8092 (+8192) translation, 8093 ballistics, 8094 vision. **8095 was free and is
 now Grant Machine's.**

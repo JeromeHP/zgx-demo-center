@@ -485,7 +485,7 @@ async def exit_kiosk():
 
     # ── 2. Release ALL Ollama models (mirrors /ollama_release, but dynamic so it
     #       frees whatever is loaded: mixtral, nomic, llama3.1:70b,
-    #       tinyllama-pii, pii-detector, …) ──────────────────────────────────
+    #       qwen3.6:35b, …) ──────────────────────────────────────────────────
     # timeout-bounded: a wedged GPU (e.g. after a hung vision demo) can make the
     # ollama daemon — and therefore `ollama ps`/`ollama stop` — block indefinitely.
     # Browser-close already ran by the time we get here, but the bounds keep the

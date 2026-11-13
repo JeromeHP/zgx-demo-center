@@ -1,9 +1,21 @@
-fastapi>=0.121.0
-uvicorn>=0.38.0
-pydantic>=2.12.0
+# torch is installed separately from the CPU wheel index (see Dockerfile.ollama):
+# GLiNER2 runs on CPU here, on every hardware profile.
+fastapi==0.162.5
+uvicorn==0.54.0
+pydantic==2.14.3
 httptools>=0.7.0
 uvloop>=0.22.0
-httpx>=0.28.0
-python-multipart>=0.0.20
+httpx==0.28.1
+python-multipart==0.0.33
+jsonschema==4.26.0
 python-docx==1.2.0
+# 1.28.2, not 2.x: PyMuPDF 2.1 shifts every glyph after a redaction on the same line
+# (measured: ~9-12pt left, sliding the next words under the black box).
+# tests/test_pii_redaction.py::test_redaction_does_not_move_neighbouring_text guards it.
 PyMuPDF==1.28.2
+pillow==13.0.0
+gliner2==2.1.0
+transformers==5.22.2
+tokenizers==0.23.3
+safetensors==0.8.0
+sentencepiece==0.2.3

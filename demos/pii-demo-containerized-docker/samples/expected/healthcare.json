@@ -1,0 +1,51 @@
+{
+  "id": "healthcare",
+  "policy": "hipaa",
+  "source_text": "MERCY VALLEY MEDICAL CENTER\nDischarge Summary\n\nPatient: Josephine Adele Marchetti\nMRN: MRN-2024-882714\nDOB: 05/18/1957\nAge: 67\nAdmitted: 03/02/2024\nDischarged: 03/09/2024\nAddress: 7742 Fair Oaks Boulevard, Carmichael, CA 95608\nPhone: (916) 555-0142\nEmail: josie.marchetti@example.com\nSSN: 551-32-8847\nMember ID: BSC-4471882-A (Blue Shield of California)\nAttending: Dr. Rajesh Krishnamurthy, MD (NPI: 1467552380)\n\nHospital course\nMrs. Marchetti, a retired school librarian, presented with substernal chest pain. Troponin was elevated and the ECG showed ST elevation in the anterior leads. She underwent PCI with a drug-eluting stent to the proximal LAD on 03/03/2024. Diagnosis: acute anterior myocardial infarction (I21.09).\n\nDischarge medications\nAspirin 81 mg daily; clopidogrel 75 mg daily; atorvastatin 80 mg nightly; metoprolol succinate 25 mg daily.\n\nSocial history\nLives with her husband, Anthony Richard Marchetti, who will assist with care. Her daughter, Elena Marchetti-Ruiz, is a respiratory therapist at Sutter Roseville and is the secondary contact at (916) 555-0187.\n\nFollow-up\nCardiology clinic with Dr. Krishnamurthy on 03/23/2024; call (916) 555-0100 with questions. Patient portal: https://portal.mercyvalley.example/u/jmarchetti. Implantable loop recorder, serial ILR-55K-20931.\n\nElectronically signed: R. Krishnamurthy, MD   03/09/2024 14:22",
+  "redact": [
+    "Josephine Adele Marchetti",
+    "Marchetti",
+    "MRN-2024-882714",
+    "05/18/1957",
+    "03/02/2024",
+    "03/09/2024",
+    "03/03/2024",
+    "03/23/2024",
+    "7742 Fair Oaks Boulevard",
+    "Carmichael",
+    "95608",
+    "(916) 555-0142",
+    "josie.marchetti@example.com",
+    "551-32-8847",
+    "BSC-4471882-A",
+    "Anthony Richard Marchetti",
+    "Elena Marchetti-Ruiz",
+    "(916) 555-0187",
+    "https://portal.mercyvalley.example/u/jmarchetti",
+    "ILR-55K-20931"
+  ],
+  "either": [
+    "Rajesh Krishnamurthy",
+    "Krishnamurthy",
+    "1467552380",
+    "(916) 555-0100",
+    "Sutter Roseville",
+    "MERCY VALLEY MEDICAL CENTER",
+    "retired school librarian",
+    "respiratory therapist",
+    "Blue Shield of California",
+    "CA",
+    "67",
+    "Josephine",
+    "Elena",
+    "Anthony"
+  ],
+  "keep": [
+    "acute anterior myocardial infarction",
+    "clopidogrel",
+    "atorvastatin",
+    "I21.09",
+    "substernal chest pain"
+  ],
+  "visual": []
+}

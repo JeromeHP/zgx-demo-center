@@ -1,0 +1,23 @@
+{
+  "id": "gdpr",
+  "name": "GDPR personal data",
+  "short": "GDPR",
+  "citation": "GDPR Art. 4(1) and Art. 9(1)",
+  "summary": "Remove personal data of every identifiable person, and find Art. 9 special-category data even when it is phrased in prose.",
+  "guidance": "Under GDPR Art. 4(1), personal data is any information relating to an identified or identifiable natural person. That includes colleagues, managers, clinicians and witnesses, not only the data subject, so their names are personal data too. Art. 9(1) special categories must be found even when they appear as prose rather than as a field: health conditions, trade-union membership, religious or philosophical beliefs, racial or ethnic origin, political opinions, sexual orientation, and genetic or biometric data. Redact the words that reveal the special category (e.g. the diagnosis, the union's name, the faith), not the whole sentence. Company names and office locations are not personal data on their own: send them to review.",
+  "ner_labels": ["state_or_region", "country", "sensitive_date", "tax_number", "bank_account", "username"],
+  "contextual_focus": "Art. 9 special-category data in prose (health, trade-union membership, religion, ethnicity, sexual orientation, political opinion); colleagues and third parties; private contact details",
+  "default": {"action": "redact", "rule": "Art. 4(1) Information relating to an identifiable natural person"},
+  "groups": [
+    {"action": "redact", "rule": "Art. 4(1) Names of identifiable natural persons", "categories": ["PERSON"]},
+    {"action": "redact", "rule": "Art. 4(1) Contact and location data", "categories": ["ADDRESS", "ZIP", "LOCATION", "PHONE", "EMAIL", "URL", "IP"]},
+    {"action": "keep", "rule": "Country-level geography is not personal data on its own", "categories": ["STATE", "COUNTRY"]},
+    {"action": "redact", "rule": "Art. 4(1) Identification numbers", "categories": ["SSN", "GOV_ID", "PASSPORT", "DRIVERS_LICENSE", "LICENSE", "EMPLOYEE_ID", "STUDENT_ID", "RECORD_ID", "VEHICLE_ID", "DEVICE_ID"]},
+    {"action": "redact", "rule": "Art. 4(1) Financial identifiers", "categories": ["ACCOUNT", "CREDIT_CARD", "ROUTING"]},
+    {"action": "redact", "rule": "Art. 4(1) Date of birth and age", "categories": ["DOB", "AGE"]},
+    {"action": "review", "rule": "Art. 4(1) Other dates: personal data only when linked to a person", "categories": ["DATE"]},
+    {"action": "redact", "rule": "Art. 9(1) Special categories of personal data", "categories": ["SPECIAL", "MRN", "HEALTH_PLAN"]},
+    {"action": "review", "rule": "Art. 4(1) Organizations and case references: judgement call", "categories": ["ORGANIZATION", "CASE_NUMBER", "BADGE", "NPI", "QUASI"]},
+    {"action": "review", "rule": "Art. 9(1) Biometric data: signatures and images", "categories": ["SIGNATURE", "PHOTO", "HANDWRITING"]}
+  ]
+}

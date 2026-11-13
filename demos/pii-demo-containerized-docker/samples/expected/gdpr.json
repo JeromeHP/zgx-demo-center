@@ -1,0 +1,49 @@
+{
+  "id": "gdpr",
+  "policy": "gdpr",
+  "source_text": "HR Case Note\nCase reference: HR-GR-2024-117        Date: 14 October 2024\nEmployee: Katarina Lindqvist, Employee No. NL-48213, born 1988-04-09\nHome address: Bergstraße 41, 10115 Berlin, Germany\nWork email: k.lindqvist@nordhaven.example.de - Private email: katlind88@example.net\nMobile: +49 30 5557 8812\nPayroll IBAN: DE89 3704 0044 0532 0130 00 - Tax ID: 65 929 970 489\nSummary of grievance\nMs. Lindqvist states that she was passed over for the team-lead promotion after telling her manager, Jörg Brandt, about her multiple sclerosis diagnosis and her membership in the ver.di trade union. She also reports that Mr. Brandt made remarks about her Lutheran faith during a team meeting on 2 September 2024.\nShe asked for flexible hours on the advice of her neurologist, Dr. Ines Hoffmann. Colleague Tomasz Nowak (extension 4417) confirmed the remark about her faith.\nNext steps\nThe works council has been informed. A hearing is scheduled for 21 October 2024 at the Hamburg office. Records are retained for three years under the company retention policy.\nNordhaven Logistics GmbH - HR - Confidential",
+  "redact": [
+    "Katarina Lindqvist",
+    "Lindqvist",
+    "NL-48213",
+    "1988-04-09",
+    "Bergstraße 41",
+    "10115",
+    "k.lindqvist@nordhaven.example.de",
+    "katlind88@example.net",
+    "+49 30 5557 8812",
+    "DE89 3704 0044 0532 0130 00",
+    "65 929 970 489",
+    "Jörg Brandt",
+    "Brandt",
+    "multiple sclerosis",
+    "ver.di",
+    "Lutheran",
+    "Ines Hoffmann",
+    "Tomasz Nowak"
+  ],
+  "either": [
+    "Berlin",
+    "Germany",
+    "HR-GR-2024-117",
+    "14 October 2024",
+    "2 September 2024",
+    "21 October 2024",
+    "Hamburg",
+    "Nordhaven Logistics GmbH",
+    "4417",
+    "neurologist",
+    "team-lead promotion",
+    "Katarina",
+    "Hoffmann",
+    "Nowak",
+    "Jörg",
+    "trade union",
+    "faith"
+  ],
+  "keep": [
+    "works council",
+    "three years"
+  ],
+  "visual": []
+}

@@ -1,0 +1,202 @@
+{
+  "label": "nano-auto",
+  "mode": "agent",
+  "base": "http://localhost:8000",
+  "reps": 1,
+  "timestamp": "20261112T211732Z",
+  "total_leaks": 0,
+  "scenarios": {
+    "healthcare": {
+      "reps": [
+        {
+          "run_id": "4cfd107320",
+          "status": "done",
+          "wall_s": 62.5,
+          "tokens": 50901,
+          "policy": "hipaa",
+          "fallback": null,
+          "residual": [],
+          "tools": [
+            "set_plan",
+            "run_rules",
+            "run_ner",
+            "list_findings",
+            "contextual_scan",
+            "adjudicate",
+            "verify",
+            "verify",
+            "request_review",
+            "list_findings",
+            "finish"
+          ],
+          "must_redact": 20,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "redacted_values": 28,
+          "false_positives": [],
+          "precision": 1.0
+        }
+      ],
+      "leak_free_reps": "1/1",
+      "median_wall_s": 62.5,
+      "mean_recall": 1.0,
+      "mean_precision": 1.0
+    },
+    "sled": {
+      "reps": [
+        {
+          "run_id": "0909007c2b",
+          "status": "done",
+          "wall_s": 52.2,
+          "tokens": 38994,
+          "policy": "ferpa",
+          "fallback": null,
+          "residual": [],
+          "tools": [
+            "set_plan",
+            "run_rules",
+            "run_ner",
+            "contextual_scan",
+            "adjudicate",
+            "list_findings",
+            "verify",
+            "request_review",
+            "finish"
+          ],
+          "must_redact": 17,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "redacted_values": 33,
+          "false_positives": [],
+          "precision": 1.0
+        }
+      ],
+      "leak_free_reps": "1/1",
+      "median_wall_s": 52.2,
+      "mean_recall": 1.0,
+      "mean_precision": 1.0
+    },
+    "federal": {
+      "reps": [
+        {
+          "run_id": "ee02a39dad",
+          "status": "done",
+          "wall_s": 55.6,
+          "tokens": 41964,
+          "policy": "general",
+          "fallback": null,
+          "residual": [],
+          "tools": [
+            "set_plan",
+            "run_rules",
+            "run_ner",
+            "contextual_scan",
+            "adjudicate",
+            "list_findings",
+            "verify",
+            "request_review",
+            "finish"
+          ],
+          "must_redact": 22,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "redacted_values": 32,
+          "false_positives": [],
+          "precision": 1.0
+        }
+      ],
+      "leak_free_reps": "1/1",
+      "median_wall_s": 55.6,
+      "mean_recall": 1.0,
+      "mean_precision": 1.0
+    },
+    "cjis": {
+      "reps": [
+        {
+          "run_id": "a15c9140d8",
+          "status": "done",
+          "wall_s": 63.8,
+          "tokens": 53043,
+          "policy": "cjis",
+          "fallback": null,
+          "residual": [],
+          "tools": [
+            "set_plan",
+            "run_rules",
+            "run_ner",
+            "inspect_page_visual",
+            "contextual_scan",
+            "list_findings",
+            "adjudicate",
+            "request_review",
+            "verify",
+            "request_review",
+            "finish"
+          ],
+          "must_redact": 16,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "redacted_values": 23,
+          "false_positives": [
+            "SWAWYWv"
+          ],
+          "precision": 0.957,
+          "visual_redacted": true
+        }
+      ],
+      "leak_free_reps": "1/1",
+      "median_wall_s": 63.8,
+      "mean_recall": 1.0,
+      "mean_precision": 0.957
+    },
+    "gdpr": {
+      "reps": [
+        {
+          "run_id": "c856622dd4",
+          "status": "done",
+          "wall_s": 70.6,
+          "tokens": 77104,
+          "policy": "gdpr",
+          "fallback": null,
+          "residual": [],
+          "tools": [
+            "set_plan",
+            "run_rules",
+            "run_ner",
+            "list_findings",
+            "contextual_scan",
+            "adjudicate",
+            "verify",
+            "list_findings",
+            "adjudicate",
+            "verify",
+            "contextual_scan",
+            "contextual_scan",
+            "list_findings",
+            "request_review",
+            "finish"
+          ],
+          "must_redact": 18,
+          "leaks": [],
+          "over_redacted": [
+            "works council"
+          ],
+          "recall": 1.0,
+          "redacted_values": 26,
+          "false_positives": [
+            "works council"
+          ],
+          "precision": 0.962
+        }
+      ],
+      "leak_free_reps": "1/1",
+      "median_wall_s": 70.6,
+      "mean_recall": 1.0,
+      "mean_precision": 0.962
+    }
+  }
+}

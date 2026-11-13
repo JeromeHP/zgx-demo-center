@@ -477,8 +477,8 @@ def _stream_shell(cmd: str) -> int:
 # ──────────────────────────────────────────────────────────────────────────────
 # Models shared across demos (pipeline + vision use llama3.1:70b; pharmacy RAG
 # uses nomic-embed-text). NOT pulled by any demo's own web-install step, so the
-# installer owns them. Per-demo Ollama models (medical-mixtral, pii-detector,
-# tinyllama-pii) are registered in a separate later slice — not here.
+# installer owns them. Per-demo Ollama models (medical-mixtral) are registered
+# in a separate later slice — not here.
 #
 # Ollama itself is NO LONGER installed here — it is a host prerequisite provisioned
 # by setup-prereqs.sh (so the one interactive sudo touchpoint stays in that script

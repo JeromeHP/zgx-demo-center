@@ -1,0 +1,156 @@
+{
+  "label": "legacy",
+  "mode": "legacy",
+  "base": "http://localhost:8000",
+  "reps": 2,
+  "timestamp": "20261112T195425Z",
+  "total_leaks": 15,
+  "scenarios": {
+    "healthcare": {
+      "reps": [
+        {
+          "status": "done",
+          "wall_s": 98.7,
+          "must_redact": 20,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "base_model_leaks": 0
+        },
+        {
+          "status": "done",
+          "wall_s": 91.1,
+          "must_redact": 20,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "base_model_leaks": 0
+        }
+      ],
+      "leak_free_reps": "2/2",
+      "median_wall_s": 94.9,
+      "mean_recall": 1.0
+    },
+    "sled": {
+      "reps": [
+        {
+          "status": "done",
+          "wall_s": 91.3,
+          "must_redact": 17,
+          "leaks": [
+            "speech-language impairment"
+          ],
+          "over_redacted": [],
+          "recall": 0.941,
+          "base_model_leaks": 7
+        },
+        {
+          "status": "done",
+          "wall_s": 86.9,
+          "must_redact": 17,
+          "leaks": [
+            "Tyler",
+            "Bressler",
+            "Thornton",
+            "speech-language impairment"
+          ],
+          "over_redacted": [],
+          "recall": 0.765,
+          "base_model_leaks": 7
+        }
+      ],
+      "leak_free_reps": "0/2",
+      "median_wall_s": 89.1,
+      "mean_recall": 0.853
+    },
+    "federal": {
+      "reps": [
+        {
+          "status": "done",
+          "wall_s": 92.1,
+          "must_redact": 22,
+          "leaks": [
+            "Whitfield",
+            "Harold Fenske",
+            "Fenske"
+          ],
+          "over_redacted": [],
+          "recall": 0.864,
+          "base_model_leaks": 0
+        },
+        {
+          "status": "done",
+          "wall_s": 90.3,
+          "must_redact": 22,
+          "leaks": [
+            "Whitfield",
+            "Harold Fenske",
+            "Fenske"
+          ],
+          "over_redacted": [],
+          "recall": 0.864,
+          "base_model_leaks": 0
+        }
+      ],
+      "leak_free_reps": "0/2",
+      "median_wall_s": 91.19999999999999,
+      "mean_recall": 0.864
+    },
+    "cjis": {
+      "reps": [
+        {
+          "status": "done",
+          "wall_s": 81.6,
+          "must_redact": 16,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "base_model_leaks": 0
+        },
+        {
+          "status": "done",
+          "wall_s": 106.6,
+          "must_redact": 16,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "base_model_leaks": 0
+        }
+      ],
+      "leak_free_reps": "2/2",
+      "median_wall_s": 94.1,
+      "mean_recall": 1.0
+    },
+    "gdpr": {
+      "reps": [
+        {
+          "status": "done",
+          "wall_s": 83.8,
+          "must_redact": 18,
+          "leaks": [
+            "multiple sclerosis",
+            "ver.di",
+            "Lutheran"
+          ],
+          "over_redacted": [],
+          "recall": 0.833,
+          "base_model_leaks": 3
+        },
+        {
+          "status": "done",
+          "wall_s": 64.1,
+          "must_redact": 18,
+          "leaks": [
+            "multiple sclerosis"
+          ],
+          "over_redacted": [],
+          "recall": 0.944,
+          "base_model_leaks": 3
+        }
+      ],
+      "leak_free_reps": "0/2",
+      "median_wall_s": 73.94999999999999,
+      "mean_recall": 0.888
+    }
+  }
+}

@@ -103,7 +103,7 @@ and back-end ports ride whichever host you open the launcher on.
 
 > **Do NOT deliver demos through VS Code Remote-SSH auto-forwarding.** It only
 > tunnels ports it *detects*, so it routinely misses demo ports and the back-end
-> ports `8083`/`8191`/`8192` that demo frontends call directly — one missed port
+> ports `8191`/`8192` that demo frontends call directly — one missed port
 > is a blank iframe or a dead demo. This is the "ports don't forward reliably"
 > symptom. Use VS Code for editing and the terminal only.
 
@@ -122,7 +122,7 @@ and back-end ports ride whichever host you open the launcher on.
 | wildfire     | 8098         | /                       | Wildfire History Atlas — Ollama qwen3.6:35b + DuckDB |
 | maritime     | 8000         | /                       | shares 8000                            |
 | pharmacy     | 8000         | /                       | shares 8000                            |
-| pii          | 8000 (+8083) | /app/                   | shares 8000                            |
+| pii          | 8000         | /app/                   | shares 8000 — PII Redaction Agent, Ollama qwen3.6:35b |
 | ballistics   | 8093         | /                       | NAWSCL Aircraft Classification         |
 | construction | 8091 (+8191) | /                       | back-end API on **8191**               |
 | translation  | 8092 (+8192) | /                       | back-end API on **8192**; manual "Load Models" click in the demo |
@@ -131,7 +131,7 @@ and back-end ports ride whichever host you open the launcher on.
 > maritime / pharmacy / pii share **:8000** — only one of the three runs at a
 > time; the launcher stops one before starting another on that port.
 >
-> The parenthesised back-end ports (**8083**, **8191**, **8192**) are *not* in
+> The parenthesised back-end ports (**8191**, **8192**) are *not* in
 > the launcher's `PORT_CONFLICTS` map. They resolve automatically when accessed
 > as above; only a forwarding/proxy layer would need them enumerated.
 

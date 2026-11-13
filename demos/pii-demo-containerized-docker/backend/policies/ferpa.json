@@ -1,0 +1,25 @@
+{
+  "id": "ferpa",
+  "name": "FERPA student records",
+  "short": "FERPA",
+  "citation": "34 CFR §99.3 (Personally identifiable information)",
+  "summary": "Remove the student's and family's identity and anything that, alone or combined, makes the student identifiable within the school community.",
+  "guidance": "FERPA's definition of PII covers the student's name, the names of parents and other family members, the family's address, personal identifiers (SSN, student number), indirect identifiers such as date of birth, and any other information that alone or in combination would let a reasonable person in the school community identify the student. School officials acting in their official role (principal, teacher, counselor, office staff) are not student PII: propose keep with a reason, and a human will decide. The school's own name and address are low risk on their own but can combine with other details; send them to review rather than keeping them outright. Disability, IEP and discipline details are linkable information about the student.",
+  "ner_labels": ["state_or_region", "sensitive_date"],
+  "contextual_focus": "family members and custody details, court orders, disability/IEP or discipline details, nicknames, grade and classroom details that single the student out",
+  "default": {"action": "redact", "rule": "(f) Other information linked or linkable to a specific student"},
+  "groups": [
+    {"action": "redact", "rule": "(a)-(b) Name of the student, parent or other family member", "categories": ["PERSON"]},
+    {"action": "redact", "rule": "(c) Address of the student or student's family", "categories": ["ADDRESS", "ZIP", "LOCATION"]},
+    {"action": "keep", "rule": "State-level geography does not identify a student", "categories": ["STATE", "COUNTRY"]},
+    {"action": "redact", "rule": "(d) Personal identifier such as SSN, student number or biometric record", "categories": ["SSN", "STUDENT_ID", "GOV_ID", "PASSPORT", "DRIVERS_LICENSE", "LICENSE"]},
+    {"action": "redact", "rule": "(e) Indirect identifiers such as date of birth", "categories": ["DOB", "AGE"]},
+    {"action": "review", "rule": "(f) Dates of incidents can identify a student within the school community", "categories": ["DATE"]},
+    {"action": "redact", "rule": "(f) Contact details linked to the student or family", "categories": ["PHONE", "EMAIL", "URL", "IP"]},
+    {"action": "redact", "rule": "(f) Court orders and case numbers linkable to the student", "categories": ["CASE_NUMBER"]},
+    {"action": "redact", "rule": "(f) Disability, IEP and discipline details linkable to the student", "categories": ["SPECIAL"]},
+    {"action": "review", "rule": "School staff identifiers: not student PII when acting in an official role", "categories": ["EMPLOYEE_ID", "BADGE", "NPI"]},
+    {"action": "review", "rule": "(f) School names and other quasi-identifiers: judgement call", "categories": ["ORGANIZATION", "QUASI"]},
+    {"action": "review", "rule": "(d) Biometric records, signatures and images", "categories": ["SIGNATURE", "PHOTO", "HANDWRITING"]}
+  ]
+}

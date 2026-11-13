@@ -1,17 +1,18 @@
 # =============================================================================
-# PII Masking Demo - Docker Compose (Ollama backend)
+# PII Redaction Agent - Docker Compose (Ollama backend)
 #
-# Inference via Ollama on host (GPU) — container is a thin FastAPI client that
-# runs backend/main.py and reaches host Ollama at localhost:11434.
-# Modeled on the pharmacy demo: network_mode host + OLLAMA_* env.
+# Thin FastAPI app over HOST Ollama (qwen3.6:35b, shared with Grant Machine).
+# The container carries the CPU-side detectors (GLiNER2, Tesseract). Serves the
+# API and the /app/ frontend on :8000 -- the port map lives in RUNBOOK.md.
 #
 # Usage:
-#   ./start.sh --build             # First time / after code changes
-#   ./start.sh                     # Subsequent runs
-#   docker compose down            # Stop everything
+#   ./start.sh --build             # first time / after code changes
+#   ./start.sh -d                  # what the launcher runs
+#   docker compose down            # stop
 #
 # Prerequisites:
-#   - Ollama running on host with qwen2.5:32b + pii-detector models
+#   - Ollama on the host with qwen3.6:35b pulled
+#   - models/gliner2-pii/ downloaded (python3 _dl_models.py)
 # =============================================================================
 
 services:
@@ -20,28 +21,40 @@ services:
       context: .
       dockerfile: Dockerfile.ollama
     container_name: pii-masking-demo
-    volumes:
-      # Frontend bind-mounted read-only so UI changes take effect on a
-      # container restart instead of an image rebuild. Without this the shared
-      # ZGX chrome (scripts/sync_ui.py) silently did not appear on this demo
-      # until someone happened to rebuild -- and nothing anywhere said why.
-      - ./frontend:/app/frontend:ro
-    # Host network so the container reaches host Ollama at localhost:11434
-    # (same pattern as the pharmacy demo). Serves API + /app/ frontend on :8000.
+    # Host networking, for two reasons:
+    #   - the container reaches host Ollama on loopback (:11434)
+    #   - ufw filters it. Docker-PUBLISHED ports bypass ufw, so a `ports:`
+    #     mapping would stay LAN-visible after tools/lockdown-tailnet.sh.
     network_mode: host
+    volumes:
+      # Read-only. The frontend is git-tracked and bind-mounted so the shared
+      # ZGX chrome updates on a restart, not a rebuild; the detector weights
+      # are git-ignored and downloaded by the install step.
+      - ./frontend:/app/frontend:ro
+      - ./models:/app/models:ro
+      # The one read-write mount: "My documents", files a presenter chose to
+      # keep (backend/library.py). Git-ignored, so it can never dirty the repo;
+      # the launch command creates it first so it is owned by the user, not
+      # by root, and files can be added or removed from the host too.
+      - ./my-documents:/app/my-documents
     environment:
       - OLLAMA_HOST=http://localhost:11434
-      - OLLAMA_MODEL_BASE=qwen2.5:32b
-      - OLLAMA_MODEL_FINETUNED=pii-detector:latest
-      - TOKENIZERS_PARALLELISM=false
-      - OMP_NUM_THREADS=4
-      # Host IP for clickable URLs — auto-detected by start.sh
+      # One model for the whole agent. No num_ctx is sent: Ollama's default
+      # context for it here is 262k, and matching what Grant Machine gets
+      # keeps one resident copy instead of reloading 22 GB on every switch.
+      - OLLAMA_MODEL=qwen3.6:35b
+      - PII_DETECTOR_PATH=/app/models/gliner2-pii
+      - PII_LIBRARY_DIR=/app/my-documents
+      - OMP_NUM_THREADS=8
+      # Host IP for clickable URLs -- auto-detected by start.sh
       - HOST_IP=${HOST_IP:-}
     restart: on-failure
     stop_grace_period: 30s
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      # :8000 is shared with maritime and pharmacy, so a bare 200 proves
+      # nothing; grep for this service's own marker.
+      test: ["CMD-SHELL", "curl -fs http://localhost:8000/api/health | grep -q pii-agent"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 30s
+      start_period: 40s

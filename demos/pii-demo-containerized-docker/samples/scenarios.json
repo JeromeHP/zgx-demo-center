@@ -1,0 +1,50 @@
+{
+  "scenarios": [
+    {
+      "id": "healthcare",
+      "title": "Hospital discharge summary",
+      "industry": "Healthcare",
+      "policy": "hipaa",
+      "file": "healthcare_discharge.pdf",
+      "format": "PDF",
+      "blurb": "Patient, family and clinician details woven through clinical notes. Every date tied to the stay is an identifier under Safe Harbor; the attending's name is a judgement call."
+    },
+    {
+      "id": "sled",
+      "title": "School incident report",
+      "industry": "K-12 / SLED",
+      "policy": "ferpa",
+      "file": "school_incident.docx",
+      "format": "DOCX",
+      "blurb": "A custody dispute at pickup. Student and family identity must go; school staff acting in their role are for a human to decide. Names are split across Word formatting runs."
+    },
+    {
+      "id": "federal",
+      "title": "Background investigation",
+      "industry": "Federal",
+      "policy": "general",
+      "file": "background_investigation.pdf",
+      "format": "PDF",
+      "blurb": "A clearance file with the subject, spouse, references and a foreign contact, plus card, account, passport, plate and VIN."
+    },
+    {
+      "id": "cjis",
+      "title": "Police incident report (scanned)",
+      "industry": "Law enforcement",
+      "policy": "cjis",
+      "file": "police_incident_scanned.pdf",
+      "format": "Scanned PDF",
+      "scanned": true,
+      "blurb": "A scan with no text layer and a handwritten signature: OCR reads it, the vision model finds the signature, and the black boxes land on the image itself."
+    },
+    {
+      "id": "gdpr",
+      "title": "EU HR grievance note",
+      "industry": "Enterprise (EU)",
+      "policy": "gdpr",
+      "file": "hr_grievance.docx",
+      "format": "DOCX",
+      "blurb": "Article 9 special-category data written as prose: a diagnosis, a union, a faith. Detectors miss it; the agent's own read has to catch it."
+    }
+  ]
+}

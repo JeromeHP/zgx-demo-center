@@ -1,0 +1,49 @@
+{
+  "id": "cjis",
+  "policy": "cjis",
+  "source_text": "RIDGEVIEW POLICE DEPARTMENT\nIncident Report\n\nIncident #: 24-118842\nDate/Time: 09/27/2024 22:15\nOffense: Burglary - residential (forced entry)\nReporting Officer: Sgt. Dana Whitlock, Badge #4471\nVICTIM: Marcus T. Reyes\nDOB: 02/14/1991\nAddress: 1180 Kipling Street, Ridgeview, CO 80033\nPhone: (720) 555-0193\nSUSPECT: Brandon Lee Cooper\nDOB: 08/30/1997\nDL: CO 09-123-4567\nSID: CO-1188421\nVehicle: gray 2016 Honda Civic, CO plate BXR-2219\nWITNESS: Ana Lucia Ferreira\nPhone: (303) 555-0177\n\nNarrative\nOn 09/27/2024 at approximately 22:15 hours, Reyes reported a forced entry at his residence. Witness Ferreira observed a gray Honda Civic leave the alley behind the residence. Officers located the vehicle at 23:40 near Kipling St and W 6th Ave; Cooper was detained, and a laptop (serial C02XK1JHJG5H) belonging to Reyes was recovered from the rear seat.\n\nReporting officer signature:",
+  "redact": [
+    "Marcus T. Reyes",
+    "Reyes",
+    "02/14/1991",
+    "1180 Kipling Street",
+    "80033",
+    "(720) 555-0193",
+    "Brandon Lee Cooper",
+    "Cooper",
+    "08/30/1997",
+    "CO 09-123-4567",
+    "CO-1188421",
+    "BXR-2219",
+    "Ana Lucia Ferreira",
+    "Ferreira",
+    "(303) 555-0177",
+    "C02XK1JHJG5H"
+  ],
+  "either": [
+    "Dana Whitlock",
+    "Whitlock",
+    "4471",
+    "24-118842",
+    "09/27/2024",
+    "Ridgeview",
+    "Kipling St",
+    "W 6th Ave",
+    "gray 2016 Honda Civic",
+    "Honda Civic",
+    "CO",
+    "Marcus",
+    "Brandon",
+    "Ana Lucia",
+    "22:15",
+    "23:40",
+    "RIDGEVIEW POLICE DEPARTMENT"
+  ],
+  "keep": [
+    "forced entry",
+    "rear seat"
+  ],
+  "visual": [
+    "signature"
+  ]
+}

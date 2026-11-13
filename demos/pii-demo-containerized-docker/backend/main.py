@@ -1,48 +1,40 @@
 """
-PII Masking Demo — Slim Backend
-FastAPI → Ollama (host) → two distinct, size-matched models
+PII Redaction Agent -- FastAPI backend.
 
-The original (pre-slim) demo compared TinyLlama 1.1B (base) against a
-genuinely fine-tuned Qwen2.5-32B model — an unfair size/architecture
-mismatch (confirmed via orig-repos/pii/backend/main.py's BASE_MODEL_PATH,
-which defaults to a TinyLlama GGUF). This version restores an apples-to-
-apples comparison:
+One model, one agent: qwen3.6:35b (host Ollama) drives a tool loop over rules,
+a GLiNER2 PII detector (CPU, in this container), OCR, and its own contextual
+and adversarial passes, then pauses for a human on anything uncertain. See
+README.md for the presenter's view and agent/orchestrator.py for the loop.
 
-  - "Base"       (OLLAMA_MODEL_BASE):      qwen2.5:32b         — stock Qwen2.5, 32B, generic prompt
-  - "Fine-tuned" (OLLAMA_MODEL_FINETUNED): pii-detector:latest — same architecture/size class (32.8B,
-                                                                  also Qwen2-family per `ollama show`),
-                                                                  fine-tuned specifically for PII masking
+Documents never touch disk unless the presenter saves one to My documents
+(library.py, opt-in per file): uploads, findings, outputs and reports live in
+memory for the last MAX_RUNS runs and are gone when the container stops.
 
-Same base architecture and parameter count on both sides — the only
-variable is fine-tuning, so any accuracy gap in the demo is attributable to
-that, not to one model simply being bigger. Both names are set in
-docker-compose.yml's demo-pii `environment:` block; qwen2.5:32b must be
-pulled once (`ollama pull qwen2.5:32b`, ~19-20GB) before this works.
-
-pii-detector's Modelfile TEMPLATE is a raw passthrough ("{{ .Prompt }}" —
-confirmed via `curl :11434/api/show -d '{"model":"pii-detector:latest"}'`)
-with ChatML-style stop tokens (<|im_end|>, <|im_start|>) baked in via
-PARAMETER stop. Ollama does not apply chat formatting for this model on its
-own, and a `system` field in the request JSON is silently dropped (the
-template has no {{ .System }} slot to put it in) — see
-_build_finetuned_prompt() below, which builds the ChatML wrapping by hand
-for models that need it. Confirmed empirically (raw curl, same prompt):
-unwrapped rambles with unwanted commentary (126 tokens); ChatML-wrapped
-gives a clean, correct answer (14 tokens). qwen2.5:32b has a real Go
-template (handles .System/.Messages natively) so it does not need this.
+Serves the API at the root and the frontend at /app/ on :8000 (shared with
+maritime and pharmacy; the launcher runs one at a time).
 """
 
+from __future__ import annotations
+
 import asyncio
-import io
 import json
 import os
-import re
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import JSONResponse, Response
+from collections import OrderedDict
+from urllib.parse import quote
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from backend.ollama_client import generate, health as ollama_health
+from backend import categories, documents, library, samples
+from backend.agent.orchestrator import Agent
+from backend.agent.state import RunState
+from backend.agent.tools import add_human_span, apply_human_decisions
+from backend.detectors.ner import NerDetector
+from backend.llm import OllamaChat
+from backend.policies import POLICIES
+from backend.report import to_csv
 
 # Session token accounting for the shared ZGX chrome (demos/ui/README.md).
 try:  # noqa: E402
@@ -56,107 +48,54 @@ except ImportError:  # pragma: no cover - depends on how the container launches
     # demo agree on a launch style.
     from backend.zgx_metrics import TokenLedger
 
+SERVICE = "pii-agent"     # the compose healthcheck greps for this; :8000 is shared
+MAX_RUNS = 10
+
 LEDGER = TokenLedger()
+CHAT = OllamaChat(ledger=LEDGER)
+NER = NerDetector()
+RUNS: "OrderedDict[str, RunState]" = OrderedDict()
+TASKS: dict[str, asyncio.Task] = {}
+MODEL_INFO: dict = {"name": CHAT.model}
 
-
-app = FastAPI(title="PII Masking Demo — Slim")
-
-# Second model name for "fine-tuned" side — defaults to same model with enhanced prompt
-OLLAMA_MODEL_BASE      = os.getenv("OLLAMA_MODEL_BASE",      os.getenv("OLLAMA_MODEL", "qwen2.5vl:7b"))
-OLLAMA_MODEL_FINETUNED = os.getenv("OLLAMA_MODEL_FINETUNED", os.getenv("OLLAMA_MODEL", "qwen2.5vl:7b"))
-
-# Models whose Modelfile TEMPLATE is a raw passthrough (Ollama applies no
-# chat formatting) but whose stop tokens imply ChatML fine-tuning — confirmed
-# for pii-detector via /api/show. Substring match so a future retag like
-# "pii-detector:v2" still matches without a code change.
-CHATML_PASSTHROUGH_MODELS = ("pii-detector",)
+app = FastAPI(title="PII Redaction Agent")
 
 
 @app.on_event("startup")
-async def _warm_models_on_startup():
-    """
-    Fire-and-forget: start loading both ~19-20GB models into VRAM the moment
-    the container comes up, instead of waiting for the operator's first
-    click in the demo (measured cold: ~35s combined load+first-generate;
-    warm: ~11s). Does NOT block startup/health — /api/health only checks
-    Ollama reachability, not model residency, so the container still reports
-    healthy immediately; this just runs concurrently in the background so
-    the wait, if any, happens during install/launch rather than mid-demo.
-    keep_alive=30m matches call_model()'s value so this stays resident.
-    """
-    import httpx
-    ollama_host = os.getenv("OLLAMA_HOST", "http://host-gateway:11434")
-
-    async def _warm(model: str):
-        payload = {"model": model, "prompt": "ok", "stream": False, "think": False,
-                   "keep_alive": "30m", "options": {"num_predict": 1}}
-        try:
-            async with httpx.AsyncClient(timeout=120.0) as client:
-                await client.post(f"{ollama_host}/api/generate", json=payload)
-        except Exception:
-            pass  # best-effort — a failed warm-up just means the first real request pays the cold-load cost instead
-
-    asyncio.create_task(_warm(OLLAMA_MODEL_BASE))
-    asyncio.create_task(_warm(OLLAMA_MODEL_FINETUNED))
+async def _startup():
+    # Both loads happen while the launcher shows "starting", not on the first click.
+    async def warm():
+        await CHAT.warm()
+        h = await CHAT.health()
+        MODEL_INFO.update({"name": CHAT.model, "digest": h.get("model_digest"),
+                           "context_length": h.get("context_length")})
+    asyncio.create_task(warm())
+    if NER.available():
+        asyncio.create_task(asyncio.to_thread(_safe_load_ner))
 
 
-def _needs_chatml(model_name: str) -> bool:
-    return any(p in model_name for p in CHATML_PASSTHROUGH_MODELS)
+def _safe_load_ner():
+    try:
+        NER.load()
+    except Exception:
+        pass   # NER.error carries the reason to /api/health and the timeline
 
 
-def _build_finetuned_prompt(model: str, system_prompt: str, user_content: str) -> str:
-    """
-    Builds the full string sent as Ollama's `prompt` field for a
-    "finetuned-side" call (comparison or PII-list extraction). Models in
-    CHATML_PASSTHROUGH_MODELS get the system/user turns wrapped by hand;
-    everything else falls through to the same flat concatenation this file
-    always used, so this is behavior-preserving for any other model.
-    """
-    if _needs_chatml(model):
-        return (
-            f"<|im_start|>system\n{system_prompt}<|im_end|>\n"
-            f"<|im_start|>user\n{user_content}<|im_end|>\n"
-            f"<|im_start|>assistant\n"
-        )
-    return f"{system_prompt}\n\n{user_content}"
+def _active() -> RunState | None:
+    for rid, t in TASKS.items():
+        if not t.done():
+            return RUNS.get(rid)
+    return None
 
 
-# Deliberately terse — confirmed via orig-repos/pii/backend/main.py
-# (create_pii_prompt, is_finetuned=True branch) that this exact wording,
-# not an elaborate category list, is what pii-detector was actually
-# fine-tuned/validated against. A longer, more "helpful" instruction (what
-# this constant used to contain) pushes it out of its trained distribution —
-# confirmed empirically: it made the fine-tuned model perform worse than
-# the untuned qwen2.5:32b base on the same input, defeating the entire
-# point of the comparison. Fine-tuned models built for one specific prompt
-# don't reliably generalize to a differently-worded one the way a strong
-# general-purpose base model does.
-FINETUNED_SYSTEM_PROMPT = "Mask all PII and PHI in text."
+def _run(run_id: str) -> RunState:
+    st = RUNS.get(run_id)
+    if st is None:
+        raise HTTPException(404, "No such run (runs are kept in memory only, and only the last ten).")
+    return st
 
-# ── Document upload / redaction ────────────────────────────────────────────
-# Text-layer documents only (no OCR) — a scanned/photographed document has
-# no extractable text and is rejected with a clear 422, not silently mangled.
-MAX_UPLOAD_BYTES = 15 * 1024 * 1024   # 15MB — generous for a text-heavy office doc
-MIN_EXTRACTABLE_CHARS = 20             # below this, treat as "no text layer"
-# pii-detector's confirmed context window is 32,768 tokens (~4 chars/token).
-# Leaves headroom for the system prompt (~300 tokens) and the JSON-list
-# response (up to PII_EXTRACTION_MAX_TOKENS) on top of the input text itself.
-MAX_EXTRACT_CHARS_FOR_REDACTION = 80_000
-PII_EXTRACTION_MAX_TOKENS = 2048
 
-PII_LIST_SYSTEM_PROMPT = """You are a specialized PII (Personally Identifiable Information) detection system.
-Find every instance of PII in the text below and return a JSON array of the EXACT substrings found
-verbatim in the text (character-for-character, including original capitalization and punctuation) —
-do not paraphrase, normalize, abbreviate, or reformat any value.
-
-PII categories to detect: names, email addresses, phone numbers, physical addresses, Social Security
-Numbers, credit card numbers, dates of birth, medical record numbers, driver's license numbers,
-passport numbers, IP addresses, account numbers, and any other personally identifying value.
-
-Respond with ONLY a JSON array of strings, e.g.: ["John Smith", "555-238-9921", "jsmith@acme.com"]
-Do not include category labels, keys, explanations, or any text outside the JSON array.
-If no PII is found, respond with []."""
-
+# -- status -----------------------------------------------------------------
 
 @app.get("/api/metrics")
 async def api_metrics():
@@ -166,445 +105,293 @@ async def api_metrics():
 
 @app.get("/api/health")
 async def health():
-    ollama_status = await ollama_health()
-    return {
-        "status":             "ok" if ollama_status["ollama_reachable"] else "degraded",
-        "backend":            "ollama-slim",
-        "model_base":         OLLAMA_MODEL_BASE,
-        "model_finetuned":    OLLAMA_MODEL_FINETUNED,
-        **ollama_status,
-    }
+    o = await CHAT.health()
+    active = _active()
+    return {"service": SERVICE, "status": "ok" if o.get("ollama_reachable") and o.get("model_present") else "degraded",
+            "model": CHAT.model, "ollama": o, "detector": NER.status(), "ocr": documents.ocr_available(),
+            "active_run": active.id if active else None}
 
 
-class PIIRequest(BaseModel):
-    text: str
-    max_tokens: int | None = None
-    temperature: float | None = None
+@app.get("/api/scenarios")
+async def list_scenarios():
+    return {"scenarios": samples.scenarios()}
 
 
-async def _run_pii_comparison(req: "PIIRequest") -> dict:
-    """
-    Run text through both the base and fine-tuned model, return both
-    results (with per-call timing) for side-by-side comparison. Shared by
-    both /api/process and /mask_pii, which just format this differently.
-    """
-    import time
-    import httpx
+@app.get("/api/policies")
+async def list_policies():
+    return {"policies": [{**p.to_dict(), "guidance": p.guidance} for p in POLICIES.values()],
+            "categories": categories.as_table()}
 
-    # ── Base model prompt (generic, poor PII detection) ───────────────────
-    base_prompt = f"""Please help me with this text: {req.text}
 
-Identify any personal information and replace it with [REDACTED]."""
+@app.get("/api/samples/{scenario_id}/file")
+async def sample_file(scenario_id: str):
+    sc = samples.get(scenario_id)
+    if not sc:
+        raise HTTPException(404, "No such scenario")
+    return Response(samples.read(sc), media_type=_media(sc["file"]),
+                    headers={"Content-Disposition": f'inline; filename="{os.path.basename(sc["file"])}"'})
 
-    # ── Fine-tuned model prompt — raw text as the user turn, no added
-    # framing. Also confirmed via orig-repos: the user turn there is just
-    # {text} verbatim, not wrapped in "INPUT TEXT:"/"MASKED OUTPUT:" labels.
-    finetuned_prompt = _build_finetuned_prompt(
-        OLLAMA_MODEL_FINETUNED, FINETUNED_SYSTEM_PROMPT, req.text
-    )
 
-    OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://host-gateway:11434")
-    TIMEOUT = 60.0
+def _media(name: str) -> str:
+    return {".pdf": "application/pdf", ".docx": documents.DOCX_MIME, ".png": "image/png", ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg", ".txt": "text/plain; charset=utf-8"}.get(os.path.splitext(name)[1].lower(),
+                                                                             "application/octet-stream")
 
-    options = {}
-    if req.temperature is not None:
-        options["temperature"] = req.temperature
-    if req.max_tokens is not None:
-        options["num_predict"] = req.max_tokens
 
-    async def call_model(model: str, prompt: str, extra_options: dict | None = None):
-        # think:false — nemotron3:33b (and other reasoning-capable models)
-        # emit a separate hidden "thinking" block before the real response,
-        # and it counts against num_predict same as the response itself. On
-        # longer inputs the model can burn the entire token budget thinking
-        # and never emit a response at all (done_reason "length", response
-        # ""), which is silent from here — Ollama still returns 200. Since
-        # this demo caps num_predict from a user-facing UI slider, that's
-        # easy to hit. Skipping the reasoning phase avoids it entirely and
-        # is also just faster.
-        call_options = {**options, **(extra_options or {})}
-        # keep_alive=30m — Ollama's default is 5m, which is shorter than a
-        # typical pause in a live sales demo (explaining the report while
-        # not actively clicking). Letting it expire mid-demo means the next
-        # click pays the full ~20-25s cold-load penalty again, which reads
-        # as "still loading" even though the container itself is healthy.
-        payload = {"model": model, "prompt": prompt, "stream": False, "think": False, "keep_alive": "30m"}
-        if call_options:
-            payload["options"] = call_options
-        t0 = time.monotonic()
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            r = await client.post(f"{OLLAMA_HOST}/api/generate", json=payload)
-            r.raise_for_status()
-            data = r.json()
-            elapsed = time.monotonic() - t0
-            # Counted here, at the choke point, so no call site can forget.
-            # These counts were already being read into base_token_usage /
-            # finetuned_token_usage further down and then never displayed
-            # anywhere -- the frontend has no reference to token_usage at all.
-            LEDGER.record(data, fallback_text=data.get("response", ""), wall_s=elapsed)
-            return data, elapsed
+# -- My documents ---------------------------------------------------------------
 
+@app.get("/api/library")
+async def library_list():
+    return {"available": library.available(), "files": library.list_files(),
+            "max_mb": documents.MAX_UPLOAD_BYTES // (1024 * 1024)}
+
+
+@app.post("/api/library")
+async def library_add(files: list[UploadFile] = File(...)):
+    saved, errors = [], []
+    for f in files:
+        try:
+            saved.append(library.save(f.filename or "document", await f.read()))
+        except library.LibraryError as e:
+            errors.append(str(e))
+    if not saved and errors:
+        raise HTTPException(400, " ".join(errors))
+    return {"saved": saved, "errors": errors}
+
+
+@app.delete("/api/library/{name}")
+async def library_remove(name: str):
     try:
-        base_result, base_elapsed = await call_model(OLLAMA_MODEL_BASE, base_prompt)
-        # repeat_penalty=1.1 — matches orig-repos/pii/backend/main.py's
-        # generate_with_gguf() config for this exact model (the non-tinyllama
-        # branch).
-        #
-        # temperature=0 (greedy decoding), hard override regardless of the
-        # UI's temperature slider (req.temperature only affects the base
-        # side above) — found via repeated identical requests that at
-        # temperature 0.1 this model has a real, silent failure mode: on
-        # ~1 in 4 runs of the exact same input it leaves one or more full
-        # names completely unredacted, with no error and no signal anything
-        # went wrong. 7/7 clean at temperature=0 in the same test. This
-        # isn't a prompt-wording issue — it's sampling variance on a task
-        # where a wrong "roll" means a silent PII leak, which is the one
-        # failure mode this demo cannot afford to have any real chance of.
-        finetuned_result, finetuned_elapsed = await call_model(
-            OLLAMA_MODEL_FINETUNED, finetuned_prompt, extra_options={"repeat_penalty": 1.1, "temperature": 0}
-        )
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Ollama error: {str(e)}")
+        library.delete(name)
+    except library.LibraryError as e:
+        raise HTTPException(404, str(e))
+    return {"deleted": name}
 
-    finetuned_output = finetuned_result.get("response", "")
 
-    # Safety net: the rewrite-style call above can still occasionally miss
-    # an item even at temperature=0 - confirmed live, GPU floating-point
-    # execution isn't perfectly deterministic, so a near-tied decision
-    # inside the model can flip between otherwise-identical runs. No
-    # amount of prompt or decoding-parameter tuning closes that gap
-    # completely, so verify independently instead: ask the same model to
-    # list the PII it finds (a different task framing - "list what's
-    # there" vs. "rewrite the text" - reusing _extract_pii_strings, built
-    # for document redaction) and force-redact anything from that list
-    # still sitting in the rewritten output verbatim. A hallucinated item
-    # that isn't actually a substring of the output is a no-op - this can
-    # only ever add redaction, never remove real content, so it can't make
-    # the result less safe than the unverified version.
-    #
-    # Counted into finetuned_elapsed (not left out) - this call is a real
-    # part of what makes the finetuned side's answer trustworthy, so the
-    # displayed processing time should reflect its actual total cost.
-    verify_t0 = time.monotonic()
+@app.get("/api/library/{name}/file")
+async def library_file(name: str):
     try:
-        verified_pii = await _extract_pii_strings(req.text)
-        for item in sorted({s for s in verified_pii if s.strip()}, key=len, reverse=True):
-            if item in finetuned_output:
-                finetuned_output = finetuned_output.replace(item, "[REDACTED]")
-    except HTTPException:
-        pass  # verification failing shouldn't block showing the primary result
-    finetuned_elapsed += time.monotonic() - verify_t0
-
-    return {
-        "base_output":  base_result.get("response", ""),
-        "base_elapsed": base_elapsed,
-        "base_token_usage": {
-            "prompt_tokens":     base_result.get("prompt_eval_count", 0),
-            "completion_tokens": base_result.get("eval_count", 0),
-            "total_tokens":      base_result.get("prompt_eval_count", 0) + base_result.get("eval_count", 0),
-        },
-        "finetuned_output":  finetuned_output,
-        "finetuned_elapsed": finetuned_elapsed,
-        "finetuned_token_usage": {
-            "prompt_tokens":     finetuned_result.get("prompt_eval_count", 0),
-            "completion_tokens": finetuned_result.get("eval_count", 0),
-            "total_tokens":      finetuned_result.get("prompt_eval_count", 0) + finetuned_result.get("eval_count", 0),
-        },
-    }
+        data = library.read(name)
+    except library.LibraryError as e:
+        raise HTTPException(404, str(e))
+    # filename* so a non-ASCII name (Bergstraße.pdf) survives the latin-1 header
+    return Response(data, media_type=_media(name),
+                    headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(name)}"})
 
 
-@app.post("/api/process")
-async def process_pii(req: PIIRequest):
-    r = await _run_pii_comparison(req)
-    return JSONResponse({
-        "original_text": req.text,
-        "base_model": {
-            "output":      r["base_output"],
-            "model":       OLLAMA_MODEL_BASE,
-            "token_usage": r["base_token_usage"],
-        },
-        "finetuned_model": {
-            "output":      r["finetuned_output"],
-            "model":       OLLAMA_MODEL_FINETUNED,
-            "token_usage": r["finetuned_token_usage"],
-        },
-    })
+# -- runs ---------------------------------------------------------------------
 
-
-@app.post("/mask_pii")
-async def mask_pii(req: PIIRequest):
-    """
-    frontend/index.html calls this exact path with this exact response
-    shape. /api/process above is the same underlying logic in our own
-    naming convention; kept for any other caller, but the frontend uses
-    this one.
-    """
-    r = await _run_pii_comparison(req)
-    return JSONResponse({
-        "base_model_output":      r["base_output"],
-        "base_model_time":        round(r["base_elapsed"], 2),
-        "finetuned_model_output": r["finetuned_output"],
-        "finetuned_model_time":   round(r["finetuned_elapsed"], 2),
-    })
-
-
-# ── Document text extraction ───────────────────────────────────────────────
-
-def _extract_docx_text(file_bytes: bytes) -> str:
-    from docx import Document   # local import, matches this file's existing style (see _run_pii_comparison)
-    doc = Document(io.BytesIO(file_bytes))
-    parts = [p.text for p in doc.paragraphs]
-    for table in doc.tables:
-        for row in table.rows:
-            for cell in row.cells:
-                parts.extend(p.text for p in cell.paragraphs)
-    return "\n".join(parts)
-
-
-def _extract_pdf_text(file_bytes: bytes) -> str:
-    import pymupdf   # "fitz" is the old (now-deprecated) import name for this same library
-    doc = pymupdf.open(stream=file_bytes, filetype="pdf")
-    try:
-        return "\n".join(page.get_text() for page in doc)
-    finally:
-        doc.close()
-
-
-def _extract_text_from_upload(filename: str, file_bytes: bytes) -> tuple[str, str]:
-    """Returns (doc_type, text). 400 for an unrecognized extension, 422 for
-    'parsed OK but nothing extractable' — this demo is text-layer-only, no
-    OCR, so a scanned PDF lands here rather than returning empty/garbage
-    text silently."""
-    ext = os.path.splitext(filename or "")[1].lower()
-    if ext == ".docx":
-        doc_type, text = "docx", _extract_docx_text(file_bytes)
-    elif ext == ".pdf":
-        doc_type, text = "pdf", _extract_pdf_text(file_bytes)
+@app.post("/api/runs")
+async def start_run(scenario_id: str | None = Form(None), library_file: str | None = Form(None),
+                    policy: str = Form("auto"), label_mode: str = Form("box"), review_mode: str = Form("pause"),
+                    file: UploadFile | None = File(None)):
+    if _active():
+        raise HTTPException(409, "A run is already in progress. Wait for it, or cancel it.")
+    if policy != "auto" and policy not in POLICIES:
+        raise HTTPException(400, f"Unknown policy {policy!r}")
+    if review_mode not in ("pause", "auto"):
+        raise HTTPException(400, "review_mode must be 'pause' or 'auto'")
+    if file is not None and file.filename:
+        name, data = file.filename, await file.read()
+    elif library_file:
+        try:
+            name, data = library_file, library.read(library_file)
+        except library.LibraryError as e:
+            raise HTTPException(404, str(e))
+    elif scenario_id:
+        sc = samples.get(scenario_id)
+        if not sc:
+            raise HTTPException(404, "No such scenario")
+        name, data = os.path.basename(sc["file"]), samples.read(sc)
     else:
-        raise HTTPException(status_code=400, detail=f"Unsupported file type '{ext}' — upload a .docx or .pdf")
-
-    if len(text.strip()) < MIN_EXTRACTABLE_CHARS:
-        raise HTTPException(
-            status_code=422,
-            detail="No extractable text found. If this is a scanned/image-based PDF, note this demo "
-                   "supports text-layer documents only (no OCR).",
-        )
-    return doc_type, text
-
-
-# ── PII-list extraction (for redaction — distinct from the inline-rewrite
-# prompt above, which is for the two-panel text comparison) ────────────────
-
-def _parse_pii_list(raw_response: str) -> list[str]:
-    """
-    Ollama's format=<schema> constrains the *shape* of the JSON, not the
-    content — a model can still emit {"pii": [...]} instead of a bare array,
-    or wrap it in prose. Handle both; never silently return an empty list on
-    a parse failure, since that would look identical to "no PII found" when
-    extraction actually just broke.
-    """
-    text = raw_response.strip()
-
-    def _as_list(parsed):
-        if isinstance(parsed, list):
-            return [str(x) for x in parsed if isinstance(x, (str, int, float))]
-        if isinstance(parsed, dict):
-            for v in parsed.values():
-                if isinstance(v, list):
-                    return [str(x) for x in v if isinstance(x, (str, int, float))]
-        return None
-
+        raise HTTPException(400, "Choose a scenario or upload a file.")
     try:
-        result = _as_list(json.loads(text))
-        if result is not None:
-            return result
-    except json.JSONDecodeError:
+        doc = await asyncio.to_thread(documents.load, name, data)
+    except documents.DocumentError as e:
+        raise HTTPException(422, str(e))
+
+    st = RunState(doc=doc, requested_policy=policy, label_mode=(label_mode == "label"),
+                  review_mode=review_mode,
+                  scenario_id=scenario_id if not (file and file.filename) and not library_file else None)
+    RUNS[st.id] = st
+    while len(RUNS) > MAX_RUNS:
+        old_id, old = RUNS.popitem(last=False)
+        old.doc.close()
+        TASKS.pop(old_id, None)
+    TASKS[st.id] = asyncio.create_task(Agent(st, CHAT, NER, LEDGER, MODEL_INFO).run())
+    return {"run_id": st.id}
+
+
+@app.get("/api/runs/{run_id}/state")
+async def run_state(run_id: str):
+    st = _run(run_id)
+    return {**st.snapshot(), "text": st.doc.text}
+
+
+@app.get("/api/runs/{run_id}/events")
+async def run_events(run_id: str, request: Request, after: int = 0):
+    st = _run(run_id)
+    try:
+        after = max(after, int(request.headers.get("last-event-id", "0")))
+    except ValueError:
         pass
 
-    match = re.search(r"\[.*\]", text, re.DOTALL)   # fallback: pull [...] out of surrounding prose
-    if match:
-        try:
-            result = _as_list(json.loads(match.group(0)))
-            if result is not None:
-                return result
-        except json.JSONDecodeError:
-            pass
+    async def gen():
+        yield "retry: 2000\n\n"
+        async for ev in st.events.stream(after):
+            if await request.is_disconnected():
+                return
+            if ev is None:
+                yield ": keepalive\n\n"
+                continue
+            yield f"id: {ev['seq']}\nevent: {ev['type']}\ndata: {json.dumps(ev, default=str)}\n\n"
 
-    raise ValueError(f"could not parse a JSON array of PII strings from model output: {text[:200]!r}")
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-async def _extract_pii_strings(text: str) -> list[str]:
-    import httpx
-    if len(text) > MAX_EXTRACT_CHARS_FOR_REDACTION:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Document text ({len(text)} chars) exceeds the {MAX_EXTRACT_CHARS_FOR_REDACTION}-char "
-                   f"limit for single-pass PII extraction (pii-detector's context window is 32,768 tokens).",
-        )
-    prompt = _build_finetuned_prompt(OLLAMA_MODEL_FINETUNED, PII_LIST_SYSTEM_PROMPT, text)
-    payload = {
-        "model": OLLAMA_MODEL_FINETUNED,
-        "prompt": prompt,
-        "stream": False,
-        "think": False,
-        "format": {"type": "array", "items": {"type": "string"}},
-        "keep_alive": "30m",  # see _run_pii_comparison's call_model for why
-        # repeat_penalty=1.1, temperature=0 — same validated config as the
-        # comparison path's finetuned call (see _run_pii_comparison for why
-        # temperature=0 specifically: this model has a real silent-leak
-        # failure mode at nonzero temperature). Higher stakes here than the
-        # comparison view — this list directly drives what gets redacted in
-        # a document someone may download and actually share.
-        "options": {"temperature": 0, "num_predict": PII_EXTRACTION_MAX_TOKENS, "repeat_penalty": 1.1},
-    }
-    ollama_host = os.getenv("OLLAMA_HOST", "http://host-gateway:11434")
+class ReviewIn(BaseModel):
+    decisions: list[dict]
+
+
+@app.post("/api/runs/{run_id}/review")
+async def review(run_id: str, body: ReviewIn):
+    st = _run(run_id)
+    errors = apply_human_decisions(st, body.decisions)
+    st.events.emit("spans", spans=[s.to_dict() for s in st.spans], version=st.spans.version,
+                   pending_review=len(st.pending_review))
+    st.review_event.set()
+    return {"pending": len(st.pending_review), "errors": errors}
+
+
+class SpanIn(BaseModel):
+    start: int
+    end: int
+    category: str = "QUASI"
+
+
+@app.post("/api/runs/{run_id}/spans")
+async def add_span(run_id: str, body: SpanIn):
+    st = _run(run_id)
+    if st.status not in ("running", "review"):
+        raise HTTPException(409, "Findings can be added while the run is active.")
     try:
-        async with httpx.AsyncClient(timeout=90.0) as client:
-            r = await client.post(f"{ollama_host}/api/generate", json=payload)
-            r.raise_for_status()
-            raw = r.json().get("response", "")
-        return _parse_pii_list(raw)
+        sp = add_human_span(st, body.start, body.end, body.category)
     except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"PII extraction failed: {e}")
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Ollama error: {str(e)}")
+        raise HTTPException(400, str(e))
+    st.events.emit("spans", spans=[s.to_dict() for s in st.spans], version=st.spans.version,
+                   pending_review=len(st.pending_review))
+    return sp.to_dict()
 
 
-# ── Redaction — find-and-replace within the original document structure,
-# NOT a full-text rewrite spliced back in. Preserves formatting; a
-# hallucinated/paraphrased "PII" item that isn't an exact substring of
-# anything in the document is a silent no-op, not a corruption risk. ───────
-
-def _redact_docx(file_bytes: bytes, pii_items: list[str]) -> bytes:
-    from docx import Document
-    doc = Document(io.BytesIO(file_bytes))
-    # Longest-first so a short match (e.g. a first name) can't clobber part
-    # of a longer overlapping one (e.g. the full name) before it's checked.
-    pii_sorted = sorted({s for s in pii_items if s.strip()}, key=len, reverse=True)
-
-    def _redact_paragraph(paragraph):
-        for run in paragraph.runs:
-            for pii in pii_sorted:
-                if pii in run.text:
-                    run.text = run.text.replace(pii, "[REDACTED]")
-
-    for paragraph in doc.paragraphs:
-        _redact_paragraph(paragraph)
-    for table in doc.tables:
-        for row in table.rows:
-            for cell in row.cells:
-                for paragraph in cell.paragraphs:
-                    _redact_paragraph(paragraph)
-    for section in doc.sections:
-        for paragraph in section.header.paragraphs:
-            _redact_paragraph(paragraph)
-        for paragraph in section.footer.paragraphs:
-            _redact_paragraph(paragraph)
-
-    out = io.BytesIO()
-    doc.save(out)
-    return out.getvalue()
+@app.post("/api/runs/{run_id}/cancel")
+async def cancel(run_id: str):
+    st = _run(run_id)
+    st.cancelled = True
+    st.review_event.set()
+    t = TASKS.get(run_id)
+    if t and not t.done():
+        t.cancel()
+    return {"cancelled": True}
 
 
-def _redact_pdf(file_bytes: bytes, pii_items: list[str]) -> bytes:
-    """True visual redaction (blacks out the exact regions, preserving the
-    rest of the page untouched) — not text reconstruction, which PDF's
-    fixed layout doesn't support cleanly. add_redact_annot's default fill
-    is white; must override to black."""
-    import pymupdf
-    doc = pymupdf.open(stream=file_bytes, filetype="pdf")
-    pii_sorted = sorted({s for s in pii_items if s.strip()}, key=len, reverse=True)
-
-    for page in doc:
-        for pii in pii_sorted:
-            for quad in page.search_for(pii, quads=True):
-                page.add_redact_annot(quad, fill=(0, 0, 0))
-        page.apply_redactions()
-
-    out = doc.tobytes(garbage=4, deflate=True)
-    doc.close()
-    return out
+def _output(st: RunState):
+    if st.output is None:
+        raise HTTPException(409, "No output yet")
+    return st.output
 
 
-def _check_upload_size(file_bytes: bytes):
-    if len(file_bytes) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=400, detail=f"File exceeds {MAX_UPLOAD_BYTES // (1024*1024)}MB limit")
+@app.get("/api/runs/{run_id}/document")
+async def download(run_id: str):
+    out = _output(_run(run_id))
+    return Response(out.data, media_type=out.media_type,
+                    headers={"Content-Disposition": f'attachment; filename="{out.filename}"'})
 
 
-@app.post("/api/extract_text")
-async def extract_text(file: UploadFile = File(...)):
-    file_bytes = await file.read()
-    _check_upload_size(file_bytes)
-
-    doc_type, text = _extract_text_from_upload(file.filename, file_bytes)
-    return JSONResponse({
-        "filename":   file.filename,
-        "doc_type":   doc_type,
-        "text":       text,
-        "char_count": len(text),
-    })
+@app.get("/api/runs/{run_id}/output_text")
+async def output_text(run_id: str):
+    st = _run(run_id)
+    out = _output(st)
+    text = await asyncio.to_thread(documents.output_text, st.doc, out)
+    return {"text": text, "residual": len(st.residual)}
 
 
-@app.post("/api/redact_document")
-async def redact_document(file: UploadFile = File(...)):
-    file_bytes = await file.read()
-    _check_upload_size(file_bytes)
+@app.get("/api/runs/{run_id}/report.json")
+async def report_json(run_id: str):
+    st = _run(run_id)
+    if st.report is None:
+        raise HTTPException(409, "No report yet")
+    return JSONResponse(st.report, headers={"Content-Disposition": f'attachment; filename="audit_{st.id}.json"'})
 
-    doc_type, text = _extract_text_from_upload(file.filename, file_bytes)
-    pii_items = await _extract_pii_strings(text)
 
-    if doc_type == "docx":
-        redacted_bytes = _redact_docx(file_bytes, pii_items)
-        media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+@app.get("/api/runs/{run_id}/report.csv")
+async def report_csv(run_id: str):
+    st = _run(run_id)
+    if st.report is None:
+        raise HTTPException(409, "No report yet")
+    return Response(to_csv(st.report), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="audit_{st.id}.csv"'})
+
+
+@app.get("/api/runs/{run_id}/pages/{page}.png")
+async def page_png(run_id: str, page: int, redacted: int = 0):
+    st = _run(run_id)
+    if not st.doc.has_pages or not (0 <= page < len(st.doc.pages)):
+        raise HTTPException(404, "No such page")
+    if redacted:
+        out = _output(st)
+        pdf = out.pdf if st.doc.kind == "image" else out.data
+        png = await asyncio.to_thread(documents.render_png, pdf, page, 1.5)
     else:
-        redacted_bytes = _redact_pdf(file_bytes, pii_items)
-        media_type = "application/pdf"
-
-    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(file.filename or f"document.{doc_type}"))
-    return Response(
-        content=redacted_bytes,
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f'attachment; filename="redacted_{safe_name}"',
-            "X-PII-Redaction-Count": str(len(pii_items)),
-        },
-    )
+        png = await asyncio.to_thread(documents.page_png, st.doc, page, 1.5)
+    return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
-@app.get("/api/samples")
-async def sample_texts():
-    return {
-        "samples": [
-            {
-                "label": "Employee Record",
-                "text":  "John Smith (DOB: 03/15/1982) joined our team on January 5, 2020. "
-                         "His SSN is 523-44-1892. Contact him at jsmith@acme.com or 555-238-9921. "
-                         "Home address: 4421 Oak Tree Lane, Austin, TX 78701.",
-            },
-            {
-                "label": "Medical Note",
-                "text":  "Patient: Maria Gonzalez, MRN 00284712. DOB 09/22/1965. "
-                         "Referred by Dr. Robert Chen. Insurance ID: BCB-992-44-1122. "
-                         "Contact: maria.g@gmail.com, 512-874-2210.",
-            },
-            {
-                "label": "Financial Record",
-                "text":  "Account holder: David Kim. Account #: 8812-4499-2211-0033. "
-                         "Routing: 021000021. DL: TX-DL-44928812. "
-                         "Billing address: 8801 Research Blvd, Suite 200, Austin TX 78758.",
-            },
-        ]
-    }
+@app.get("/")
+async def root():
+    return RedirectResponse("/app/")
 
 
-# Frontend, served under /app/ (zgx-demo-center convention — API routes
-# above stay at root, matching frontend/index.html's absolute fetch() paths).
+# Frontend, served under /app/ (zgx-demo-center convention -- API routes above
+# stay at root, matching frontend/app.js's absolute fetch() paths).
 FRONTEND_DIR = os.environ.get("FRONTEND_DIR", "/app/frontend")
 if not os.path.isdir(FRONTEND_DIR):
     _local_frontend = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frontend"))
     if os.path.isdir(_local_frontend):
         FRONTEND_DIR = _local_frontend
+
+
+# The frontend changes without the page URL changing, and these files were
+# served with no cache headers, so browsers kept app.js/app.css on a heuristic
+# cache: a fix shipped, the launcher re-fetched index.html (it adds ?v=), and
+# the browser still ran the old script. Seen live: a label fix that never
+# reached the presenter. So index.html names its assets by modification time,
+# and everything under /app/ is revalidated on every load (a cheap 304).
+def _versioned_index() -> str:
+    html = open(os.path.join(FRONTEND_DIR, "index.html"), encoding="utf-8").read()
+    for asset in ("app.css", "app.js"):
+        path = os.path.join(FRONTEND_DIR, asset)
+        if os.path.isfile(path):
+            v = int(os.path.getmtime(path))
+            html = html.replace(f'"{asset}"', f'"{asset}?v={v}"')
+    return html
+
+
+class _RevalidatedStatic(StaticFiles):
+    """StaticFiles that tells the browser to revalidate. Done here rather than
+    as HTTP middleware, which would also wrap the SSE event streams."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+@app.get("/app/", response_class=HTMLResponse)
+@app.get("/app/index.html", response_class=HTMLResponse)
+async def index_page():
+    return HTMLResponse(_versioned_index(), headers={"Cache-Control": "no-cache"})
+
+
 if os.path.isdir(FRONTEND_DIR):
-    app.mount("/app", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+    app.mount("/app", _RevalidatedStatic(directory=FRONTEND_DIR, html=True), name="frontend")

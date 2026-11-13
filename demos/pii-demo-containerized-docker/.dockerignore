@@ -1,6 +1,8 @@
 # Don't copy models into the Docker image (they're mounted at runtime)
 models/
 *.gguf
+my-documents/
+reports/
 
 # Python
 __pycache__/

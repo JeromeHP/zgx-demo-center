@@ -123,35 +123,37 @@ INSTALL_PLANS = {
         "discovery": {"type": "docker_container", "patterns": ["pharmacy", "healthcare", "drug"]},
     },
     "pii": {
-        "name": "PII Detection & Masking",
+        "name": "PII Redaction Agent",
         "dir": "pii-demo-containerized-docker",
         "steps": [
-            # Download the fine-tuned detector GGUF via the in-repo helper (correct
-            # $HOME/demos path). Use the zgx env python (has huggingface_hub from
-            # requirements.txt). snapshot_download is itself idempotent.
-            {"label": "Downloading fine-tuned PII detector GGUF (~20GB)", "cmd": "cd {dir} && $HOME/miniforge3/envs/zgx/bin/python3 _dl_models.py",
-             "heartbeat": {"label": "PII models", "path": "{dir}/models", "total_gb": 20}},
-            # Register the fine-tuned model with Ollama (host-level; backend reads
-            # BASE/FINETUNED model names from host Ollama). Idempotent guard; cd {dir}
-            # so the Modelfile's relative `FROM ./models/*.gguf` resolves.
-            {"label": "Registering Ollama model (pii-detector)", "cmd": "ollama list | grep -q '^pii-detector' || (cd {dir} && ollama create pii-detector -f Modelfile.pii-detector)"},
-            # Base comparison model is a stock Ollama-library model (size-matched to
-            # pii-detector — see backend/main.py's module docstring for why).
-            {"label": "Pulling base comparison model (~19-20GB — qwen2.5:32b)", "cmd": "ollama pull qwen2.5:32b"},
-            # This step was previously missing entirely, which meant `docker compose
-            # up -d` in launch_cmd below just kept reusing whatever image happened to
-            # already exist (e.g. a stale build from months earlier) instead of
-            # picking up backend code changes — silently, since `up` without `--build`
-            # never rebuilds. Always rebuild before launch.
-            {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
+            # The GLiNER2 PII detector (~1.2GB, Apache-2.0) runs on CPU inside the
+            # container; _dl_models.py is the single source of truth for which
+            # files. snapshot_download is itself idempotent.
+            {"label": "Downloading GLiNER2 PII detector (~1.2GB)", "cmd": "cd {dir} && $HOME/miniforge3/envs/zgx/bin/python3 _dl_models.py",
+             "heartbeat": {"label": "PII detector", "path": "{dir}/models", "total_gb": 1.2}},
+            # The agent model is shared with Grant Machine: skip the 22GB pull
+            # when it is already there.
+            {"label": "Pulling agent model (~22GB, shared with Grant Machine — qwen3.6:35b)",
+             "cmd": "ollama list | grep -q '^qwen3.6:35b' || ollama pull qwen3.6:35b"},
+            # Always rebuild before launch: `docker compose up` without --build
+            # silently reuses whatever image already exists.
+            {"label": "Building Docker container", "cmd": "cd {dir} && mkdir -p my-documents && docker compose build"},
         ],
-        "launch_cmd": "cd {dir} && docker compose up -d",
+        # mkdir first: Docker would create the "My documents" mount as root.
+        "launch_cmd": "cd {dir} && mkdir -p my-documents && docker compose up -d",
         "port": 8000,
-        "extra_ports": [8083],   # secondary port the launcher already tracks
         "port_path": "/app/",
         "health_url": "http://localhost:8000/api/health",
         "teardown_strategy": {"type": "docker_compose"},
         "discovery": {"type": "docker_container", "patterns": ["pii"]},
+        "readiness_check": {
+            "files": [
+                "~/demos/pii-demo-containerized-docker/backend/main.py",
+                "~/demos/pii-demo-containerized-docker/models/gliner2-pii/model.safetensors",
+            ],
+            "ollama_model": "qwen3.6:35b",
+            "path": "~/demos/pii-demo-containerized-docker",
+        },
     },
     "ballistics": {
         "name": "NAWSCL Aircraft Classification",

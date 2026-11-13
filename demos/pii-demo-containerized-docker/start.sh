@@ -20,5 +20,9 @@ echo ""
 echo "Detected host IP: $HOST_IP"
 echo ""
 
+# My documents must exist before compose mounts it, or Docker creates it as
+# root and the presenter cannot drop files into it from the host.
+mkdir -p "$(dirname "$0")/my-documents"
+
 # Pass all arguments through (e.g., --build, -d)
 docker compose up "$@"

@@ -44,3 +44,6 @@ models/
 **/models/
 huggingface_cache/
 .cache/
+
+# Presenter-saved documents ("My documents") -- customer files, never committed
+my-documents/

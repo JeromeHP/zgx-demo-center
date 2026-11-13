@@ -1,0 +1,26 @@
+{
+  "id": "cjis",
+  "name": "CJIS release redaction",
+  "short": "CJIS",
+  "citation": "FBI CJIS Security Policy §4.3 (Personally Identifiable Information)",
+  "summary": "Before releasing a criminal-justice record, remove identifiers of victims, witnesses, suspects and juveniles.",
+  "guidance": "The CJIS Security Policy treats as PII any information that can distinguish or trace an individual's identity (name, SSN, biometric records), alone or combined with linked information such as date of birth or place of birth. For release, remove identifiers of victims, witnesses, suspects and juveniles: names, addresses, phone numbers, dates of birth, driver's license and state/FBI numbers, vehicle plates and VINs, and property serial numbers. Officer names, badge numbers and the agency's own incident number are often releasable: propose keep with a reason, and a human will decide. Signatures are always reviewed.",
+  "ner_labels": ["state_or_region", "sensitive_date", "username"],
+  "contextual_focus": "people referred to only by role or surname, juveniles, home addresses described in narrative, vehicle and property identifiers, nicknames and aliases",
+  "default": {"action": "redact", "rule": "§4.3 Information that can distinguish or trace an individual's identity"},
+  "groups": [
+    {"action": "redact", "rule": "§4.3 Names of victims, witnesses and suspects", "categories": ["PERSON"]},
+    {"action": "redact", "rule": "§4.3 Linked information: address and contact details", "categories": ["ADDRESS", "ZIP", "PHONE", "EMAIL", "URL", "IP"]},
+    {"action": "review", "rule": "§4.3 City-level location: judgement call for incident locations", "categories": ["LOCATION"]},
+    {"action": "keep", "rule": "State-level geography does not identify an individual", "categories": ["STATE", "COUNTRY"]},
+    {"action": "redact", "rule": "§4.3 Linked information: date and place of birth", "categories": ["DOB", "AGE"]},
+    {"action": "review", "rule": "Incident dates are usually releasable", "categories": ["DATE"]},
+    {"action": "redact", "rule": "§4.3 Identifying numbers: SSN, DL, state/FBI numbers", "categories": ["SSN", "DRIVERS_LICENSE", "GOV_ID", "PASSPORT", "LICENSE", "STUDENT_ID", "EMPLOYEE_ID"]},
+    {"action": "redact", "rule": "§4.3 Linkable property identifiers: plates, VINs, serial numbers", "categories": ["VEHICLE_ID", "DEVICE_ID"]},
+    {"action": "redact", "rule": "§4.3 Financial identifiers", "categories": ["ACCOUNT", "CREDIT_CARD", "ROUTING"]},
+    {"action": "review", "rule": "Officer identifiers and agency case numbers are often releasable", "categories": ["BADGE", "CASE_NUMBER", "NPI"]},
+    {"action": "review", "rule": "§4.3 Biometric records: signatures and images", "categories": ["SIGNATURE", "PHOTO", "HANDWRITING"]},
+    {"action": "review", "rule": "Organizations and other quasi-identifiers: judgement call", "categories": ["ORGANIZATION", "QUASI"]},
+    {"action": "redact", "rule": "§4.3 Medical and other sensitive details about involved persons", "categories": ["SPECIAL", "MRN", "HEALTH_PLAN"]}
+  ]
+}
