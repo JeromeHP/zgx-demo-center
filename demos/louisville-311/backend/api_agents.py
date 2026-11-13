@@ -5,6 +5,7 @@ Kept out of main.py, which holds the Phase 1 map and research routes.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 
@@ -255,3 +256,72 @@ async def plan_whatif(request: Request, sid: str, pid: str):
 @router.post("/sessions/{sid}/partners/send")
 async def partners_send(request: Request, sid: str):
     return _mgr(request).send_partners(_session(request, sid))
+
+
+# -- citizen side (2D) ----------------------------------------------------------------
+
+@router.get("/addresses")
+async def addresses(request: Request, q: str = ""):
+    world = request.app.state.world
+    if world is None:
+        return {"addresses": []}
+    return {"addresses": await asyncio.to_thread(world.suggest_addresses, q)}
+
+
+@router.post("/sessions/{sid}/complaints")
+async def complaint(request: Request, sid: str):
+    body = await request.json()
+    s = _session(request, sid)
+    if s.status in ("done", "cancelled", "failed"):
+        raise HTTPException(400, "this session has ended; start a new one")
+    try:
+        lat = float(body["lat"]) if body.get("lat") is not None else None
+        lon = float(body["lon"]) if body.get("lon") is not None else None
+        return await _mgr(request).complaint(s, description=str(body.get("description", "")),
+                                             address=body.get("address") or None, lat=lat, lon=lon)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+
+
+@router.post("/sessions/{sid}/notes")
+async def notes(request: Request, sid: str):
+    """Citizen notes for some requests: templates, or (polish/lang) a checked model rewrite."""
+    body = await request.json()
+    s, mgr = _session(request, sid), _mgr(request)
+    refs = [str(r) for r in (body.get("refs") or [])][:20]
+    lang = body.get("lang", "en")
+    if body.get("polish") or lang != "en":
+        try:
+            return {"notes": await mgr.polish(s, refs, lang)}
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    return {"notes": mgr.notes(s, refs)}
+
+
+@router.get("/sessions/{sid}/plans/{pid}/notes")
+async def plan_notes(request: Request, sid: str, pid: str, limit: int = 8):
+    try:
+        return {"notes": _mgr(request).plan_notes(_session(request, sid), pid, min(max(limit, 1), 20))}
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
+@router.get("/booth")
+async def booth_status(request: Request):
+    b = getattr(request.app.state, "booth", None)
+    return b.status() if b else {"on": False}
+
+
+@router.post("/booth")
+async def booth_control(request: Request):
+    body = await request.json()
+    b = getattr(request.app.state, "booth", None)
+    if b is None:
+        raise HTTPException(503, "311 data not installed")
+    if body.get("action") == "start":
+        b.start(int(body.get("sample", 60)))
+    elif body.get("action") == "stop":
+        b.stop()
+    else:
+        raise HTTPException(400, "action must be start or stop")
+    return b.status()

@@ -81,6 +81,11 @@ class WorkItem:
     triage: dict | None = None    # the agent's raw verdict
     duplicate_of: str | None = None
     review_reasons: list[str] = field(default_factory=list)
+    # set when a plan is approved / a packet sent (what a citizen note may say)
+    scheduled_for: dt.date | None = None
+    follow_up: dt.date | None = None
+    sweep_n: int = 0
+    note: dict | None = None
 
     @property
     def addr_key(self) -> str | None:
@@ -97,6 +102,8 @@ class WorkItem:
         d["svc_filed"] = None if hide_type else self.svc_filed
         d["desc"] = self.desc
         d["triage"] = self.triage
+        d["scheduled_for"] = self.scheduled_for.isoformat() if self.scheduled_for else None
+        d["note"] = self.note
         return d
 
 
@@ -173,20 +180,72 @@ class World:
         rows = self._q(f"status = 'OPEN' AND service_name IN ({','.join('?' * len(types))})", list(types))
         return _items(rows, "backlog", self._take(len(rows)))
 
+    # -- a visitor's complaint ------------------------------------------------------
+
+    def suggest_addresses(self, q: str, limit: int = 8) -> list[str]:
+        """Addresses the city has on record that start with what was typed."""
+        q = re.sub(r"\s+", " ", (q or "").upper()).strip()
+        if len(q) < 3:
+            return []
+        _, rows, _ = self.store.run(
+            "SELECT address FROM requests WHERE address LIKE ? AND lat IS NOT NULL GROUP BY 1 "
+            "ORDER BY count(*) DESC, 1 LIMIT ?", [q.replace("%", "") + "%", limit])
+        return [r[0] for r in rows]
+
+    def locate(self, address: str | None) -> dict | None:
+        """Where an address is, from the city's own geocoded requests:
+        the exact address, else the same street's nearest house number.
+        No outside geocoder: the demo runs offline."""
+        a = norm_address(address)
+        if not a:
+            return None
+        cols = "address, lat, lon, council_district, zip, h3_9"
+        _, rows, _ = self.store.run(f"SELECT {cols} FROM requests WHERE upper(address) = ? AND lat IS NOT NULL "
+                                    "LIMIT 1", [a])
+        if rows:
+            return self._loc(rows[0], "address match")
+        m = re.match(r"^(\d+)\s+(.+)$", a)
+        if not m:
+            return None
+        num, street = int(m.group(1)), m.group(2)
+        _, rows, _ = self.store.run(
+            f"SELECT {cols}, TRY_CAST(regexp_extract(address, '^(\\d+)', 1) AS INTEGER) AS n FROM requests "
+            "WHERE address LIKE ? AND lat IS NOT NULL AND regexp_matches(address, '^\\d+ ') "
+            "ORDER BY abs(coalesce(n, 0) - ?) LIMIT 1", ["% " + street, num])
+        return self._loc(rows[0], "nearest house number on the street") if rows else None
+
+    @staticmethod
+    def _loc(r, how: str) -> dict:
+        return {"address": r[0], "lat": r[1], "lon": r[2], "district": r[3], "zip": r[4],
+                "h3_9": format(r[5], "x") if r[5] is not None else None, "how": how}
+
+    def district_at(self, lat: float, lon: float) -> dict:
+        """Council district and ZIP for a map click: the nearest geocoded request."""
+        _, rows, _ = self.store.run(
+            "SELECT council_district, zip FROM requests WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? "
+            "AND council_district IS NOT NULL ORDER BY (lat - ?) * (lat - ?) + (lon - ?) * (lon - ?) LIMIT 1",
+            [lat - 0.01, lat + 0.01, lon - 0.01, lon + 0.01, lat, lat, lon, lon])
+        return {"district": rows[0][0], "zip": rows[0][1]} if rows else {"district": None, "zip": None}
+
     def day_volumes(self, top: int = 8) -> list[dict]:
         _, rows, _ = self.store.run(
             "SELECT requested_date, count(*) FILTER (WHERE NOT info_only), count(*) FROM requests "
             "WHERE year = 2025 GROUP BY 1 ORDER BY 2 DESC LIMIT ?", [top])
         return [{"day": r[0].isoformat(), "work": r[1], "all": r[2]} for r in rows]
 
-    def history_stats(self) -> dict[str, dict]:
+    def history_stats(self, before: dt.date | None = None) -> dict[str, dict]:
         """Per type: how long CLOSED requests took (resolution types are real
         case lengths; handoff types close at hand-off, so their 0s say
-        nothing about the fix -- the caller labels them)."""
+        nothing about the fix -- the caller labels them). `before`: only
+        requests closed before that day -- a replay must not quote the future."""
+        where, params = "NOT info_only", []
+        if before is not None:
+            where += " AND requested_date < ? AND (closed_date IS NULL OR closed_date < ?)"
+            params = [before, before]
         _, rows, _ = self.store.run(
             "SELECT service_name, count(*), count(*) FILTER (WHERE status = 'OPEN'), "
             "median(days_to_close), quantile_cont(days_to_close, 0.8), "
             "avg(CASE WHEN days_to_close = 0 THEN 1 ELSE 0 END) FILTER (WHERE status = 'CLOSED') "
-            "FROM requests WHERE NOT info_only GROUP BY 1")
+            f"FROM requests WHERE {where} GROUP BY 1", params)
         return {r[0]: {"n": r[1], "open": r[2], "p50": r[3], "p80": r[4],
                        "same_day": round(r[5], 3) if r[5] is not None else None} for r in rows}

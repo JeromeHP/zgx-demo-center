@@ -39,6 +39,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend import llm, research
 from backend.agent.world import World
+from backend.agent.booth import Booth
 from backend.agent.sessions import SessionManager
 from backend.api_agents import router as agents_router
 from backend.audit import Audit
@@ -113,7 +114,8 @@ async def lifespan(app: FastAPI):
     app.state.history = await asyncio.to_thread(app.state.world.history_stats) if app.state.world else {}
     app.state.sessions = SessionManager(
         world=app.state.world, playbooks=app.state.playbooks, crews=app.state.crews, lane=app.state.lane,
-        chat=OllamaChat(ledger=LEDGER), audit=app.state.audit) if app.state.world else None
+        chat=OllamaChat(ledger=LEDGER), audit=app.state.audit, history=app.state.history) if app.state.world else None
+    app.state.booth = Booth(app.state.sessions) if app.state.sessions else None
     try:
         yield
     finally:

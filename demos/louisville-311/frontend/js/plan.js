@@ -4,10 +4,10 @@
 import {$, esc, fmt} from "./util.js";
 import {onTab} from "./tabs.js";
 import {LANE, fitTo, setWorkLayers, setWorkMode} from "./map.js";
-import {sessionId, subscribe} from "./dispatch.js";
+import {noteHtml, sessionId, subscribe} from "./dispatch.js";
 
 let visible = false, programs = null, selected = null, plans = new Map(), steps = new Map();
-let detail = null, crewSel = null, whatIf = null, countdown = null, renderQueued = false;
+let detail = null, crewSel = null, whatIf = null, countdown = null, renderQueued = false, notes = null, notesLoading = null, detailLoading = null;
 
 const CHIP = {drafting: ["run", "drafting"], planning: ["run", "agent planning"], awaiting_approval: ["wait", "awaiting approval"],
               approved: ["ok", "approved"], failed: ["", "failed"], cancelled: ["", "cancelled"]};
@@ -25,9 +25,14 @@ async function loadPrograms() {
 }
 
 async function loadDetail(pid) {
+  detailLoading = pid;
   const r = await fetch(`/api/sessions/${sessionId()}/plans/${pid}`);
+  detailLoading = null;
   if (!r.ok) return;
-  detail = await r.json();
+  const got = await r.json();
+  // A slower response for another program must not replace the one on screen.
+  if (selected && latestFor(selected)?.id !== got.id) return;
+  detail = got;
   if (crewSel && !detail.crews.some((c) => c.crew === crewSel)) crewSel = null;
   render();
   const pts = detail.crews.flatMap((c) => c.stops.map((s) => [s.lon, s.lat]));
@@ -74,7 +79,12 @@ function render() {
 
 // ---------- right panel ----------
 function cmpRow(label, a, b, c, better) {
-  const win = (x, y) => (x != null && y != null && (better === "high" ? x > y : x < y)) ? "win" : "";
+  // Compare the leading numbers ("75/140" -> 75, "3.2" -> 3.2); rows with no better direction get no highlight.
+  const win = (x, y) => {
+    if (!better || x == null || y == null) return "";
+    const nx = parseFloat(x), ny = parseFloat(y);
+    return (better === "high" ? nx > ny : nx < ny) ? "win" : "";
+  };
   return `<tr><td>${label}</td><td class="${win(a, b)}">${a ?? "—"}</td><td>${b ?? "—"}</td>${whatIf ? `<td>${c ?? "—"}</td>` : ""}</tr>`;
 }
 
@@ -86,6 +96,7 @@ function renderPanel() {
   const plan = latestFor(selected);
   if (!plan) { el.innerHTML = `<div class="empty">Not planned yet. Press <b>Plan</b> to have the agent build ${esc(selected.replace(/_/g, " "))}'s plan.</div>`; return; }
   const d = detail && detail.id === plan.id ? detail : null;
+  if (!d && detailLoading !== plan.id && plan.metrics) loadDetail(plan.id);
   const m = plan.metrics || {}, b = plan.baseline || {}, w = whatIf?.what_if || {};
   const cd = countdown && countdown.pid === plan.id ? `<div class="cd" style="height:3px;background:var(--bg-3);margin-top:6px"><i id="p-cd" style="display:block;height:100%;background:#f2c46d;width:100%"></i></div>` : "";
   el.innerHTML = `
@@ -94,7 +105,7 @@ function renderPanel() {
     <div class="meta">${esc(plan.plan_date)} · ${plan.by === "agent" ? "planned by the agent" : "fixed pipeline: " + esc(plan.fallback)}${plan.seconds ? ` in ${plan.seconds}s` : ""} · playbooks pinned</div>
     ${plan.summary ? `<p class="lede" style="margin-top:8px">${esc(plan.summary)}</p>` : ""}
     <table class="cmp"><thead><tr><th></th><th>This plan</th><th>First come, first served</th>${whatIf ? `<th>What-if</th>` : ""}</tr></thead><tbody>
-      ${cmpRow("P1 served", m.p1_total != null ? `${m.p1_served}/${m.p1_total}` : null, b.p1_total != null ? `${b.p1_served}/${b.p1_total}` : null, w.p1_total != null ? `${w.p1_served}/${w.p1_total}` : null)}
+      ${cmpRow("P1 served", m.p1_total != null ? `${m.p1_served}/${m.p1_total}` : null, b.p1_total != null ? `${b.p1_served}/${b.p1_total}` : null, w.p1_total != null ? `${w.p1_served}/${w.p1_total}` : null, "high")}
       ${cmpRow("Requests served", m.served, b.served, w.served, "high")}
       ${cmpRow("Due requests left (SLA)", m.breaches_left, b.breaches_left, w.breaches_left, "low")}
       ${cmpRow("Driving per request (min)", m.travel_per_request, b.travel_per_request, w.travel_per_request, "low")}
@@ -108,7 +119,10 @@ function renderPanel() {
     ${plan.status === "awaiting_approval" ? `<div class="h3">Supervisor</div><div class="wi">
       <button class="btn primary" id="a-ok">Approve</button><button class="btn" id="a-back">Send back</button>
       <input id="a-note" placeholder="note for the agent…" style="flex:1;min-width:120px;width:auto"></div>${cd}` : ""}
-    ${plan.status === "approved" ? `<div class="msg ok">Approved: ${fmt(m.served)} requests are scheduled on the crews below.</div>` : ""}
+    ${plan.status === "approved" ? `<div class="msg ok">Approved: ${fmt(m.served)} requests are scheduled on the crews below.</div>
+      <div class="h3">Citizen updates <span class="sub">(the 311 data's status notes are empty; these are written from the plan)</span></div>
+      <div id="p-notes">${notes && notes.pid === plan.id ? notes.list.map(noteHtml).join("") : `<div class="meta"><span class="spin"></span>writing…</div>`}</div>
+      <div class="wi"><button class="btn" id="n-es">En español</button><button class="btn" id="n-pol">Rewrite warmer</button><span class="meta" id="n-msg"></span></div>` : ""}
     ${d ? planDetailHtml(d) : `<div class="meta"><span class="spin"></span>loading the plan…</div>`}`;
   bindPanel(plan);
 }
@@ -138,8 +152,28 @@ function partnersHtml() {
     <div class="h3">Street outreach — a person decides (${fmt(programs.outreach_total)})</div><ul class="hist">${out || "<li class='sub'>None.</li>"}</ul>`;
 }
 
+async function loadNotes(plan) {
+  const r = await fetch(`/api/sessions/${sessionId()}/plans/${plan.id}/notes?limit=6`);
+  if (r.ok) { notes = {pid: plan.id, list: (await r.json()).notes}; render(); }
+}
+
+async function rewriteNotes(lang, polish) {
+  if (!notes) return;
+  $("n-msg").innerHTML = `<span class="spin"></span>the model is rewriting ${notes.list.length} notes…`;
+  const r = await fetch(`/api/sessions/${sessionId()}/notes`, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({refs: notes.list.map((n) => n.ref), lang, polish})});
+  if (r.ok) { const out = (await r.json()).notes; notes = {pid: notes.pid, list: out};
+    const kept = out.filter((n) => n.by === "model").length; render();
+    $("n-msg").textContent = `${kept} of ${out.length} rewrites passed the checks`; }
+}
+
 function bindPanel(plan) {
   const sid = sessionId();
+  if (plan && plan.status === "approved" && !(notes && notes.pid === plan.id) && notesLoading !== plan.id) {
+    notesLoading = plan.id; loadNotes(plan);
+  }
+  if ($("n-es")) $("n-es").onclick = () => rewriteNotes("es", true);
+  if ($("n-pol")) $("n-pol").onclick = () => rewriteNotes("en", true);
   const post = (path, body) => fetch(`/api/sessions/${sid}${path}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   if ($("pk-send")) $("pk-send").onclick = async () => { await post("/partners/send", {}); loadPrograms(); };
   if (!plan) return;
@@ -201,7 +235,7 @@ function onEvent(type, d) {
     if (!selected || (!d.queued && selected !== d.program)) selected = d.program;
   } else if (type === "plan_draft" || type === "plan_ready" || type === "plan_decided") {
     plans.set(d.pid, d.summary);
-    if (type !== "plan_draft" || selected === d.summary.program) loadDetail(d.pid);
+    if (selected === d.summary.program) loadDetail(d.pid);
     if (type === "plan_decided") { countdown = null; loadPrograms(); }
   } else if (type === "step_started") {
     list.push({sid: d.sid, title: d.kind === "agent" ? `Planner reasoning · turn ${d.turn}` : d.title + (d.args && Object.keys(d.args).length ? " " + JSON.stringify(d.args).slice(0, 90) : ""), kind: d.kind});

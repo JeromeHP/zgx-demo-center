@@ -3,8 +3,8 @@
 // driven by the session's SSE stream (EventSource: the browser resumes with
 // Last-Event-ID after a drop, the server replays what was missed).
 import {$, esc, fmt} from "./util.js";
-import {onTab} from "./tabs.js";
-import {LANE, fitTo, flyTo, setWorkLayers, setWorkMode} from "./map.js";
+import {activate, onTab} from "./tabs.js";
+import {LANE, fitTo, flyTo, pickPoint, setWorkLayers, setWorkMode} from "./map.js";
 
 const LANES = [["review", "Review"], ["routed", "Routed"], ["duplicate", "Duplicates"], ["info", "Info calls"]];
 let sid = null, es = null, mode = null, items = new Map(), order = [], lane = "review", score = null;
@@ -14,6 +14,7 @@ const subs = [];
 export function subscribe(fn) { subs.push(fn); }
 export function sessionId() { return sid; }
 export function sessionMode() { return mode; }
+let booth = {on: false}, picked = null, plannedTabSwitch = false;
 const PLAN_EVENTS = ["plan_started", "plan_draft", "step_started", "step_finished", "thinking", "agent_note",
   "plan_ready", "approval_requested", "plan_decided", "plan_finished", "partners_sent"];
 
@@ -73,7 +74,13 @@ function card(it) {
     ${(it.review_reasons || []).length ? `<ul class="rs">${it.review_reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
     ${dup ? `<div class="dup">Possible duplicate of ${esc(dup.svc || dup.svc_filed || "")} at ${esc(dup.address || "")}, ${esc(dup.requested)}: “${esc((dup.desc || "").slice(0, 140))}”</div>` : ""}
     ${it.state !== "review" && it.program ? `<div class="sub">${esc(it.program.replace(/_/g, " "))} · ${esc(it.mode)} · ${esc(it.owner || "")}${it.due ? ` · due ${esc(it.due)}` : ""}</div>` : ""}
+    ${it.note ? noteHtml(it.note) : ""}
     ${acts}</div>`;
+}
+
+export function noteHtml(n) {
+  return `<div class="note"><b>${esc(n.header || "")} — what the resident is told</b><br>${esc(n.text)}
+    <span class="sub">${n.by === "model" ? `rewritten by the model (${esc(n.lang)}), checked: dates, numbers and agencies kept, no "fixed" claims` : "template from the plan's facts"}${n.check ? ` · model rewrite rejected: ${esc(n.check)}` : ""}</span></div>`;
 }
 
 function renderScore() {
@@ -137,16 +144,25 @@ function attach(id) {
     const d = JSON.parse(m.data).data;
     fn(d); subs.forEach((f) => f(type, d)); queue();
   });
-  for (const t of PLAN_EVENTS) on(t, () => {});
+  for (const t of PLAN_EVENTS) on(t, (d) => {
+    // A booth with nobody at the keyboard follows the work: Plan tab once planning starts.
+    if (t === "plan_started" && booth.on && !plannedTabSwitch) { plannedTabSwitch = true; activate("plan"); }
+  });
   on("session_started", (d) => {
     mode = d.mode;
+    plannedTabSwitch = false;
+    if (booth.on) activate("dispatch");
     $("d-status").textContent = d.mode === "replay"
       ? `${d.day}: ${fmt(d.arrivals)} of the day's ${fmt(d.day_total)} requests (${fmt(d.blind)} classified blind). ${fmt(d.backlog)} open cases and ${fmt(d.handoff_queue)} recent hand-offs loaded for duplicate checks. Playbooks ${d.playbook_version}.`
       : `Live: ${fmt(d.backlog)} open requests as of ${d.day}. Playbooks ${d.playbook_version}. Plan them in the Plan tab.`;
     $("d-banner").hidden = d.mode !== "replay";
   });
   on("status", (d) => { setControls(d.status); if (d.text) $("d-status").textContent = d.text; });
-  on("arrival", (d) => { upsert(d.item); $("d-clock").textContent = d.clock; $("d-progress").textContent = `${d.k} / ${d.n}`; $("d-bar").style.width = `${(100 * d.k) / d.n}%`; });
+  on("arrival", (d) => {
+    upsert(d.item);
+    if (d.k == null) return;   // a visitor's report: not part of the replayed day's clock
+    $("d-clock").textContent = d.clock; $("d-progress").textContent = `${d.k} / ${d.n}`; $("d-bar").style.width = `${(100 * d.k) / d.n}%`;
+  });
   on("triaged", (d) => upsert(d.item));
   on("triage_batch", (d) => { $("d-status").textContent = `Triage agent reading ${d.n} request${d.n === 1 ? "" : "s"}…`; });
   on("review_requested", (d) => { if (d.countdown_s) countdowns.set(d.ref, {until: Date.now() + d.countdown_s * 1000, total: d.countdown_s * 1000}); });
@@ -157,6 +173,9 @@ function attach(id) {
   on("hands_free", (d) => { $("d-hf").checked = d.on; if (!d.on) countdowns.clear(); });
   on("playbook_changed", (d) => { $("d-status").textContent = `Playbook ${d.service} edited (${d.version}): ${d.note}.`; });
   on("run_error", (d) => { if (!d.pid) $("d-status").textContent = "Error: " + d.error; });
+  on("comms_ready", (d) => { const it = items.get(d.note.ref); if (it) it.note = d.note; });
+  on("booth_next", (d) => { setTimeout(() => attach(d.id), 300); });
+  on("booth_cycle", (d) => { $("d-booth-status").textContent = `Booth loop: day ${d.day} done (cycle ${d.cycle}, ${d.plans} plans approved).`; });
   on("session_finished", () => { setControls("done"); es?.close(); });
 }
 
@@ -185,6 +204,62 @@ async function decide(ref, decision) {
   const d = await r.json().catch(() => ({}));
   const err = (d.results || []).find((x) => x.error);
   if (!r.ok || err) $("d-status").textContent = "Review not applied: " + ((err && err.error) || d.detail || r.statusText);
+}
+
+async function ensureSession() {
+  if (sid) return sid;
+  const r = await fetch("/api/sessions", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({mode: "live", replace: true})});
+  const d = await r.json(); attach(d.id);
+  for (let i = 0; i < 60; i++) {
+    const st = await (await fetch(`/api/sessions/${d.id}/state`)).json();
+    if (st.status === "triaged") break;
+    await new Promise((res) => setTimeout(res, 500));
+  }
+  return d.id;
+}
+
+async function sendReport() {
+  const desc = $("r-desc").value.trim(), addr = $("r-addr").value.trim();
+  if (!desc) { $("r-result").innerHTML = `<div class="msg err">Describe the problem first.</div>`; return; }
+  if (!addr && !picked) { $("r-result").innerHTML = `<div class="msg err">Give an address or pick the spot on the map.</div>`; return; }
+  $("r-send").disabled = true;
+  $("r-result").innerHTML = `<div class="meta"><span class="spin"></span>The triage agent is reading your report…</div>`;
+  try {
+    const id = await ensureSession();
+    const body = {description: desc, address: addr || null};
+    if (picked) { body.lon = picked[0]; body.lat = picked[1]; }
+    const r = await fetch(`/api/sessions/${id}/complaints`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const d = await r.json();
+    if (!r.ok) { $("r-result").innerHTML = `<div class="msg err">${esc(d.detail || r.statusText)}</div>`; return; }
+    upsert({...d.item, note: d.note});
+    const t = d.item.triage || {};
+    $("r-result").innerHTML = `<div class="card"><div class="top"><span class="ttl">${esc(d.item.svc || "Needs a dispatcher")}</span>${pri(d.item.priority)}</div>
+      <div class="addr">${esc(d.item.address || "map point")} · located by ${esc(d.located)} · triaged in ${d.seconds}s · ${esc(d.item.owner || "")}</div>
+      ${t.priority_reason ? `<div class="why">${esc(t.priority_reason)}</div>` : ""}
+      ${d.duplicate ? `<div class="dup">Already reported: ${esc(d.duplicate.rid)} (${esc(d.duplicate.svc || "")}, ${esc(d.duplicate.requested)}) at ${esc(d.duplicate.address || "")}</div>` : ""}
+      ${(d.item.review_reasons || []).length ? `<ul class="rs">${d.item.review_reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${noteHtml(d.note)}
+      <div class="acts"><button class="btn" id="r-es">En español</button><button class="btn" id="r-pol">Rewrite warmer</button></div></div>`;
+    const redo = async (lang, polish) => {
+      const rr = await fetch(`/api/sessions/${id}/notes`, {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({refs: [d.item.ref], lang, polish})});
+      const nn = (await rr.json()).notes?.[0];
+      if (nn) { $("r-result").querySelector(".note").outerHTML = noteHtml(nn); const it = items.get(d.item.ref); if (it) it.note = nn; }
+    };
+    $("r-es").onclick = () => redo("es", true);
+    $("r-pol").onclick = () => redo("en", true);
+    if (d.item.lat != null) flyTo(d.item.lon, d.item.lat, 16);
+    picked = null; $("r-loc").textContent = "";
+  } finally { $("r-send").disabled = false; }
+}
+
+async function boothStatus() {
+  try {
+    booth = await (await fetch("/api/booth")).json();
+    $("d-booth").checked = booth.on;
+    if (booth.on) $("d-booth-status").textContent = `Booth loop: ${booth.stage} · ${booth.day} · ${booth.cycles} cycle(s) done${booth.error_count ? ` · ${booth.error_count} error(s)` : ""}${booth.last_cycle_s ? ` · last cycle ${booth.last_cycle_s}s` : ""}`;
+    else if (!$("d-booth-status").textContent.startsWith("Booth loop: day")) $("d-booth-status").textContent = "";
+  } catch (_) { /* status only */ }
 }
 
 export function setupDispatch() {
@@ -228,4 +303,27 @@ export function setupDispatch() {
     }
   }, 250);
   fetch("/api/sessions/active").then((r) => r.ok ? r.json() : {}).then((d) => { if (d.id) attach(d.id); });
+  // citizen side
+  let addrTimer = null;
+  $("r-addr").addEventListener("input", () => {
+    clearTimeout(addrTimer);
+    addrTimer = setTimeout(async () => {
+      const q = $("r-addr").value.trim(); if (q.length < 3) return;
+      const d = await (await fetch("/api/addresses?q=" + encodeURIComponent(q))).json();
+      $("r-addrs").innerHTML = d.addresses.map((a) => `<option value="${esc(a)}">`).join("");
+    }, 200);
+  });
+  $("r-pick").onclick = async () => {
+    $("r-loc").textContent = "click the map…";
+    picked = await pickPoint();
+    $("r-loc").textContent = `picked ${picked[1].toFixed(5)}, ${picked[0].toFixed(5)}`;
+  };
+  $("r-send").onclick = sendReport;
+  $("d-booth").onchange = async () => {
+    await fetch("/api/booth", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action: $("d-booth").checked ? "start" : "stop", sample: +$("d-sample").value || 60})});
+    boothStatus();
+    if ($("d-booth").checked) setTimeout(() => fetch("/api/sessions/active").then((r) => r.json()).then((d) => d.id && d.id !== sid && attach(d.id)), 1500);
+  };
+  boothStatus(); setInterval(boothStatus, 5000);
 }

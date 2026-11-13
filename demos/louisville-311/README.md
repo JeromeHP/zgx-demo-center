@@ -22,6 +22,23 @@ street map. Demo Center port **8099**. Four tabs:
 - **Research** — plain-English questions become checked SQL over the record, with the map filtered
   to the answer (Phase 1, below).
 
+The citizen side:
+
+- **Citizen notes.** The 311 data's `status_notes` column is empty on every row; residents are told
+  nothing. Every request now gets a note written from the plan's facts — the day a crew or
+  inspector is planned, the booked appointment, the partner it went to, or, honestly, that it is
+  past its target and why it was not on the next day's routes. The model can rewrite a note warmer
+  or in **Spanish**; the rewrite is shown only if it keeps every date and agency verbatim, adds no
+  number and never says the problem is fixed (the plan says when work is planned, not done).
+  Otherwise the template stands and the UI says which check failed. Notes never quote the
+  resident's own words.
+- **Report an issue.** A booth visitor types a complaint and an address (matched against the
+  city's own geocoded addresses, offline) or clicks the map. It jumps the model queue, is triaged
+  like any request, is checked against the real open requests nearby — "already reported:
+  SR-LID-26-159436" — and gets its note.
+- **Booth loop.** Hands-free, unattended: replay a curated day, plan every program, approve on
+  countdowns, send partner packets, write notes, hold, next day. Every cycle is a real model run.
+
 The city publishes no crew, shift or work-order data: crews and depots are simulated and say so
 everywhere. Everything else is the city's record. Measured numbers are in `PROGRESS.md`.
 

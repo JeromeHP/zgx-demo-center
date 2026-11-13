@@ -115,7 +115,7 @@ def user_message(entries: list[dict]) -> str:
         it: WorkItem = e["item"]
         place = f"district {it.district}" if it.district else "district unknown"
         addr = f" | at {it.address}" if it.address else ""
-        filed = "" if it.blind else f" | filed as: {it.svc_filed}"
+        filed = "" if it.blind or not it.svc_filed else f" | filed as: {it.svc_filed}"
         near = "; ".join(f'{lab} {m} m away, {d} day(s) earlier, {o.svc or o.svc_filed}: "{_clip(o.desc, 90)}"'
                          for lab, o, m, d in e["cands"]) or "none"
         lines.append(f'{e["label"]} | {place}{addr}{filed} | playbook floor: {e["floor"]} | '

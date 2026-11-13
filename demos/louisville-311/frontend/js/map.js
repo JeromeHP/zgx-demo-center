@@ -109,6 +109,14 @@ export function setWorkLayers(layers, legendHtml) {
   if (workMode && overlay) { overlay.setProps({layers}); $("legend").innerHTML = workLegend; }
 }
 
+// One map click, for "pick on the map": resolves [lon, lat].
+export function pickPoint() {
+  return new Promise((resolve) => {
+    map.getCanvas().style.cursor = "crosshair";
+    map.once("click", (e) => { map.getCanvas().style.cursor = ""; resolve([e.lngLat.lng, e.lngLat.lat]); });
+  });
+}
+
 export function flyTo(lon, lat, zoom = 15) {
   map?.flyTo({center: [lon, lat], zoom: Math.max(map.getZoom(), zoom), duration: 800});
 }

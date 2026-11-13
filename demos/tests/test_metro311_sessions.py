@@ -22,9 +22,9 @@ h3 = pytest.importorskip("h3")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _metro311_import import load  # noqa: E402
 
-(store_mod, world_mod, sessions_mod, playbooks, crews_mod, lane_mod, audit_mod, llm) = load(
+(store_mod, world_mod, sessions_mod, playbooks, crews_mod, lane_mod, audit_mod, llm, booth_mod) = load(
     "backend.store", "backend.agent.world", "backend.agent.sessions", "backend.playbooks", "backend.crews",
-    "backend.lane", "backend.audit", "backend.llm")
+    "backend.lane", "backend.audit", "backend.llm", "backend.agent.booth")
 CFG = Path(__file__).resolve().parents[1] / "louisville-311" / "config"
 D = dt.date(2025, 3, 11)
 SECRET_CLOSE = dt.date(2025, 3, 27)
@@ -214,3 +214,68 @@ def test_ending_a_session_closes_the_stream(store):
     mgr, s = asyncio.run(go())
     assert s.status == "done" and s.events.closed and s.events.history[-1]["type"] == "session_finished"
     assert mgr.active() is None
+
+
+# -- the citizen side (2D) --------------------------------------------------------------------
+
+def test_a_visitor_report_is_located_triaged_checked_for_duplicates_and_answered(store):
+    async def go():
+        chat = FakeChat(lambda line: {"type": "Exterior", "priority": "P3", "duplicate_of": "N1"
+                                      if "nearby open: N1" in line else "none"})
+        mgr = manager(store, chat)
+        s = mgr.create(mode="live", day=None, sample=None, hands_free=False)
+        await mgr.tasks[s.id]
+        r = await mgr.complaint(s, description="Junk piled up in the yard next door, call me at 502-555-1212",
+                                address="125 main st")
+        miss = await mgr.complaint(s, description="Broken bench in the park", address="999 Nowhere Rd")
+        click = await mgr.complaint(s, description="Pothole by the corner store", lat=38.251, lon=-85.749)
+        return s, r, miss, click, chat
+    s, r, miss, click, chat = asyncio.run(go())
+    it = r["item"]
+    assert r["located"] == "address match" and it["lat"] is not None and it["origin"] == "visitor"
+    assert it["svc"] == "Exterior" and it["svc_filed"] is None and it["rid"] == "VISIT-0001"
+    assert "[phone]" in it["desc"] and "555-1212" not in json.dumps(chat.calls)     # masked before the model
+    assert r["duplicate"] is not None and it["state"] == "review"                    # a real open case nearby
+    assert r["note"]["header"] == "Request VISIT-0001" and "reviewing" in r["note"]["text"]
+    assert "filed as" not in chat.calls[0][-1]["content"]
+    assert miss["located"] == "not located" and miss["item"]["lat"] is None
+    assert click["located"] == "map click" and click["item"]["district"] is not None
+    assert [x for x in s.arrivals if x.startswith("V")] == ["V0001", "V0002", "V0003"]
+    assert s.score.get("type_blind_n", 0) == 0        # visitors have no city label: never scored
+
+
+def test_a_visitor_report_needs_words(store):
+    async def go():
+        mgr = manager(store, FakeChat())
+        s = mgr.create(mode="live", day=None, sample=None, hands_free=False)
+        await mgr.tasks[s.id]
+        with pytest.raises(ValueError):
+            await mgr.complaint(s, description="x", address="125 main st")
+    asyncio.run(go())
+
+
+def test_the_booth_loop_runs_whole_days_unattended_even_with_the_model_down(store, monkeypatch):
+    """Fallbacks all the way: rules triage, fixed-pipeline plans, countdown approvals."""
+    monkeypatch.setattr(sessions_mod, "APPROVAL_COUNTDOWN_S", 0.05)
+    monkeypatch.setattr(booth_mod, "HOLD_S", 0.05)
+    monkeypatch.setattr(sessions_mod, "REPLAY_DAYS", [{"day": D.isoformat(), "label": "t", "note": ""}])
+
+    async def go():
+        mgr = manager(store, FakeChat(fail=True))
+        b = booth_mod.Booth(mgr)
+        b.start(sample=20)
+        for _ in range(400):
+            await asyncio.sleep(0.05)
+            if b.cycles >= 2:
+                break
+        b.stop()
+        await asyncio.sleep(0.05)
+        return mgr, b
+    mgr, b = asyncio.run(go())
+    assert b.cycles >= 2 and b.errors == [], b.errors
+    first = list(mgr.sessions.values())[0]
+    types = [e["type"] for e in first.events.history]
+    assert "booth_cycle" in types and "booth_next" in types and types[-1] == "session_finished"
+    assert first.plans and all(p.status == "approved" and p.by == "fixed pipeline" for p in first.plans.values())
+    assert any(e["type"] == "comms_ready" for e in first.events.history)
+    assert not b.on

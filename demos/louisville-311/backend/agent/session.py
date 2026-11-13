@@ -45,6 +45,8 @@ class Session:
     model_down: str = ""
     score: dict = field(default_factory=dict)
     plans: dict = field(default_factory=dict)
+    history: dict = field(default_factory=dict)          # per-type close times citizen notes may quote (live only)
+    visitors: int = 0
     cancelled: bool = False
     running: asyncio.Event = field(default_factory=asyncio.Event)
     review_timers: dict[str, asyncio.Task] = field(default_factory=dict)

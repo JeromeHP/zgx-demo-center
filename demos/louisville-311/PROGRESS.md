@@ -11,9 +11,9 @@ layer became Phase 2, ahead of the older eras.
 | 1 | Wildfire port: 2025 data, map, research chatbot (quick mode), registration | done |
 | 2A | Agent foundations: 2026 backlog, per-type playbooks, simulated crews, model lane, agent LLM client, solver | done |
 | 2B | Triage agent + day replay + review queue + agreement scoring | done |
-| 2C | Program planner agents + scheduling (route/inspection/appointment/sweep/transfer) + approval + what-if | **done** |
-| 2D | Citizen status notes, visitor "report an issue", hands-free booth loop | next |
-| 3 | Older eras 2010–2024: adapters A–D, crosswalk, Era D geocoding, districts, FTS | |
+| 2C | Program planner agents + scheduling (route/inspection/appointment/sweep/transfer) + approval + what-if | done |
+| 2D | Citizen status notes, visitor "report an issue", hands-free booth loop | **done** |
+| 3 | Older eras 2010–2024: adapters A–D, crosswalk, Era D geocoding, districts, FTS | next |
 | 4 | Research deep mode (agent loop, text search, charts) + leadership insights | |
 | 5 | Hardening: recorded booth replay, AMD ROCm run | |
 
@@ -313,3 +313,84 @@ image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py  -> 198 pa
         fallback, turn cap, malformed calls, approve/override/what-if)
 Plan tab in headless Chromium: plan, approve, route view; no JS errors; audit line written
 ```
+
+## Phase 2D — Citizen notes, "report an issue", booth loop (2026-11-13)
+
+**Citizen notes** (`agent/comms.py`).
+- The city's `status_notes` column is empty on every row. Every request now gets a note written from the plan's facts.
+- **What a note says, by state:**
+
+  | State | Note |
+  |---|---|
+  | scheduled | crew or inspector date; inspection follow-up date; sweep size |
+  | booked | appointment date |
+  | escalated | supervisor at the owning agency |
+  | transferred | partner and its target date |
+  | queue | target date; when overdue, says so and why (the crews' shifts were full) |
+  | duplicate | the earlier report's number |
+  | review | being reviewed |
+
+- **What a note never does:**
+  - quote the resident's own text;
+  - claim a hand-off job is "fixed";
+  - quote close-time history in a replay, where it would come from the future and is biased toward fast cases.
+- **The model rewrite.** The model can rewrite a note warmer, or in **Spanish**. `check()` shows the rewrite only if every date and agency in the note survives verbatim (in the target language's date form), it adds no number, and it never says fixed / repaired / resolved (or the Spanish equivalents). Otherwise the template stands, and the UI shows the failed check and the rejected text.
+- **What running it showed:**
+  - The model always dropped a leading "Request VISIT-0001:", so the number moved to a header, like an SMS or email subject.
+  - Offering the model translated dates the note did not state led it to add them, which the check caught; now only the note's own dates are offered.
+  - Live, 6 Spanish rewrites of plan notes passed in 4.3 s.
+
+**Report an issue** (`SessionManager.complaint`).
+- A booth visitor's text is masked, then located against the city's own geocoded addresses: the exact address, else the nearest house number on the street (offline, no geocoder). Otherwise a map click is used, with the district from the nearest record.
+- The report jumps the model queue (lane 0) and is triaged like any request, but with no filed type to compare (never scored).
+- It is checked against the real open backlog nearby and answered with a note.
+- **Live tests:**
+  - "Couch and tires in the alley" at 408 Louis Coleman Jr Dr: Illegal Dumping P2, *already reported as SR-LID-26-159436*, to review, 1.3–2 s.
+  - A map click on the I-65 ramp gave KYTC.
+  - A dead deer gave Animal Services P2.
+
+**Booth loop** (`agent/booth.py`). Each cycle:
+1. replay a curated day (60 requests) hands-free;
+2. plan every program;
+3. each plan approves on a 20 s countdown;
+4. send the partner packets and write the notes;
+5. hold for 25 s;
+6. move to the next day.
+
+Errors are counted and the loop carries on. Browsers follow it: the page re-attaches to each new session (`booth_next`), switches to Plan when planning starts and back to Dispatch on a new day.
+
+**Acceptance run:** 31 minutes unattended (12:59–13:30).
+
+| Measure | Result |
+|---|---|
+| Full cycles | **7**, through all three curated days, 218–271 s each |
+| Booth errors | **0** |
+| Container exceptions | **0** |
+| Container memory | steady at 349–489 MB |
+| Hands-free approvals | 62 |
+| Plans by the agent (sessions still in memory) | 38 of 42 |
+| Plans by the labelled fixed pipeline | 4 of 42, mostly code enforcement on the 9k-backlog days, where the agent sometimes uses all 16 turns |
+| Plan time | median 13.7 s, max 88.8 s |
+
+**UI.**
+- Dispatch:
+  - a **Report an issue** form with address autocomplete from the city's records, "pick on the map" (verified with a real mouse click), a result card with the duplicate and the note, and En español / Rewrite warmer;
+  - the **Booth loop** toggle and status;
+  - "what the resident is told" on request cards.
+- Plan: **Citizen updates** after approval (one note of each kind), with En español / Rewrite warmer and a pass count.
+- Fixed:
+  - the plan table compared cells as strings (it marked "Crew time 101%" as a win; P1 had no highlight);
+  - replayed events of other programs overwrote the selected plan's routes.
+
+**Verification:**
+```
+image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py  -> 222 passed
+       (new: test_metro311_comms 22 -- templates, the rewrite check in en/es, polish fallback;
+        sessions +3 -- visitor report located/masked/deduped/answered, booth cycles with the model down)
+host:  python -m pytest tests -q  -> 505 passed, 26 skipped;  UI audit PASS;  sync checks current
+```
+
+### Open items
+- Exercise **Install / Load Demo from the launcher** (still only run by hand).
+- Code enforcement on very large backlogs sometimes needs all 16 turns. A first-turn "escalate the P1s you cannot reach" hint, or a pre-computed escalation proposal in the brief, would save turns.
+- Phase 3: older eras (2010–2024).

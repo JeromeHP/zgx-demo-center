@@ -24,13 +24,16 @@ import logging
 import time
 from collections import OrderedDict
 
-from backend.agent import rules, score, triage
+import h3
+
+from backend.agent import comms, rules, score, triage
 from backend.agent.plan import PlanRun, next_workday, partner_packets, pool_for
 from backend.agent.planner import Planner, template_briefings
 from backend.agent.session import Cancelled, Session
 from backend.agent.world import WorkItem
 from backend.lane import Lane, gated
 from backend.llm import LLMError
+from backend.pii_mask import mask
 
 logger = logging.getLogger("louisville-311.sessions")
 
@@ -73,8 +76,9 @@ def score_backlog(s: Session, items: list[WorkItem]) -> None:
 
 
 class SessionManager:
-    def __init__(self, *, world, playbooks, crews, lane: Lane, chat, audit):
+    def __init__(self, *, world, playbooks, crews, lane: Lane, chat, audit, history: dict | None = None):
         self.world, self.playbooks, self.crews, self.lane, self.audit = world, playbooks, crews, lane, audit
+        self.history = history  # whole-record close times: quoted in live notes only (a replay must not see the future)
         self.chat = chat                      # OllamaChat-style callable (tests inject a fake)
         self.sessions: OrderedDict[str, Session] = OrderedDict()
         self.tasks: dict[str, asyncio.Task] = {}
@@ -248,6 +252,7 @@ class SessionManager:
         for it in backlog:
             s.index.add(it)
         s.day = self.world.store.as_of
+        s.history = self.history or {}
         s.events.emit("session_started", mode="live", day=s.day.isoformat() if s.day else None, arrivals=0,
                       backlog=len(backlog), playbook_version=s.pins.version, clock="as of the latest republish")
         s.status = "triaged"
@@ -480,14 +485,17 @@ class SessionManager:
         for c in plan.crew_view():
             for st in c["stops"]:
                 for r in st["refs"]:
-                    crew_of[r] = (c["crew"], st["n"], st["arrive"])
+                    crew_of[r] = (c["crew"], st["n"], st["arrive"], len(st["refs"]))
+        follow = {f["ref"]: dt.date.fromisoformat(f["date"]) for f in plan.follow_ups}
         for ref, it in plan.items.items():
             if ref in crew_of:
                 it.state = "scheduled"
+                it.scheduled_for, it.sweep_n, it.follow_up = plan.plan_date, crew_of[ref][3], follow.get(ref)
                 it.reason = (f"{plan.plan_date.isoformat()}: {crew_of[ref][0]} stop {crew_of[ref][1]} "
                              f"at {crew_of[ref][2]} (SIMULATED crew)")
             elif ref in plan.booked_later:
                 it.state = "booked"
+                it.scheduled_for = dt.date.fromisoformat(plan.booked_later[ref])
                 it.reason = f"Appointment booked for {plan.booked_later[ref]}"
             elif ref in plan.escalated:
                 it.state = "escalated"
@@ -500,6 +508,7 @@ class SessionManager:
         for it in s.items.values():
             if it.program == "partners" and it.state == "routed":
                 it.state = "transferred"
+                it.scheduled_for = self.plan_date(s)
                 it.reason = f"Packet sent to {it.owner} on {self.plan_date(s).isoformat()}; SLA due {it.due}"
                 n += 1
         self.audit.write("partners_sent", session=s.id, requests=n, plan_date=self.plan_date(s).isoformat())
@@ -531,3 +540,87 @@ class SessionManager:
                 "what_if_crews": len(clone.crews), "extra_crews": extra_crews, "extra_minutes": extra_minutes,
                 "replan_extra_crews": total_crews, "replan_extra_minutes": total_minutes,
                 "fifo_what_if": clone.baseline, "seconds": round(time.time() - t0, 2)}
+
+
+    # -- citizen notes (2D) -------------------------------------------------------------
+
+    def notes(self, s: Session, refs: list[str]) -> list[dict]:
+        out = []
+        for r in refs:
+            it = s.items.get(r)
+            if it is None:
+                continue
+            n = comms.make_note(it, s.pins, s.items, s.history, today=self.plan_date(s))
+            it.note = n.to_dict()
+            out.append(it.note)
+        return out
+
+    async def polish(self, s: Session, refs: list[str], lang: str, *, priority: int = Lane.VISITOR) -> list[dict]:
+        pairs = []
+        for r in refs[:8]:
+            it = s.items.get(r)
+            if it is not None:
+                pairs.append((comms.make_note(it, s.pins, s.items, s.history, today=self.plan_date(s)), it))
+        try:
+            notes = await comms.polish(pairs, gated(self.chat, self.lane, priority), lang)
+        except LLMError as e:
+            return [{**n.to_dict(), "check": f"model unavailable: {str(e)[:120]}"} for n, _ in pairs]
+        out = []
+        for n in notes:
+            out.append(n.to_dict())
+            s.events.emit("comms_ready", note=n.to_dict())
+        return out
+
+    def plan_notes(self, s: Session, pid: str, limit: int = 8) -> list[dict]:
+        """A sample of the citizen notes an approved plan produces: one of each kind first."""
+        plan = s.plans.get(pid)
+        if plan is None:
+            raise ValueError("no such plan")
+        by_kind: dict[str, list[str]] = {}
+        for ref, it in plan.items.items():
+            by_kind.setdefault(comms.kind_of(it), []).append(ref)
+        order = ["scheduled", "booked", "escalated", "queue", "transferred", "duplicate"]
+        picked: list[str] = []
+        while len(picked) < limit and any(by_kind.get(k) for k in order):
+            for k in order:
+                if by_kind.get(k) and len(picked) < limit:
+                    picked.append(by_kind[k].pop(0))
+        return self.notes(s, picked)
+
+    # -- a visitor's complaint (2D) --------------------------------------------------------
+
+    async def complaint(self, s: Session, *, description: str, address: str | None = None,
+                        lat: float | None = None, lon: float | None = None) -> dict:
+        """A booth visitor reports a problem: located against the city's own
+        addresses (or a map click), triaged at the front of the model queue,
+        checked against real open requests nearby, and answered with a note."""
+        desc, _ = mask((description or "").strip()[:800])
+        if not desc or len(desc.split()) < 2:
+            raise ValueError("describe the problem in a few words")
+        loc = await asyncio.to_thread(self.world.locate, address) if address else None
+        if loc is None and lat is not None and lon is not None:
+            near = await asyncio.to_thread(self.world.district_at, lat, lon)
+            loc = {"address": (address or "").upper() or None, "lat": lat, "lon": lon, "district": near["district"],
+                   "zip": near["zip"], "h3_9": h3.latlng_to_cell(lat, lon, 9), "how": "map click"}
+        s.visitors += 1
+        it = WorkItem(ref=f"V{s.visitors:04d}", rid=f"VISIT-{s.visitors:04d}", origin="visitor",
+                      requested=s.day or self.world.store.as_of, svc_filed=None, desc=desc,
+                      address=(loc or {}).get("address") or ((address or "").upper() or None),
+                      zip=(loc or {}).get("zip"), district=(loc or {}).get("district"),
+                      lat=(loc or {}).get("lat"), lon=(loc or {}).get("lon"), h3_9=(loc or {}).get("h3_9"))
+        s.items[it.ref] = it
+        s.arrivals.append(it.ref)
+        s.events.emit("arrival", item=it.public(), clock="visitor", k=None, n=None)
+        t0 = time.time()
+        try:
+            await triage.triage_batch(s, [it], gated(self.chat, self.lane, Lane.VISITOR))
+        except LLMError as e:
+            it.svc = None
+            it.state, it.by, it.reason = "review", "rules", "The model is unavailable; a dispatcher will classify it."
+            it.review_reasons = [f"model unavailable: {str(e)[:100]}"]
+        self._finish(s, it)
+        note = self.notes(s, [it.ref])[0]
+        s.events.emit("comms_ready", note=note)
+        dup = s.items.get(it.duplicate_of or "")
+        return {"item": it.public(), "note": note, "located": (loc or {}).get("how") or "not located",
+                "duplicate": dup.public() if dup else None, "seconds": round(time.time() - t0, 2)}

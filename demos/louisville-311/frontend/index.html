@@ -310,6 +310,17 @@
   .wi input { width: 56px; background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px 6px; }
   .h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); font-weight: 600; margin: 12px 0 4px; }
 
+  /* ---------- citizen side ---------- */
+  details.report { border-top: 1px solid var(--border); padding: 10px 16px; }
+  details.report summary { cursor: pointer; color: var(--text-0); font-weight: 600; font-size: 12.5px; }
+  details.report textarea, details.report input { width: 100%; background: var(--bg-2); border: 1px solid var(--border-strong);
+    border-radius: 6px; padding: 7px 9px; margin-top: 7px; }
+  details.report textarea { min-height: 58px; resize: vertical; }
+  .note { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: rgba(53,196,107,.08); border: 1px solid rgba(53,196,107,.35);
+    font-size: 11.5px; color: var(--text-1); line-height: 1.45; }
+  .note b { color: var(--text-0); } .note .sub { display: block; margin-top: 3px; }
+  .booth { color: #9ec5f4; font-size: 11px; }
+
   @media (max-width: 1000px) {
     :root { --panel-w: 300px; }
     #stats { min-width: 150px; }
@@ -363,6 +374,7 @@
             <button class="btn" id="d-pause" type="button" disabled>Pause</button>
             <button class="btn" id="d-end" type="button" disabled>End</button>
             <label class="chk" title="Each review item gets a countdown, then the fail-safe decision (keep the filed type, keep P1, never merge; outreach always waits)"><input type="checkbox" id="d-hf"> Hands-free</label>
+            <label class="chk" title="Unattended stand: replay a day hands-free, plan every program, approve on countdowns, write citizen notes, next day. Real model runs, nothing pre-recorded."><input type="checkbox" id="d-booth"> Booth loop</label>
           </div>
         </div>
         <div class="clockline"><span class="clock" id="d-clock">—</span><span class="meta" id="d-progress"></span></div>
@@ -370,7 +382,17 @@
         <div class="banner" id="d-banner">The city's data has dates, not times: the replay clock is simulated.</div>
         <div class="meta" id="d-status"></div>
         <div class="score" id="d-score"></div>
+        <div class="booth" id="d-booth-status"></div>
       </div>
+      <details class="report" id="d-report">
+        <summary>Report an issue — as a resident</summary>
+        <textarea id="r-desc" maxlength="800" placeholder="What is wrong? e.g. Someone dumped tires in the alley behind my house"></textarea>
+        <input id="r-addr" list="r-addrs" autocomplete="off" placeholder="Street address (matched to the city's records)">
+        <datalist id="r-addrs"></datalist>
+        <div class="wi"><button class="btn" id="r-pick" type="button">or pick on the map</button><span class="meta" id="r-loc"></span></div>
+        <div class="wi"><button class="btn primary" id="r-send" type="button">Send report</button><span class="meta">jumps the model queue</span></div>
+        <div id="r-result"></div>
+      </details>
       <div class="lanes" id="d-lanes"></div>
       <div class="scroll" id="cards"></div>
     </div>
