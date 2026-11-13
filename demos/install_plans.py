@@ -531,8 +531,11 @@ INSTALL_PLANS = {
         # Grace CPU inside a python:3.12-slim container -- no GPU in the
         # container, so no profile overrides and no `requires`.
         "steps": [
-            # Shared with Grant Machine: a no-op download when Grant is installed.
-            {"label": "Pulling analyst model (~22GB — qwen3.6:35b)", "cmd": "ollama pull qwen3.6:35b"},
+            # Shared with Grant Machine and PII. Guarded, the way PII's step is:
+            # a bare `ollama pull` on a box that already has the tag can swap
+            # the build under the demos sharing it (pii README, "pull" warning).
+            {"label": "Pulling analyst model (~22GB — qwen3.6:35b)",
+             "cmd": "ollama list | grep -q '^qwen3.6:35b' || ollama pull qwen3.6:35b"},
             # 8k-context registration (Modelfile.fire); same pattern as vehicle-inspector.
             {"label": "Registering Ollama model (fire-analyst, 8k context)",
              "cmd": "ollama list | grep -q '^fire-analyst' || (cd {dir} && ollama create fire-analyst -f Modelfile.fire)"},
