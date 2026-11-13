@@ -9,9 +9,9 @@ layer became Phase 2, ahead of the older eras.
 |---|---|---|
 | 0 | Preflight | done |
 | 1 | Wildfire port: 2025 data, map, research chatbot (quick mode), registration | done |
-| 2A | Agent foundations: 2026 backlog, per-type playbooks, simulated crews, model lane, agent LLM client, solver | **done** |
-| 2B | Triage agent + day replay + review queue + agreement scoring | next |
-| 2C | Program planner agents + scheduling (route/inspection/appointment/sweep/transfer) + approval + what-if | |
+| 2A | Agent foundations: 2026 backlog, per-type playbooks, simulated crews, model lane, agent LLM client, solver | done |
+| 2B | Triage agent + day replay + review queue + agreement scoring | **done** |
+| 2C | Program planner agents + scheduling (route/inspection/appointment/sweep/transfer) + approval + what-if | next |
 | 2D | Citizen status notes, visitor "report an issue", hands-free booth loop | |
 | 3 | Older eras 2010–2024: adapters A–D, crosswalk, Era D geocoding, districts, FTS | |
 | 4 | Research deep mode (agent loop, text search, charts) + leadership insights | |
@@ -188,4 +188,61 @@ image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py   -> 152 p
        (new: test_metro311_playbooks, _solver, _lane; wildfire's in the same session)
 UI audit PASS; sync_ui/sync_metrics --check current
 Playbooks tab in headless Chromium: 55 rows, drawer edit, no JS errors
+```
+
+## Phase 2B — Triage agent, replay, review, score (2026-11-13)
+
+**How a replayed day runs** (`agent/sessions.py`):
+1. The day's requests are taken in the city's own order, optionally as an evenly spaced sample.
+2. The work open when the day began is loaded (14,970 cases on 2025-08-12) and rules-scored, along with a SIMULATED queue of the last 3 days of hand-offs, for duplicate checks and for 2C.
+3. Requests stream onto a SIMULATED clock (dates only in the source).
+4. Info calls and requests with no usable description are triaged by the rules on the spot. The rest go to the model in batches of 6, **blind** to the filed type.
+5. Review items wait in a queue while the stream carries on. **Hands-free** gives each one a 12 s countdown, then applies the fail-safe: keep the filed type, keep P1, never merge, and outreach always waits for a person.
+
+**The triage agent** (`agent/triage.py`).
+- One structured call per 6 requests; thinking off; every list capped.
+- **What the model sees:** the city's own type catalogue with definitions, the P1–P4 rubric, and per request the description, address, district, hazard-cue floor and up to 3 nearby open requests.
+- **What it never sees:** request ids (the SR prefix encodes the type), the filed type of a blind request, close dates, agency, status, or anything after the day. `test_metro311_sessions` plants each of these and checks every prompt.
+- **Gates.** A request is reviewed when the re-type **changes who does the work**. Trash vs Solid Waste Violation is the same inspector, so that is only noted; Streets vs KYTC goes to review. A request is also reviewed when:
+  - it is P1;
+  - confidence is low;
+  - it is a sensitive type;
+  - it is a possible duplicate the rules could not settle;
+  - the agent asks for review;
+  - the agent goes below a P1 hazard floor (a P2 floor just raises it quietly).
+
+**Measured (live, qwen3.6:35b):**
+
+| Replay | Time | Model s/request | Type agrees with city (blind) | Top-2 | Review |
+|---|---|---|---|---|---|
+| 2025-08-12, 60 sample | 52 s | 1.24 | 66.7% (n=39) | 76.9% | 13 after tuning (19 before) |
+| 2025-03-11, 120 sample | 85 s | 1.27 | 62.3% (n=61) | 77.0% | 25 of 120 (79 work requests) |
+| 2025-01-15 ice storm, 60, hands-free | 62 s | 1.22 | 100% (n=50) | 100% | 2, both cleared by countdown |
+
+Many disagreements are the agent applying the city's own definitions. Examples:
+- A pothole on the I-265 on-ramp filed as Streets is KYTC.
+- A declining back-yard tree filed as Trees is Exterior.
+
+Agreement is reported as such, never as accuracy.
+
+**Fixes found by running it:**
+- A staff name in a call-taker note ("assign to …") reached the screen. Masking now covers "assign to / spoke with / forwarded to <Name>" but keeps departments ("forwarded to Public Works").
+- A stray Chinese word appeared in one reason; the prompt now asks for plain English.
+- The agent's reasons cited the prompt's labels ("N1"); they are now rewritten to the clickable request refs.
+- Routing agreement is low on small samples because it scores the *agent's* type. The playbooks themselves cover 98.1% of the agency the city recorded for the filed type, after adding C&R Property Maintenance to High Weeds.
+
+**UI.** A **Dispatch** tab:
+- replay controls (an ordinary Tuesday, the busiest day, the ice storm, plus the live backlog), sample size and hands-free;
+- the simulated clock and a progress bar;
+- score tiles (agreement, top-2, routing, waiting for a person, P1s, model time);
+- four lanes: Review, Routed, Duplicates, Info calls;
+- review cards with filed → agent type, priority and reason, hazard chips, the duplicate candidate, and Accept / Keep filed / Merge / Not a duplicate / change type / change priority;
+- countdown bars when hands-free;
+- the map in work mode: review orange, routed blue, others gray, a white ring for P1.
+
+**Verification:**
+```
+image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py  -> 179 passed
+       (new: test_metro311_triage 18, test_metro311_sessions 9, incl. the leakage test)
+Dispatch tab in headless Chromium: 60-request replay of 2025-08-12, no JS errors
 ```

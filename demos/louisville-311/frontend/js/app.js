@@ -7,6 +7,7 @@ import {drawHist, loadTimeline, resetRange, setupTimeline} from "./timeline.js";
 import {setupResearch} from "./research.js";
 import {setupTabs} from "./tabs.js";
 import {setupPlaybooks} from "./playbooks.js";
+import {setupDispatch} from "./dispatch.js";
 
 function refresh() { loadTimeline(); drawHist(); scheduleMap(); }
 
@@ -77,6 +78,7 @@ function setWhere(w) {
   setupResearch((mapWhere) => { resetFilters(); setWhere(mapWhere); refresh(); });
   setupTabs();
   setupPlaybooks();
+  setupDispatch();
   $("provenance").textContent =
     `Louisville Metro 311 · ${fmt(s.requests)} requests · ${fmtSpan(s.date_min, s.date_max)} · historical record, not live data`;
   initMap(!!src.basemap, updateStats);

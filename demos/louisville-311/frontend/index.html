@@ -240,6 +240,47 @@
   ul.hist { list-style: none; padding: 0; margin: 0; font-size: 11.5px; color: var(--text-1); }
   ul.hist li { padding: 5px 0; border-bottom: 1px solid var(--border); }
 
+  /* ---------- dispatch ---------- */
+  body.work-on #timeline, body.work-on #provenance, body.work-on #view-tools .rq { display: none; }
+  body.work-on #map { bottom: 0; }
+  .ctl { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+  .ctl select { background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 7px; min-width: 0; }
+  .ctl .row2 { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .chk { display: inline-flex; gap: 5px; align-items: center; color: var(--text-1); cursor: pointer; font-size: 12px; }
+  .banner { font-size: 11px; color: #f2c46d; margin-top: 8px; }
+  .clockline { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .clockline .clock { font-size: 20px; font-weight: 700; }
+  .bar { height: 4px; background: var(--bg-3); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--hp-blue-light); transition: width .3s; }
+  .score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+  .score div { background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+  .score b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .score span { color: var(--text-2); font-size: 10.5px; }
+  .lanes { display: flex; gap: 4px; padding: 8px 16px 0; border-bottom: 1px solid var(--border); }
+  .lanes button { background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; cursor: pointer; color: var(--text-2); font-size: 12px; }
+  .lanes button.on { color: var(--text-0); border-bottom-color: var(--hp-blue-light); }
+  .lanes button .n { font-variant-numeric: tabular-nums; color: var(--text-1); }
+  #cards { padding: 8px 12px 14px; }
+  .card { background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; margin: 8px 0; }
+  .card.hl { border-color: var(--hp-blue-light); box-shadow: 0 0 0 1px var(--hp-blue-light) inset; }
+  .card .top { display: flex; gap: 6px; align-items: baseline; justify-content: space-between; }
+  .card .ttl { font-weight: 650; font-size: 12.5px; }
+  .card .addr { color: var(--text-2); font-size: 11px; }
+  .card .desc { color: var(--text-1); font-size: 12px; line-height: 1.4; margin: 5px 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+  .card .desc.open { -webkit-line-clamp: unset; }
+  .card .why { font-size: 11.5px; color: var(--text-1); margin: 4px 0; }
+  .card ul.rs { margin: 4px 0; padding-left: 16px; font-size: 11.5px; color: #f2c46d; }
+  .card .acts { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
+  .card .acts .btn { padding: 4px 8px; font-size: 11.5px; }
+  .card .acts select { background: var(--bg-3); border: 1px solid var(--border-strong); border-radius: 6px; padding: 3px 5px; font-size: 11.5px; }
+  .card .dup { border-left: 2px solid var(--text-2); padding: 3px 7px; margin: 6px 0; font-size: 11.5px; color: var(--text-1); }
+  .card .cd { height: 3px; background: var(--bg-3); border-radius: 2px; margin-top: 7px; overflow: hidden; }
+  .card .cd > i { display: block; height: 100%; background: #f2c46d; width: 100%; }
+  .chipz { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
+  .hz { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: rgba(229,83,75,.16); color: #ffb3ae; border: 1px solid rgba(229,83,75,.4); }
+  .by { font-size: 10px; color: var(--text-2); text-transform: uppercase; letter-spacing: .05em; }
+  .empty { color: var(--text-2); font-size: 12px; padding: 14px 4px; line-height: 1.5; }
+
   @media (max-width: 1000px) {
     :root { --panel-w: 300px; }
     #stats { min-width: 150px; }
@@ -250,6 +291,7 @@
 <div id="app">
   <aside id="panel">
     <nav id="tabs" role="tablist">
+      <button type="button" data-tab="dispatch" role="tab">Dispatch</button>
       <button type="button" data-tab="research" class="on" role="tab">Research</button>
       <button type="button" data-tab="playbooks" role="tab">Playbooks</button>
     </nav>
@@ -280,6 +322,28 @@
       </div>
     </div>
     </div>
+    <div class="tabpane" id="tab-dispatch" hidden>
+      <div class="sect">
+        <h2>Triage desk</h2>
+        <div class="ctl">
+          <select id="d-day" title="What to work on"></select>
+          <select id="d-sample" title="How many of the day's requests"><option value="60">60 requests</option><option value="120">120 requests</option><option value="all">Whole day</option></select>
+          <div class="row2">
+            <button class="btn primary" id="d-start" type="button">▶ Start</button>
+            <button class="btn" id="d-pause" type="button" disabled>Pause</button>
+            <button class="btn" id="d-end" type="button" disabled>End</button>
+            <label class="chk" title="Each review item gets a countdown, then the fail-safe decision (keep the filed type, keep P1, never merge; outreach always waits)"><input type="checkbox" id="d-hf"> Hands-free</label>
+          </div>
+        </div>
+        <div class="clockline"><span class="clock" id="d-clock">—</span><span class="meta" id="d-progress"></span></div>
+        <div class="bar"><i id="d-bar"></i></div>
+        <div class="banner" id="d-banner">The city's data has dates, not times: the replay clock is simulated.</div>
+        <div class="meta" id="d-status"></div>
+        <div class="score" id="d-score"></div>
+      </div>
+      <div class="lanes" id="d-lanes"></div>
+      <div class="scroll" id="cards"></div>
+    </div>
     <div class="tabpane" id="tab-playbooks" hidden>
       <div class="sect scroll">
         <h2>How each request type is handled</h2>
@@ -300,7 +364,7 @@
   <div id="map"></div>
 
   <div id="view-tools" class="overlay">
-    <button class="btn" id="btn-3d" type="button" title="Extrude hexes by request count">3D</button>
+    <button class="btn rq" id="btn-3d" type="button" title="Extrude hexes by request count">3D</button>
     <button class="btn" id="btn-county" type="button">Jefferson County</button>
     <button class="btn" id="btn-downtown" type="button">Downtown</button>
   </div>

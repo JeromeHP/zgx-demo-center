@@ -15,6 +15,11 @@ const DOWNTOWN = [[-85.79, 38.225], [-85.725, 38.265]];
 const TIP = {background: "#131820", color: "#F2F4F7", fontSize: "12px", border: "1px solid #ffffff29"};
 
 let map, overlay, onStats = () => {};
+// Work mode: the Dispatch / Plan tabs draw their own layers (session requests,
+// crew routes) instead of the request map. Lanes use the validated status pair
+// plus a neutral gray: three hues at most (dataviz rule for scatter).
+let workMode = false, workLayers = [], workLegend = "";
+export const LANE = {review: OPEN, routed: CLOSED, other: [126, 138, 154]};
 
 const protocol = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", protocol.tile);
@@ -78,7 +83,8 @@ function serviceName(i) {
   return state.summary?.services?.[i]?.name ?? "Unknown type";
 }
 
-function tooltip({index, layer}) {
+function tooltip({index, layer, object}) {
+  if (layer?.props?.workTooltip) return object ? {html: layer.props.workTooltip(object), style: TIP} : null;
   const d = state.lastData;
   if (!d || index < 0 || !layer) return null;
   if (layer.id === "bins") {
@@ -92,8 +98,31 @@ function tooltip({index, layer}) {
   return null;
 }
 
+export function setWorkMode(on) {
+  workMode = on;
+  if (on) { overlay?.setProps({layers: workLayers}); $("legend").innerHTML = workLegend; }
+  else if (state.lastData) { render(state.lastData); scheduleMap(); }
+}
+
+export function setWorkLayers(layers, legendHtml) {
+  workLayers = layers; workLegend = legendHtml || "";
+  if (workMode && overlay) { overlay.setProps({layers}); $("legend").innerHTML = workLegend; }
+}
+
+export function flyTo(lon, lat, zoom = 15) {
+  map?.flyTo({center: [lon, lat], zoom: Math.max(map.getZoom(), zoom), duration: 800});
+}
+
+export function fitTo(points, padding = 60) {
+  if (!map || !points.length) return;
+  let w = 180, s = 90, e = -180, n = -90;
+  for (const [lon, lat] of points) { w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat); }
+  map.fitBounds([[w, s], [e, n]], {padding, duration: 800, maxZoom: 14});
+}
+
 export function render(d) {
   state.lastData = d;
+  if (workMode) return;
   const layers = [];
   if (d.mode === "bins") {
     const idx = d.cell.map((_, i) => i);
@@ -147,7 +176,7 @@ let mapCtl = null, mapTimer = null;
 export function scheduleMap() { clearTimeout(mapTimer); mapTimer = setTimeout(loadMap, 120); }
 
 export async function loadMap() {
-  if (!map || !state.summary) return;
+  if (!map || !state.summary || workMode) return;
   mapCtl?.abort();
   mapCtl = new AbortController();
   const b = map.getBounds();

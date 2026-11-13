@@ -126,7 +126,7 @@ types:
     sla_days: {P1: 1, P2: 2, P3: 3, P4: 7}
     dedupe: {radius_m: 30, window_days: 7}
   Solid Waste Container Request:
-    desc: "A new, replacement or repaired garbage or recycling cart (broken lid, wheel, stolen cart)."
+    desc: "A household needs a cart: new, replacement or repaired garbage or recycling cart (broken lid, wheel, stolen)."
     program: collection
     mode: route
     owner: [Public Works SWMS Admin]
@@ -168,7 +168,7 @@ types:
     dedupe: {radius_m: 150, window_days: 14}
   # ---- Code enforcement -------------------------------------------------------------------
   Exterior:
-    desc: "Code violation on the outside of private property: debris, junk, overgrowth, dumpsters, damaged structures, dead trees on private land."
+    desc: "The condition of a PRIVATE property's outside: debris, junk, general neglect, overgrowth and vines, dead or dying trees on private land, damaged structures, dumpsters, outdoor A/C units."
     program: code_enforcement
     mode: inspection
     owner: [C&R Property Maintenance Enforcement, MSD Flood Plain]
@@ -189,10 +189,10 @@ types:
     follow_up_days: 14
     cues: {P1: [no heat, no water, exposed wiring, ceiling falling], P2: [no a/c, a/c is not working, mold, leaking, children]}
   High Weeds/Grass:
-    desc: "Grass or weeds over the legal height on private or vacant property."
+    desc: "Grass or weeds over the legal height, usually a vacant lot or an unmowed yard (when the complaint is a property's general neglect, it is Exterior)."
     program: code_enforcement
     mode: inspection
-    owner: [C&R Vacant Lots Enforcement, Metro Parks]
+    owner: [C&R Vacant Lots Enforcement, C&R Property Maintenance Enforcement, Metro Parks]
     close: resolution
     default_priority: P4
     service_min: 15
@@ -208,7 +208,7 @@ types:
     service_min: 20
     follow_up_days: 10
   Solid Waste Violation:
-    desc: "Carts left out in the street or on the sidewalk, overflowing dumpsters, set-out rule violations."
+    desc: "Someone else's carts left out in the street or on the sidewalk, overflowing dumpsters, items set out against the rules."
     program: code_enforcement
     mode: inspection
     owner: [C&R Property Maintenance Enforcement]
@@ -267,7 +267,7 @@ types:
     cues: {P2: [inside the home, in the apartment, children, bit]}
   # ---- Parks & forestry --------------------------------------------------------------------
   Trees:
-    desc: "A city or right-of-way tree that is down, hanging, dead, blocking signs or needs trimming."
+    desc: "A tree on PUBLIC land or the street right of way that is down, hanging, dead, blocking signs or needs trimming (a private tree is Exterior)."
     program: parks_forestry
     mode: route
     owner: [Urban Forestry]

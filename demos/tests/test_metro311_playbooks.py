@@ -46,7 +46,7 @@ def test_playbooks_are_internally_consistent(book):
                                                           "Lead Concern", "Business Concern", "Odor", "Open Burn",
                                                           "Smoking Ordinance Violation", "Tobacco Ordinance"):
             assert p.follow_up_days, f"{p.service}: a code inspection books a follow-up"
-        assert p.desc and len(p.desc) <= 160
+        assert p.desc and len(p.desc) <= 200  # one catalog line in every triage prompt
     # Sensitive work is never auto-dispatched.
     assert book.pin().get("Homeless Camp Concern").review_always
 

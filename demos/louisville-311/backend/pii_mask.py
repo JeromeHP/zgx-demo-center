@@ -6,7 +6,8 @@ licence plates and callers' names. Those are replaced at build time, so
 neither the LLM nor the UI ever handles them.
 
 Names are masked only where the text says it is giving one ("my name is",
-"resident's name is", "caller's name is"). A general name regex masks street
+"resident's name is", "caller's name is") or where a call-taker note names
+staff ("assign to …", "spoke with …", "forwarded to …"). A general name regex masks street
 names ("Lee", "Taylor Blvd") far more often than people, so it is not tried.
 Plates likewise only after a plate word ("lic", "license plate", "LP#", "tag").
 """
@@ -28,6 +29,14 @@ _PLATE = re.compile(
 # capitalised words after the phrase.
 _NAME = re.compile(r"(?i)(\b(?:my|his|her|their|caller'?s|resident'?s|citizen'?s|tenant'?s|owner'?s)\s+name\s+is\s+)"
                    r"(?-i:[A-Z][a-zA-Z'-]+(?:\s+[A-Z][a-zA-Z'-]+){0,2})")
+# Staff names in call-taker notes: "assign to Jane Doe", "spoke with John and Mike".
+# A capitalised department after the same verbs is kept.
+_ORG_WORDS = {"Public", "Works", "Metro", "Parks", "Department", "Division", "MSD", "LMPD", "Police", "Fire",
+              "Forestry", "Services", "Enforcement", "Solid", "Waste", "Code", "Animal", "Health", "Team", "Crew",
+              "Supervisor", "Inspector", "Planning", "Zoning", "Urban", "APCD", "KYTC", "Louisville", "Engineering",
+              "Traffic", "Housing", "Office", "Council", "Councilman", "Councilwoman", "Water", "Company"}
+_STAFF = re.compile(r"(?i)(\b(?:assign(?:ed)?\s+to|spoke\s+(?:with|to)|forward(?:ed)?\s+to)\s+)"
+                    r"(?-i:[A-Z][a-zA-Z'-]+(?:\s+[A-Z][a-zA-Z'-]+)?(?:\s+and\s+[A-Z][a-zA-Z'-]+(?:\s+[A-Z][a-zA-Z'-]+)?)?)")
 
 
 def mask(text: str | None) -> tuple[str | None, int]:
@@ -38,4 +47,14 @@ def mask(text: str | None) -> tuple[str | None, int]:
     text, n_phone = _PHONE.subn("[phone]", text)
     text, n_plate = _PLATE.subn(lambda m: m.group(1) + "[plate]", text)
     text, n_name = _NAME.subn(lambda m: m.group(1) + "[name]", text)
-    return text, n_mail + n_phone + n_plate + n_name
+    n_staff = 0
+
+    def staff(m):
+        nonlocal n_staff
+        if set(m.group(0)[len(m.group(1)):].split()) & _ORG_WORDS:
+            return m.group(0)  # "forwarded to Public Works" names a department, not a person
+        n_staff += 1
+        return m.group(1) + "[name]"
+
+    text = _STAFF.sub(staff, text)
+    return text, n_mail + n_phone + n_plate + n_name + n_staff
