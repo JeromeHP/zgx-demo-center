@@ -222,11 +222,22 @@ async def install_demo(demo_id: str):
             # keep going: several plans use `cmd-a || cmd-b` fallbacks and
             # tolerate a failing step, so aborting here would break them.
             step_rc = 0
-            async for line in stream_command(cmd, DEMOS_DIR, heartbeat=hb_arg):
-                if isinstance(line, CommandExit):
-                    step_rc = line.code
-                    continue
-                yield sse_event({"type": "output", "line": line})
+            try:
+                async for line in stream_command(cmd, DEMOS_DIR, heartbeat=hb_arg):
+                    if isinstance(line, CommandExit):
+                        step_rc = line.code
+                        continue
+                    yield sse_event({"type": "output", "line": line})
+            except Exception as e:
+                # Anything that escapes here used to end the response mid-chunk,
+                # and the launcher could only say "Lost connection to install
+                # server" -- about an install that had in fact finished. Say what
+                # broke instead; the step itself may still be running.
+                yield sse_event({"type": "error", "msg":
+                                 f"Lost the output of step {i + 1} ({label}): {type(e).__name__}: {e}. "
+                                 "The step may still finish on its own; check the demo's status "
+                                 "before retrying."})
+                return
 
             if step_rc != 0:
                 yield sse_event({"type": "output",

@@ -16,6 +16,22 @@ from pathlib import Path
 # (Fix 3) — long downloads/builds that go quiet otherwise look hung.
 HEARTBEAT_SECONDS = 30
 
+# Longest single output line stream_command will buffer. asyncio's default is
+# 64 KiB, and a progress bar that redraws one line with \r for 30 seconds goes
+# past that before its final newline: readline() raised ValueError, the SSE
+# response died mid-chunk, and the launcher said "Lost connection to install
+# server" on an install that had actually finished (Wildfire's basemap step).
+STREAM_LINE_LIMIT = 1 << 20
+
+
+def _last_redraw(text: str) -> str:
+    """A line redrawn with carriage returns ("12%\r48%\r100%") shows its final
+    state, as a terminal would, not every frame glued together."""
+    if "\r" not in text:
+        return text
+    frames = [f for f in text.split("\r") if f.strip()]
+    return frames[-1] if frames else ""
+
 
 def sse_event(data: dict) -> str:
     return f"data: {json.dumps(data)}\n\n"
@@ -90,6 +106,7 @@ async def stream_command(cmd: str, cwd, new_session: bool = False,
         stderr=asyncio.subprocess.STDOUT,
         cwd=cwd,
         start_new_session=new_session,
+        limit=STREAM_LINE_LIMIT,
     )
     loop = asyncio.get_event_loop()
     start = loop.time()
@@ -104,9 +121,17 @@ async def stream_command(cmd: str, cwd, new_session: bool = False,
             # so no bytes are lost.
             yield _heartbeat_line(heartbeat, loop.time() - start)
             continue
+        except ValueError:
+            # One "line" over STREAM_LINE_LIMIT. readline() has already dropped
+            # it; say so and keep streaming rather than ending the response.
+            yield f"… (output line over {STREAM_LINE_LIMIT // 1024} KB trimmed)"
+            continue
         if not line:
             break
-        yield line.decode(errors="replace").rstrip()
+        raw = line.decode(errors="replace").rstrip()
+        text = _last_redraw(raw)
+        if text or "\r" not in raw:      # blank lines stay; all-blank redraws do not
+            yield text
     await proc.wait()
     # Terminal item: the exit status. Without this the caller cannot tell a
     # successful launch from a failed one, so a demo that never started still
