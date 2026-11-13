@@ -151,6 +151,13 @@ policy **Auto**, it chose the expected regulation for all five documents
 (`reports/eval_nano-auto_*.json`).
 
 Reports: `reports/eval_legacy_*.json` (old demo) and `reports/eval_nano_*.json` (agent).
+
+**Re-checked 2026-11-13 on a newer model build.** Installing Wildfire History Atlas re-pulls
+`qwen3.6:35b`, and the registry had a newer build (digest `096fdbd02fe6` → `a7eb95c53bcf`). On the
+new build, with policy Auto, one run per scenario: 0 leaks in 5 runs, the expected regulation
+chosen on all five, no fallbacks, median 70 s (`reports/eval_newmodel-check_*.json`). Any install
+that runs `ollama pull qwen3.6:35b` can change the model under this demo. Re-run
+`scripts/eval_pii.py` after one.
 <!-- results:end -->
 
 ## Install and run

@@ -1,0 +1,205 @@
+{
+  "label": "newmodel-check",
+  "mode": "agent",
+  "base": "http://localhost:8000",
+  "reps": 1,
+  "timestamp": "20261113T011459Z",
+  "total_leaks": 0,
+  "scenarios": {
+    "healthcare": {
+      "reps": [
+        {
+          "run_id": "d02bcc946a",
+          "status": "done",
+          "wall_s": 96.0,
+          "tokens": 72687,
+          "policy": "hipaa",
+          "fallback": null,
+          "residual": [],
+          "tools": [
+            "set_plan",
+            "run_rules",
+            "run_ner",
+            "list_findings",
+            "contextual_scan",
+            "adjudicate",
+            "verify",
+            "list_findings",
+            "adjudicate",
+            "verify",
+            "request_review",
+            "finish"
+          ],
+          "must_redact": 20,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "redacted_values": 27,
+          "false_positives": [],
+          "precision": 1.0
+        }
+      ],
+      "leak_free_reps": "1/1",
+      "median_wall_s": 96.0,
+      "mean_recall": 1.0,
+      "mean_precision": 1.0
+    },
+    "sled": {
+      "reps": [
+        {
+          "run_id": "967683a731",
+          "status": "done",
+          "wall_s": 92.0,
+          "tokens": 44984,
+          "policy": "ferpa",
+          "fallback": null,
+          "residual": [],
+          "tools": [
+            "set_plan",
+            "run_rules",
+            "run_ner",
+            "list_findings",
+            "contextual_scan",
+            "adjudicate",
+            "verify",
+            "request_review",
+            "finish"
+          ],
+          "must_redact": 17,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "redacted_values": 35,
+          "false_positives": [
+            "Office of Student Services"
+          ],
+          "precision": 0.971
+        }
+      ],
+      "leak_free_reps": "1/1",
+      "median_wall_s": 92.0,
+      "mean_recall": 1.0,
+      "mean_precision": 0.971
+    },
+    "federal": {
+      "reps": [
+        {
+          "run_id": "f55236bccb",
+          "status": "done",
+          "wall_s": 61.1,
+          "tokens": 52585,
+          "policy": "general",
+          "fallback": null,
+          "residual": [],
+          "tools": [
+            "set_plan",
+            "run_rules",
+            "run_ner",
+            "list_findings",
+            "adjudicate",
+            "contextual_scan",
+            "adjudicate",
+            "list_findings",
+            "verify",
+            "request_review",
+            "finish"
+          ],
+          "must_redact": 22,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "redacted_values": 33,
+          "false_positives": [],
+          "precision": 1.0
+        }
+      ],
+      "leak_free_reps": "1/1",
+      "median_wall_s": 61.1,
+      "mean_recall": 1.0,
+      "mean_precision": 1.0
+    },
+    "cjis": {
+      "reps": [
+        {
+          "run_id": "9214ca3a6a",
+          "status": "done",
+          "wall_s": 70.0,
+          "tokens": 59154,
+          "policy": "cjis",
+          "fallback": null,
+          "residual": [],
+          "tools": [
+            "set_plan",
+            "run_rules",
+            "run_ner",
+            "inspect_page_visual",
+            "contextual_scan",
+            "list_findings",
+            "adjudicate",
+            "list_findings",
+            "request_review",
+            "verify",
+            "request_review",
+            "finish"
+          ],
+          "must_redact": 16,
+          "leaks": [],
+          "over_redacted": [],
+          "recall": 1.0,
+          "redacted_values": 23,
+          "false_positives": [
+            "SWAWYWv"
+          ],
+          "precision": 0.957,
+          "visual_redacted": true
+        }
+      ],
+      "leak_free_reps": "1/1",
+      "median_wall_s": 70.0,
+      "mean_recall": 1.0,
+      "mean_precision": 0.957
+    },
+    "gdpr": {
+      "reps": [
+        {
+          "run_id": "6745ded317",
+          "status": "done",
+          "wall_s": 53.1,
+          "tokens": 65960,
+          "policy": "gdpr",
+          "fallback": null,
+          "residual": [],
+          "tools": [
+            "set_plan",
+            "run_rules",
+            "run_ner",
+            "contextual_scan",
+            "list_findings",
+            "adjudicate",
+            "verify",
+            "list_findings",
+            "adjudicate",
+            "verify",
+            "request_review",
+            "finish"
+          ],
+          "must_redact": 18,
+          "leaks": [],
+          "over_redacted": [
+            "works council"
+          ],
+          "recall": 1.0,
+          "redacted_values": 25,
+          "false_positives": [
+            "works council"
+          ],
+          "precision": 0.96
+        }
+      ],
+      "leak_free_reps": "1/1",
+      "median_wall_s": 53.1,
+      "mean_recall": 1.0,
+      "mean_precision": 0.96
+    }
+  }
+}
