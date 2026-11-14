@@ -10,7 +10,9 @@ chatbot that answers plain-language questions by writing SQL on a local LLM.
   - A question goes to qwen3.6:35b on host Ollama -- the same resident copy
     PII and Grant Machine use -- comes back as SQL plus a map filter, is
     checked by sqlguard, runs, and is summarized from the result table alone
-    (research.py).
+    (research.py). Deep mode (deep.py) gives the model tools instead -- SQL,
+    full-text search, charts, the map -- for up to 8 turns, and checks every
+    number in its briefing against what the tools returned.
   - The basemap is a PMTiles extract served from this container, so the demo
     needs no internet once installed.
 
@@ -37,14 +39,15 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import llm, research
+from backend import deep, llm, research
 from backend.agent.world import World
 from backend.agent.booth import Booth
 from backend.agent.sessions import SessionManager
 from backend.api_agents import router as agents_router
 from backend.audit import Audit
 from backend.crews import CrewBook
-from backend.lane import Lane
+from backend.insights import Insights
+from backend.lane import Lane, gated
 from backend.llm import LEDGER, MODEL_LABEL, OLLAMA_MODEL, OllamaChat, chat_with_retry, ollama_chat
 from backend.playbooks import PlaybookBook
 from backend.sources import HISTORICAL, LIVE_SOURCES
@@ -97,8 +100,9 @@ def _load_store() -> Store | None:
         logger.error("%s missing -- run Install (scripts/fetch_data.sh)", PARQUET)
         return None
     store = Store(PARQUET, as_of=_status_as_of(), agent_layers=_agent_layers())
-    logger.info("Loaded %d requests (%s to %s, status as of %s) in %.1fs", store.rows, *store.date_range,
-                store.as_of, store.load_s)
+    logger.info("Loaded %d requests (%s to %s, status as of %s) in %.1fs; text search: %s over %d descriptions "
+                "(%.1fs)", store.rows, *store.date_range, store.as_of, store.load_s, store.text_engine, store.text_rows,
+                store.text_index_s)
     return store
 
 
@@ -111,6 +115,7 @@ async def lifespan(app: FastAPI):
     app.state.store = await asyncio.to_thread(_load_store)
     app.state.http = httpx.AsyncClient(timeout=llm.INFERENCE_TIMEOUT)
     app.state.lane = Lane()
+    app.state.deep_chat = OllamaChat(ledger=LEDGER)   # research deep mode's tool-calling client
     writable = RUNTIME_DIR.is_dir() and os.access(RUNTIME_DIR, os.W_OK)
     if not writable:
         logger.warning("%s is not writable: playbook edits and the audit log are disabled", RUNTIME_DIR)
@@ -119,6 +124,7 @@ async def lifespan(app: FastAPI):
     app.state.crews = CrewBook(CONFIG_DIR / "crews.yaml")
     app.state.audit = Audit(RUNTIME_DIR / "audit.jsonl" if writable else None)
     app.state.world = World(app.state.store) if app.state.store else None
+    app.state.insights = Insights(app.state.store) if app.state.store else None
     app.state.history = await asyncio.to_thread(app.state.world.history_stats) if app.state.world else {}
     app.state.sessions = SessionManager(
         world=app.state.world, playbooks=app.state.playbooks, crews=app.state.crews, lane=app.state.lane,
@@ -140,6 +146,17 @@ for mount, sub in (("/tiles", "tiles"), ("/assets", "assets")):
         app.mount(mount, StaticFiles(directory=DATA_DIR / sub), name=sub)
 if FRONTEND_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
+
+@app.middleware("http")
+async def _revalidate_static(request: Request, call_next):
+    """The page's ES modules must not be served stale from a browser's heuristic cache after
+    an update (a new app.js importing an old module breaks the page). no-cache still lets the
+    browser keep them: it revalidates by ETag and gets a 304."""
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 def _store(request: Request) -> Store:
@@ -353,6 +370,114 @@ async def research_ask(request: Request):
             return await ollama_chat(http, messages, dict(options), on_token)
 
     return StreamingResponse(answer(store, question, chat), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# -- leadership insights -----------------------------------------------------------
+
+def _insights(request: Request) -> Insights:
+    _store(request)
+    return request.app.state.insights
+
+
+@app.get("/api/insights/aging")
+async def insights_aging(request: Request):
+    return await asyncio.to_thread(_insights(request).aging)
+
+
+@app.get("/api/insights/hotspots")
+async def insights_hotspots(request: Request, group: str | None = None):
+    ins = _insights(request)
+    if group and group not in research.GROUP_NAMES:
+        raise HTTPException(400, f"group must be one of: {', '.join(research.GROUP_NAMES)}")
+    return await asyncio.to_thread(ins.hotspots, group or None)
+
+
+@app.get("/api/insights/equity")
+async def insights_equity(request: Request):
+    return await asyncio.to_thread(_insights(request).equity)
+
+
+INSIGHTS_BRIEF_PROMPT = """You are briefing the director of Louisville Metro 311. These figures were computed by SQL
+from the city's 311 record; they are the ONLY facts you may use:
+
+{context}
+
+Write a briefing of 5-7 sentences: what needs attention first, and why. Use ONLY numbers that appear above,
+written as they appear (you may add thousands separators) -- no new arithmetic, percentages or totals. Say where a
+measure has limits when it matters: open status is recorded only for requests filed from 2022; hand-off types
+close when passed on, not when fixed, so a hand-off type open for years is a request never closed in the 311
+system, not a repair still waiting; a long tail of very old open requests is partly a records problem (work done
+but never closed) -- itself worth fixing; more requests means more demand reported, not necessarily more problems.
+No headings, no bullet points, no markdown."""
+
+
+async def insights_brief_stream(ins: Insights, chat) -> AsyncIterator[str]:
+    """The leadership briefing: one streamed call over the three insights, then the same
+    number check deep research uses (deep.ground) against the insight results."""
+    try:
+        context = await asyncio.to_thread(ins.brief_context)
+        known: set[float] = set()
+        for res in await asyncio.to_thread(ins.numbers):
+            deep._collect(res, known)
+    except Exception as e:  # noqa: BLE001
+        yield _sse("error", {"text": f"insights failed: {e}"})
+        return
+    yield _sse("status", {"text": f"Writing the briefing with {MODEL_LABEL}…"})
+    queue: asyncio.Queue = asyncio.Queue()
+    parts: list[str] = []
+
+    async def on_token(piece):
+        parts.append(piece)
+        await queue.put(piece)
+
+    async def run():
+        try:
+            await chat([{"role": "user", "content": INSIGHTS_BRIEF_PROMPT.format(context=context)}],
+                       {"num_predict": 600}, on_token=on_token)
+        finally:
+            await queue.put(None)
+
+    task = asyncio.create_task(run())
+    while (piece := await queue.get()) is not None:
+        yield _sse("token", {"text": piece})
+    try:
+        await task
+    except Exception as e:  # noqa: BLE001
+        yield _sse("error", {"text": f"The model did not answer ({OLLAMA_MODEL}): {e}"})
+        return
+    yield _sse("grounding", deep.ground("".join(parts), known))
+    yield _sse("done", {})
+
+
+@app.post("/api/insights/brief")
+async def insights_brief(request: Request):
+    ins = _insights(request)
+    http, lane = request.app.state.http, request.app.state.lane
+
+    async def chat(messages, options, on_token=None):
+        async with lane.slot(Lane.RESEARCH):
+            return await ollama_chat(http, messages, dict(options), on_token)
+
+    return StreamingResponse(insights_brief_stream(ins, chat), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# -- research (deep mode) ----------------------------------------------------------
+
+@app.post("/api/research/deep")
+async def research_deep(request: Request):
+    """Deep mode: the agent loop in deep.py (tools over the sealed store, up to
+    DEEP_MAX_TURNS model calls), then a streamed briefing whose numbers are
+    checked against the tool results. Every call takes the research lane slot,
+    one at a time, so a replay's triage can run between turns."""
+    body = await request.json()
+    question = str(body.get("question", "")).strip()[:500]
+    if not question:
+        raise HTTPException(400, "question is required")
+    store = _store(request)
+    chat = gated(request.app.state.deep_chat, request.app.state.lane, Lane.RESEARCH)
+    return StreamingResponse(deep.answer(store, question, chat), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 

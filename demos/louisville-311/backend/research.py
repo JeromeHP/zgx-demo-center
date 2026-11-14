@@ -35,7 +35,8 @@ from backend.catalog import GROUP_NAMES
 SUMMARY_ROWS = 50
 
 SCHEMA = """Table `requests` -- Louisville Metro 311 service requests, one row per request.
-Loaded: {date_min} to {date_max} ({rows} requests), from five record systems ("eras"):
+Loaded: {date_min} to {date_max} ({rows} requests). {last_year} is a partial year (through {date_max}); every
+earlier year is complete (2019 has two gaps, below). From five record systems ("eras"):
 'A' 2010-2016, 'B' 2017 to 2019-06-14, 'C' 2019-06-18 to 2019-12-18, 'D' 2020-2021, 'E' 2022 on.
   rid               VARCHAR  service request id, e.g. 'SR-STRT-25-012345' (plain numbers before mid 2019).
                              Before mid 2019 a repeat call about the same request added a row with the same
@@ -81,22 +82,13 @@ Loaded: {date_min} to {date_max} ({rows} requests), from five record systems ("e
   geo_quality       VARCHAR  'source' (located by the city) | 'address_match' | 'street_match' (2019-2021
                              requests located from their address) | 'placeholder' | 'none'
 
-Table `coverage` -- one row per year: year, era, requests, first_day, last_day, and the share (0..1) of that
-year's requests with each field: has_closed_date, has_description, located_by_city, located_by_address,
+Table `coverage` -- one row per year: year, era, requests, first_day, last_day, and SHARES (0..1, e.g. 0.52 means
+52% -- not booleans) of that year's requests with each field: has_closed_date, has_description, located_by_city, located_by_address,
 has_recorded_district, type_as_filed, type_crosswalked, type_legacy_only, has_time_of_day, info_calls,
 repeat_call_rows (the share of rows that are a repeat call under an earlier request's rid)."""
 
-PLAN_PROMPT = """You turn questions about Louisville's 311 service requests into DuckDB SQL.
-
-{schema}
-
-Reply with ONE JSON object and nothing else:
-{{"title": "<short title for the answer, under 60 chars>",
-  "sql": "<one DuckDB SELECT over `requests` that answers the question as a small table>",
-  "map_where": "<a SQL boolean predicate over `requests` columns selecting the requests the question is about, or empty string>"}}
-
-Rules:
-- Only the tables `requests` and `coverage`. Plain SELECT. No semicolons. Literal values, no `?` placeholders.
+# The SQL rules both research modes follow (quick: one plan call; deep: the agent's run_sql).
+RULES = """- Only the tables `requests` and `coverage`. Plain SELECT. No semicolons. Literal values, no `?` placeholders.
 - Aggregate when the question asks about totals, trends, rankings or comparisons (GROUP BY, ORDER BY).
 - Answer every part of the question, each measure in its own column, and rank by the measure the
   question names first. Extra measures come from FILTER, e.g. count(*) FILTER (WHERE status = 'OPEN') AS still_open.
@@ -126,7 +118,19 @@ Rules:
 - Match request types by exact service_name from the list above. Match words in free text with
   regexp_matches(description, '(?i)\\brats?\\b') -- a plain ILIKE '%rat%' also matches "separate" and "rate".
 - Grouping by council_district (as recorded): add `council_district IS NOT NULL`.
-- In DuckDB `/` is FLOAT division. Weeks: date_trunc('week', requested_date). Day of week: dayname(requested_date).
+- In DuckDB `/` is FLOAT division. Weeks: date_trunc('week', requested_date). Day of week: dayname(requested_date)."""
+
+PLAN_PROMPT = """You turn questions about Louisville's 311 service requests into DuckDB SQL.
+
+{schema}
+
+Reply with ONE JSON object and nothing else:
+{{"title": "<short title for the answer, under 60 chars>",
+  "sql": "<one DuckDB SELECT over `requests` that answers the question as a small table>",
+  "map_where": "<a SQL boolean predicate over `requests` columns selecting the requests the question is about, or empty string>"}}
+
+Rules:
+""" + RULES + """
 - map_where must not contain GROUP BY, ORDER BY, LIMIT or subqueries.
 
 Examples:
@@ -145,17 +149,8 @@ Q: Show recent reports that mention rats
 REPAIR_PROMPT = """That SQL could not run: {error}
 Fix it and reply with the corrected JSON object only."""
 
-SUMMARY_PROMPT = """You are a city-services analyst briefing Louisville Metro staff and residents.
-
-Question: {question}
-SQL that was run: {sql}
-Result ({shown} of {total} rows):
-{table}
-
-Write 3-5 plain sentences answering the question. Use ONLY numbers that appear in the
-result above -- do not estimate, extrapolate, or add outside facts. If the result is empty
-or cannot answer the question, say so in one sentence.
-Caveats to state when they apply to THIS answer:
+# The caveats both research modes state when they apply (quick: the summary; deep: the writer).
+CAVEATS = """Caveats to state when they apply to THIS answer:
 - The data loaded covers requests made {date_min} to {date_max}; open/closed status is as of {as_of}.
 - The city changed record systems in 2017, mid 2019, 2020 and 2022. Before 2022 there are no close dates
   (except part of Jun-Dec 2019) and OPEN is a frozen export, not a backlog; types before mid 2019 are old
@@ -170,12 +165,25 @@ Caveats to state when they apply to THIS answer:
   request was passed to the department, not the day it was fixed -- a median of 0 days means "handed off the
   same day". Say so whenever the answer gives their close times.
 - Before 2022 a request's open/closed state is not known when status is NULL: never call those "open".
-No headings, no bullet points, no markdown."""
+"""
+
+SUMMARY_PROMPT = """You are a city-services analyst briefing Louisville Metro staff and residents.
+
+Question: {question}
+SQL that was run: {sql}
+Result ({shown} of {total} rows):
+{table}
+
+Write 3-5 plain sentences answering the question. Use ONLY numbers that appear in the
+result above -- do not estimate, extrapolate, or add outside facts. If the result is empty
+or cannot answer the question, say so in one sentence.
+""" + CAVEATS + """No headings, no bullet points, no markdown."""
 
 
 def _plan_schema(store) -> str:
     return SCHEMA.format(
         date_min=store.date_range[0], date_max=store.date_range[1], rows=f"{store.rows:,}", as_of=store.as_of,
+        last_year=store.date_range[1].year if store.date_range[1] else "the latest year",
         as_of_detail=_as_of_detail(store),
         services="; ".join(f"'{s['name']}'" for s in store.services),
         groups="; ".join(f"'{g}'" for g in GROUP_NAMES),

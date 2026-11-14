@@ -103,6 +103,81 @@
   table.res th { position: sticky; top: 0; background: var(--bg-2); color: var(--text-1); font-weight: 600; }
   table.res td.num { text-align: right; }
   .meta { color: var(--text-2); font-size: 11px; margin-top: 6px; }
+  .chips[hidden] { display: none; }
+  .linkbtn { background: none; border: none; padding: 0; margin-top: 6px; color: var(--hp-blue-light); cursor: pointer; font-size: 11.5px; }
+  .linkbtn:hover { text-decoration: underline; }
+  .h2row { display: flex; justify-content: space-between; align-items: center; }
+  .h2row .seg { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 11.5px; }
+  .h2row .seg button { padding: 3px 10px; }
+  .seg button:disabled { opacity: .55; cursor: default; }
+
+  /* ---------- deep research: trail, grounding, charts ---------- */
+  .ans-summary.deep:empty::before { content: "The briefing is written when the research is done."; color: var(--text-2); }
+  .ground { font-size: 11.5px; margin: 0 0 10px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); }
+  .ground:empty { display: none; }
+  .ground .ic { font-weight: 700; margin-right: 4px; }
+  .ground.ok { color: var(--text-1); border-color: rgba(53,196,107,.35); }
+  .ground.ok .ic { color: var(--ok); }
+  .ground.warn { color: var(--text-0); border-color: rgba(217,164,65,.5); }
+  .ground.warn .ic { color: var(--warn); }
+  mark.ungrounded { background: none; color: inherit; text-decoration: underline wavy var(--warn); text-underline-offset: 3px; }
+  ol.trail { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  ol.trail li { position: relative; padding: 4px 0 4px 22px; border-bottom: 1px solid var(--border); font-size: 11.5px; line-height: 1.4; }
+  ol.trail li:not(.anote)::before { counter-increment: step; content: counter(step); position: absolute; left: 0; top: 5px;
+    width: 16px; height: 16px; border-radius: 50%; background: var(--bg-3); color: var(--text-1); font-size: 10px; text-align: center; line-height: 16px; }
+  ol.trail li.bad::before { background: rgba(217,164,65,.25); }
+  ol.trail li.anote { color: var(--text-2); font-style: italic; padding-left: 22px; }
+  ol.trail .tool { color: var(--text-0); font-weight: 600; margin-right: 6px; }
+  ol.trail .sum { color: var(--text-1); }
+  ol.trail details summary { cursor: pointer; color: var(--text-2); font-size: 11px; }
+  ol.trail pre, details.ttable pre { margin: 4px 0 2px; padding: 6px 8px; background: var(--bg-0); border: 1px solid var(--border);
+    border-radius: 6px; white-space: pre-wrap; word-break: break-word; font-size: 11px; color: #cfe3ff; }
+  details.ttable { margin: 6px 0; }
+  /* ---------- insights ---------- */
+  .icards { display: flex; flex-direction: column; gap: 8px; }
+  .icard { text-align: left; background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: 8px; padding: 9px 11px; cursor: pointer; }
+  .icard:hover { border-color: var(--text-2); }
+  .icard.on { border-color: var(--hp-blue-light); background: rgba(46,107,230,.12); }
+  .icard .t { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); font-weight: 600; }
+  .icard .v { font-size: 19px; font-weight: 650; margin: 3px 0 1px; }
+  .icard .s { font-size: 11.5px; color: var(--text-1); }
+  .ins { max-width: 1180px; }
+  .ins .ih { font-size: 17px; margin: 2px 0 6px; font-weight: 650; text-transform: none; letter-spacing: 0; color: var(--text-0); }
+  .ins .ih3 { font-size: 13px; margin: 18px 0 6px; font-weight: 650; }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 14px; }
+  .stat { background: var(--bg-1); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; min-width: 170px; flex: 1 1 170px; }
+  .stat b { display: block; font-size: 22px; font-weight: 650; }
+  .stat span { font-size: 11.5px; color: var(--text-1); }
+  .igrid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .igrid.eq { grid-template-columns: 370px minmax(0, 1fr); }
+  .tscroll { overflow-x: auto; min-width: 0; }
+  @media (max-width: 1200px) { .igrid, .igrid.eq { grid-template-columns: 1fr; } }
+  table.itab td.num, table.itab th.num { text-align: right; }
+  table.itab td:first-child { min-width: 0; }
+  table.itab td, table.itab th { white-space: nowrap; }
+  table.itab th { position: static; }
+  .ibar { display: inline-block; width: 80px; height: 6px; background: var(--bg-3); border-radius: 3px; vertical-align: middle; overflow: hidden; }
+  .ibar i { display: block; height: 100%; background: var(--st-closed); border-radius: 0 3px 3px 0; }
+  ul.caveats { margin: 12px 0 6px; padding-left: 18px; color: var(--text-1); font-size: 11.5px; line-height: 1.5; }
+  .vd { white-space: nowrap; font-size: 11.5px; } .vd.slow { color: var(--text-0); } .vd.slow::first-letter { color: #d95926; }
+  .vd.fast::first-letter { color: #3987e5; } .vd.same { color: var(--text-2); }
+  ol.hot { list-style: none; margin: 6px 0; padding: 0; }
+  ol.hot li { display: flex; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 12px; }
+  ol.hot li:hover { background: var(--bg-2); }
+  ol.hot .rk { flex: 0 0 20px; height: 20px; border-radius: 50%; background: #d95926; color: #fff; font-weight: 700; font-size: 11px; text-align: center; line-height: 20px; }
+  ul.quotes { margin: 6px 0; padding: 0; list-style: none; }
+  ul.quotes li { font-size: 11.5px; color: var(--text-0); line-height: 1.45; padding: 4px 0 4px 8px; border-left: 2px solid var(--border-strong); margin-bottom: 4px; }
+  ul.quotes li .meta { display: block; margin-top: 1px; }
+  details.ttable > summary { cursor: pointer; font-size: 12px; color: var(--text-1); }
+  details.ttable > summary .meta { display: inline; margin-left: 6px; }
+  .chart { position: relative; margin: 6px 0 12px; }
+  .chart-title { font-size: 12px; font-weight: 600; color: var(--text-0); margin-bottom: 4px; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--text-1); margin-bottom: 4px; }
+  .chart-legend i, .chart-tip i.sw { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  .chart svg { display: block; overflow: visible; }
+  .chart-tip { position: absolute; display: none; pointer-events: none; z-index: 5; background: var(--bg-1); color: var(--text-0);
+    border: 1px solid var(--border-strong); border-radius: 6px; padding: 5px 8px; font-size: 11px; white-space: nowrap;
+    font-variant-numeric: tabular-nums; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 
   /* ---------- filters ---------- */
   .frow { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
@@ -334,18 +409,22 @@
     <nav id="tabs" role="tablist">
       <button type="button" data-tab="dispatch" role="tab">Dispatch</button>
       <button type="button" data-tab="plan" role="tab">Plan</button>
+      <button type="button" data-tab="insights" role="tab">Insights</button>
       <button type="button" data-tab="research" class="on" role="tab">Research</button>
       <button type="button" data-tab="playbooks" role="tab">Playbooks</button>
     </nav>
     <div class="tabpane" id="tab-research">
     <div class="sect">
-      <h2>Ask the 311 record</h2>
+      <h2 class="h2row">Ask the 311 record
+        <span class="seg" id="ask-mode" role="group" aria-label="Research mode"><button type="button" data-v="quick" class="on" title="One query and a briefing">Quick</button><button type="button" data-v="deep" title="An agent with tools: SQL, text search, charts, the map">Deep</button></span></h2>
       <form id="ask-form">
         <input id="ask-input" maxlength="500" autocomplete="off"
                placeholder="e.g. Which ZIP codes report the most high weeds?" />
         <button class="btn primary" id="ask-btn" type="submit">Ask</button>
       </form>
+      <div class="meta" id="ask-mode-note">Quick: one query and a briefing (about 5 s).</div>
       <div class="chips" id="chips"></div>
+      <button type="button" class="linkbtn" id="chips-toggle" hidden>Suggested questions</button>
       <div id="where-chip"><button title="Clear map filter" id="where-clear" type="button">✕</button>Map filtered by: <code id="where-text"></code></div>
     </div>
     <div id="answer"></div>
@@ -407,6 +486,19 @@
         <div id="p-programs"></div>
         <div class="h3" id="p-tl-h" hidden>Agent timeline</div>
         <div id="timeline-cards"></div>
+      </div>
+    </div>
+    <div class="tabpane" id="tab-insights" hidden>
+      <div class="sect scroll">
+        <h2>Leadership insights</h2>
+        <p class="lede">Three questions a 311 director asks, answered by SQL over the record. No model computes
+          these numbers, and every figure shows the query behind it.</p>
+        <div class="icards" id="i-cards"><div class="meta"><span class="spin"></span>Computing…</div></div>
+        <div id="i-side"></div>
+        <h2 style="margin-top:16px">Director's briefing</h2>
+        <p class="lede">Written by the local model from these figures only; every number in it is checked against them.</p>
+        <button class="btn primary" id="i-brief-btn" type="button">Write the briefing</button>
+        <div id="i-brief"></div>
       </div>
     </div>
     <div class="tabpane" id="tab-playbooks" hidden>

@@ -13,9 +13,9 @@ layer became Phase 2, ahead of the older eras.
 | 2B | Triage agent + day replay + review queue + agreement scoring | done |
 | 2C | Program planner agents + scheduling (route/inspection/appointment/sweep/transfer) + approval + what-if | done |
 | 2D | Citizen status notes, visitor "report an issue", hands-free booth loop | **done** |
-| 3 | Older eras 2010–2024: adapters A–D, crosswalk, geocoding, today's districts, coverage (FTS moved to 4) | **done** |
-| 4 | Research deep mode (agent loop, text search incl. DuckDB FTS, charts) + leadership insights | next |
-| 5 | Hardening: recorded booth replay, AMD ROCm run | |
+| 3 | Older eras 2010–2024: adapters A–D, crosswalk, geocoding, today's districts, coverage (FTS moved to 4) | done |
+| 4 | Research deep mode (agent loop, text search incl. DuckDB FTS, charts) + leadership insights | **done** |
+| 5 | Hardening: recorded booth replay, AMD ROCm run | next |
 
 ## Phase 0 — Preflight (2026-11-13)
 
@@ -556,3 +556,98 @@ host:  python -m pytest tests -q  -> 587 passed, 29 skipped;  UI audit PASS;  sy
 launcher: clean Install (18 layers) -> Load Demo -> healthy, 2,408,646 requests, no JS errors
 ```
 
+## Phase 4 — Research deep mode, full-text search, leadership insights (2026-11-14)
+
+**Deep mode** (`backend/deep.py`, `POST /api/research/deep`). Quick mode stays as it was (one query,
+one summary). Deep mode is an agent loop of up to 8 model calls over six tools — `run_sql`,
+`search_text`, `distinct_values`, `make_chart`, `map_filter`, `finish` — then a separate streamed call
+writes the briefing from the tool results alone.
+- **Fences.** `run_sql` goes through `sqlguard.guard_select` and the sealed store; `map_filter` through
+  `guard_where`; `make_chart` can only draw a table the agent already has; `finish` is refused until a
+  query has returned rows. The loop reuses the planner's guardrails (schema-checked arguments, errors
+  as data, repeated calls refused, one nudge, one retry for an unparseable call).
+- **Grounding.** `deep.ground()` checks every number in the briefing against the tool results:
+  directly, as a percentage of a 0–1 share, in millions/thousands, or as the size of a negative change.
+  Dates, month-day spans, district numbers, table ids, years, 0–10, "311" and numbers in the question
+  are exempt. A number no tool returned is underlined on screen as unverified, never hidden.
+- **Prompts share one source.** `research.RULES` and `research.CAVEATS` were lifted out of the quick
+  prompts verbatim (checked byte-for-byte), so both modes follow the same SQL rules and state the
+  same caveats. Two schema fixes from the golden runs: the last loaded year is named as the partial
+  one (the agent called 2025 "incomplete"), and `coverage` columns are stated to be shares, not
+  booleans (the agent read `has_description` as a flag and reported 100%).
+
+**Full-text search** (`store.py`). A `texts` table (one row per request with a description) and a
+DuckDB `fts` BM25 index (English stemmer, conjunctive) are built at startup, before the store is
+sealed: 2.8 s for 736,812 descriptions. The extension is installed into the image at build time
+(`/opt/duckdb_ext`, autoinstall off), so nothing downloads at runtime; without it, `search_text`
+falls back to word regexps with the same counts on the test fixture. Model SQL cannot reach the
+index (sqlguard denies `fts_` and `texts`). A full `search_text` call (count, by year/type/district,
+ranked examples) takes 240–390 ms; the map gets a regexp predicate with its own count.
+
+**Charts** (`frontend/js/chart.js`). Horizontal bars and lines in SVG, no library: categorical slots
+1–3 (dark steps), validated on the panel surface `#131820` (worst adjacent CVD ΔE 9.4, all checks
+PASS); bars start at zero with rounded data ends; selective labels (top five bars); a hover tooltip
+on every mark (crosshair on lines); legend plus end labels only for 2+ series.
+
+**Insights** (`backend/insights.py`, `/api/insights/{aging,hotspots,equity}`, a new Insights tab).
+SQL only, each figure returned with the query that produced it; 0.04–0.26 s each, cached.
+
+| Insight | Method | On the real data |
+|---|---|---|
+| Backlog aging | OPEN work requests (no info calls) from the 2022+ layers; age to each layer's republish date | 80,800 open, median age 865 days, 59,601 over a year; Street Lights 99.4% of open are over a year |
+| Rising demand | H3 res-8 cells, last 91 days vs the same 91 days a year earlier, z = (r − b)/√(r + b), ≥ 20 recent | top: +102 near 1628 McCloskey Ave (district 6), mostly Exterior; located share 95.7% vs 95.1%, so like for like |
+| District response | each closed request's mid-rank percentile within its type and year citywide (2023+, hand-off types excluded); district = mean − 50 points, 95% interval | 8 districts slower, 16 faster, 2 the same; district 24 has the 4th-slowest raw median but is faster than the city for the same requests |
+
+The equity view also shows each district's share of the same requests still open (closed-only
+ranking flatters a district with many slow cases still open). The director's briefing
+(`POST /api/insights/brief`) is one streamed call over the three insights' figures, number-checked
+with the same `deep.ground`: 4.3 s, 14–20 numbers, all traced. Its first draft called Street Lights'
+2,646 year-old open requests "a near-total stall in service"; Street Lights is a hand-off type, so those
+are requests never closed in the 311 system. The briefing's input now marks hand-off types and its
+prompt says a long tail of old open requests is partly a records problem; the next draft said so.
+
+**Also.** Static files are served `Cache-Control: no-cache` (an updated `app.js` importing a stale
+cached module broke the page in a headless check; ETags keep it cheap). Starter chips fold away once
+a question is asked.
+
+**Research golden set, deep mode** (30 questions: the 12 trend questions of Phase 3 plus 18 new —
+text search, multi-step comparisons, backlogs; reference SQL written by hand, run in one pass over the
+same Parquet with a BM25 index built the way the store builds it; `scratchpad/golden_deep.py`):
+
+| Run | Score | Median / max | Numbers in briefings: checked / not traced | Fixed after |
+|---|---|---|---|---|
+| 1 | 27/30 | 11.6 s / 19.3 s | 192 / 3 | the harness dropped briefing text in quiet mode; one reference was wrong (CRM is a 2020–21 code, the question asked before mid 2019) |
+| 2 | 28/30 | 13.1 s / 24.2 s | 215 / 4 | `coverage` shares read as booleans (claimed 100% of 2020+ requests have text); 2025 called "incomplete"; 2 of 8 turns lost to an 80-character title limit; "311" flagged as a figure |
+| 3 | **30/30** | **11.0 s / 25.5 s** | **229 / 6** | — |
+
+The six untraced numbers in run 3 are the writer's own arithmetic (two percentages, a difference, a
+rounded total) despite the prompt: exactly what the check exists for, and each is underlined on screen.
+Quick mode re-run after the shared schema changes: **12/12**, median 3.9 s.
+
+**Insight figures, checked twice.** `tests/test_metro311_insights.py` recomputes every figure in plain
+Python from the fixture's rows (age buckets, the change test per cell, mid-rank percentiles with ties)
+and requires agreement; a fixture district that closes everything 3× slower comes out "slower", and one
+that files mostly slow types does not. On the real data, independent queries reproduce the backlog
+(80,800), the top cell (299 vs 197) and districts 24, 5, 14 (−6.0 ± 0.8, +3.7 ± 0.3, +3.6 ± 0.7).
+
+**Measured:**
+
+| | Phase 3 | Phase 4 |
+|---|---|---|
+| Store load (incl. text index) | 0.5 s | 2.8 s (index 2.4 s) |
+| Container memory | 1.1 GiB | 1.75 GiB |
+| `search_text` (count + 3 breakdowns + ranked examples) | regexp, < 5 s | 240–390 ms |
+| Insights (first call; then cached) | — | aging 0.04 s, hotspots 0.02 s, equity 0.17 s |
+| Deep answer | — | median 11.0 s, max 25.5 s (30 questions) |
+
+**Verification:**
+```
+image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py  -> 276 passed
+       (new: test_metro311_deep 28 -- tool fences, recovery after a rejected query, the index unreachable
+        from model SQL, text search vs a direct query and its regexp fallback, chart/map/finish rules,
+        turn limit, model failure mid-research, grounding cases, endpoints + no-cache;
+        test_metro311_insights 8 -- every figure against an independent computation, the briefing's check)
+host:  python -m pytest tests -q  -> 587 passed, 31 skipped;  UI audit PASS;  sync checks current
+browser: Research deep (trail, chart with crosshair, quotes, map filter, grounding line) and all three
+         Insights views plus the briefing in headless Chromium: no JS errors
+```

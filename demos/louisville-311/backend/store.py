@@ -17,11 +17,18 @@ What changed from the wildfire version:
     actually has -- and an `agent_requests` VIEW over only the layers the
     agents work (2025-26). The agents query the view, never the 2010-2024
     history: an old layer's OPEN rows are an export artefact, not a backlog.
+  - (Phase 4) a full-text index over the resident descriptions (DuckDB `fts`,
+    BM25 with the English stemmer), built here before sealing: 2.4 s for
+    737k descriptions. Model SQL cannot reach it (sqlguard denies `fts_` and
+    the `texts` table); deep research reaches it through `search_text` only.
+    Without the extension the same tool falls back to word regexps.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import os
+import re
 import threading
 import time
 from dataclasses import dataclass, field
@@ -41,6 +48,15 @@ POINT_BUDGET = 8_000
 MAX_POINTS = 25_000
 QUERY_TIMEOUT_S = 8.0
 STATUSES = ("OPEN", "CLOSED")
+# Installed into the image by the Dockerfile (INSTALL downloads, so it happens at build
+# time, never at runtime). Autoinstall is off: a missing extension is a fallback, not a fetch.
+FTS_EXTENSION_DIR = os.environ.get("DUCKDB_EXTENSION_DIR", "/opt/duckdb_ext")
+# Columns `distinct_values` may list (deep research looks up exact values before filtering).
+DISTINCT_COLUMNS = ("service_name", "service_name_raw", "service_group", "agency", "channel", "status_raw",
+                    "type_mapping", "era", "geo_quality", "zip", "status")
+_WORD = re.compile(r"[a-z0-9]+")
+_STOP = frozenset("a an and are as at be but by for from has have in is it its of on or that the this to was "
+                  "were will with my our your their there here".split())
 
 
 @dataclass
@@ -109,6 +125,7 @@ class Store:
         self.agent_layers = sorted(l for l in (agent_layers or built) if l in built) or built
         quoted = ", ".join("'" + l.replace("'", "''") + "'" for l in self.agent_layers)
         con.execute(f"CREATE VIEW agent_requests AS SELECT * FROM {TABLE} WHERE layer IN ({quoted})")
+        self.text_engine, self.text_rows, self.text_index_s = _build_text_index(con)
         con.execute("SET enable_external_access = false")
         con.execute("SET lock_configuration = true")
         self._con = con
@@ -128,6 +145,7 @@ class Store:
             "WHERE service_name IS NOT NULL GROUP BY 1 ORDER BY 3 DESC").fetchall()]
         self._svc_index = {s["name"]: i for i, s in enumerate(self.services)}
         cols = {r[0] for r in con.execute(f"DESCRIBE {TABLE}").fetchall()}
+        self._columns = cols
         # Phase 3 columns; a pre-Phase-3 build (and the tests' small fixtures) lack them.
         self._optional = [c if c in cols else f"NULL AS {c}" for c in
                           ("era", "service_name_raw", "type_mapping", "status_raw", "requested_hour", "district_now")]
@@ -230,6 +248,75 @@ class Store:
             return None
         return {c: (v.isoformat() if hasattr(v, "isoformat") else v) for c, v in zip(cols, rows[0])}
 
+    # -- deep research tools -------------------------------------------------
+
+    def search_text(self, query: str, service: str | None = None, year_from: int | None = None,
+                    year_to: int | None = None, limit: int = 8) -> dict:
+        """Requests whose description matches every word of `query` (stemmed: "flooding"
+        finds "flooded"). Returns the match count, breakdowns, the best-ranked examples, and
+        a regexp predicate the map can use (`map_where`, with its own count -- regexps do not
+        stem, so the two counts can differ slightly)."""
+        terms = [w for w in _WORD.findall((query or "").lower())[:8] if w not in _STOP]
+        if not terms:
+            return {"error": "no_search_words", "detail": "give one to eight content words, e.g. 'needles syringe'"}
+        conds, params = [], []
+        if service:
+            conds.append("service_name = ?"); params.append(service)
+        if year_from is not None:
+            conds.append("year >= ?"); params.append(int(year_from))
+        if year_to is not None:
+            conds.append("year <= ?"); params.append(int(year_to))
+        filt = " AND ".join(conds) or "TRUE"
+        if self.text_engine == "bm25":
+            hits = (f"SELECT *, fts_main_texts.match_bm25(doc, ?, conjunctive := 1) AS score FROM texts "
+                    f"WHERE {filt}")
+            hits = f"SELECT * FROM ({hits}) WHERE score IS NOT NULL"
+            hp = [" ".join(terms)] + params
+        else:
+            pats = [f"regexp_matches(description, ?)" for _ in terms]
+            hits = f"SELECT *, 1.0 AS score FROM texts WHERE {filt} AND {' AND '.join(pats)}"
+            hp = params + ["(?i)" + _term_pattern(t) for t in terms]
+        t0 = time.time()
+        _, n, _ = self.run(f"SELECT count(*), count(DISTINCT rid) FROM ({hits})", hp)
+        _, by_year, _ = self.run(f"SELECT year, count(*) FROM ({hits}) GROUP BY 1 ORDER BY 1", hp)
+        _, by_type, _ = self.run(f"SELECT service_name, count(*) FROM ({hits}) GROUP BY 1 ORDER BY 2 DESC LIMIT 8", hp)
+        _, by_district, _ = self.run(
+            f"SELECT district, count(*) FROM ({hits}) WHERE district IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 8", hp)
+        _, ex, _ = self.run(
+            f"SELECT rid, requested_date, service_name, district, description FROM ({hits}) "
+            f"ORDER BY score DESC, requested_date DESC LIMIT {max(1, min(int(limit), 15))}", hp)
+        map_where = " AND ".join(f"regexp_matches(description, '(?i){_term_pattern(t)}')" for t in terms)
+        if service:
+            map_where += " AND service_name = '" + service.replace("'", "''") + "'"
+        if year_from is not None:
+            map_where += f" AND year >= {int(year_from)}"
+        if year_to is not None:
+            map_where += f" AND year <= {int(year_to)}"
+        return {
+            "words": terms, "engine": self.text_engine, "matches": n[0][0],
+            "searched": f"{self.text_rows:,} requests with a description (they exist from 2020 on)",
+            "by_year": [list(r) for r in by_year], "by_type": [list(r) for r in by_type],
+            "by_district_now": [list(r) for r in by_district],
+            "examples": [{"rid": r[0], "date": r[1].isoformat(), "type": r[2], "district_now": r[3],
+                          "text": (r[4] or "")[:200]} for r in ex],
+            "map_where": map_where, "ms": round((time.time() - t0) * 1000, 1),
+        }
+
+    def distinct_values(self, column: str, contains: str | None = None, limit: int = 25) -> dict:
+        if column not in DISTINCT_COLUMNS:
+            return {"error": "unknown_column", "detail": f"one of: {', '.join(DISTINCT_COLUMNS)}"}
+        sel = column if column in self._columns else None
+        if sel is None:
+            return {"error": "not_in_this_build", "detail": f"{column} is not in this build"}
+        where, params = f"{column} IS NOT NULL", []
+        if contains:
+            where += f" AND {column}::VARCHAR ILIKE ?"; params.append(f"%{contains[:60]}%")
+        _, rows, _ = self.run(
+            f"SELECT {column}, count(*) AS n, min(year), max(year) FROM {TABLE} WHERE {where} "
+            f"GROUP BY 1 ORDER BY 2 DESC LIMIT {max(1, min(int(limit), 60))}", params)
+        return {"column": column, "values": [[r[0], r[1], f"{r[2]}-{r[3]}"] for r in rows],
+                "columns": [column, "requests", "years"]}
+
     def summary(self) -> dict:
         _, rows, _ = self.run(f"SELECT count(*) FILTER (WHERE status = 'OPEN'), "
                               f"count(*) FILTER (WHERE info_only) FROM {TABLE}")
@@ -244,3 +331,39 @@ class Store:
             "district_lines": "today" if self.district_col == "district_now" else "as recorded",
             "eras": self.eras, "agent_layers": self.agent_layers,
         }
+
+
+def _term_pattern(term: str) -> str:
+    """A word regexp that roughly follows the stemmer: 'flooding' -> \\bflood(...)?\\b."""
+    stem = term
+    for suf in ("ing", "ed", "s"):
+        if len(stem) > len(suf) + 2 and stem.endswith(suf) and not stem.endswith("ss"):
+            stem = stem[: -len(suf)]
+            break
+    return rf"\b{stem}(s|es|ed|ing|er|ers)?\b"
+
+
+def _build_text_index(con) -> tuple[str, int, float]:
+    """`texts` (one row per request with a description) and, when the fts extension
+    is in the image, a BM25 index over it. Returns (engine, rows, seconds)."""
+    t0 = time.time()
+    cols = {r[0] for r in con.execute(f"DESCRIBE {TABLE}").fetchall()}
+    if "description" not in cols:
+        return "none", 0, 0.0
+    district = "district_now" if "district_now" in cols else "council_district"
+    con.execute(f"CREATE TABLE texts AS SELECT row_number() OVER ()::BIGINT AS doc, rid, requested_date, year, "
+                f"service_name, {district} AS district, description FROM {TABLE} WHERE description IS NOT NULL")
+    rows = con.execute("SELECT count(*) FROM texts").fetchone()[0]
+    engine = "regexp"
+    try:
+        con.execute("SET autoinstall_known_extensions = false")
+        con.execute("SET autoload_known_extensions = false")
+        if Path(FTS_EXTENSION_DIR).is_dir():
+            con.execute(f"SET extension_directory = '{FTS_EXTENSION_DIR}'")
+        con.execute("LOAD fts")
+        con.execute("PRAGMA create_fts_index('texts', 'doc', 'description', stemmer = 'english', "
+                    "stopwords = 'english', ignore = '(\\.|[^a-z])+', strip_accents = 1, lower = 1, overwrite = 1)")
+        engine = "bm25"
+    except duckdb.Error:
+        pass  # no extension in this environment: search_text uses word regexps
+    return engine, rows, time.time() - t0

@@ -3,7 +3,7 @@
 Louisville Metro's own 311 service requests — **every year from 2010 to 2026, 2.4 million requests**
 from the city's open-data FeatureServer — worked by local AI agents on an offline street map. The
 agents work 2025 (the replay year) and 2026 (the live backlog), 55 request types; Research covers all
-seventeen years. Demo Center port **8100**. Four tabs:
+seventeen years. Demo Center port **8100**. Five tabs:
 
 - **Dispatch — the triage agent.** Replay a real day: requests arrive in the city's own order (on a
   simulated clock; the source has dates only). The agent classifies each one from its description,
@@ -20,9 +20,19 @@ seventeen years. Demo Center port **8100**. Four tabs:
   sends it back. What-if re-solves with more crews or longer shifts in seconds.
 - **Playbooks** — every type's rules and its real history, editable by a supervisor (saved to the
   untracked `runtime/`; every run pins the version it used).
-- **Research** — plain-English questions become checked SQL over 2010–2026, with the map filtered
-  to the answer (below). The prompt knows what each year's record system kept and the briefing says
-  so: "how many 2015 requests are still open?" gets 0 and an explanation, not 2,800.
+- **Insights — for the director.** Three questions answered by SQL, no model in the numbers, every
+  figure shown with its query: **how old is the open backlog** (by age, year filed, and the types that
+  go stale), **where is demand rising** (H3 cells, the last 13 weeks against the same weeks a year
+  earlier, on the map), and **which districts wait longer for the same kinds of requests** (each
+  closed request ranked against the same type and year citywide, so a district that files slow kinds
+  of work is not called slow). The local model writes a director's briefing from these figures; its
+  numbers are checked against them.
+- **Research** — plain-English questions over 2010–2026, two ways (below). **Quick**: one checked
+  SQL query, the map filtered to the answer, a briefing from the result. **Deep**: an agent works the
+  question with tools — SQL, a full-text index over residents' descriptions, value look-ups, charts,
+  the map — for up to 8 turns, then a briefing whose every number is checked against what the tools
+  returned. The prompt knows what each year's record system kept and the briefing says so: "how many
+  2015 requests are still open?" gets 0 and an explanation, not 2,800.
 
 The citizen side:
 
@@ -55,6 +65,25 @@ question ──► qwen3.6:35b ──► {title, sql, map_where} ──► sqlgu
                                                         ▼
                                                 streamed briefing
 ```
+
+**Deep mode** (`backend/deep.py`) gives the model tools instead of one shot:
+
+| Tool | What it does | Its fence |
+|---|---|---|
+| `run_sql` | one SELECT over `requests` / `coverage`; returns a table id (T1, T2…) and ≤ 30 rows | `sqlguard.guard_select`, the sealed store, 8 s timeout |
+| `search_text` | BM25 full-text search of descriptions (English stemmer, every word must match): count, by year / type / district, the best examples | the index's table and functions are not model-queryable |
+| `distinct_values` | a column's values with counts and years — exact type names, old codes | an allowlist of columns, bound parameters |
+| `make_chart` | a bar or line chart **of a table the agent already has** | it cannot add a number |
+| `map_filter` | lights up the requests the question is about | `sqlguard.guard_where`, as the map endpoint |
+| `finish` | hands its findings to the writer | refused until a query has returned rows |
+
+Up to 8 model calls, the planner's guardrails (schema-checked arguments with errors returned as data,
+repeated calls refused, one nudge, one retry for an unparseable call). Then a separate, streamed call
+writes the briefing from the tool results alone, and `deep.ground()` checks every number in it
+against those results — directly, as a percentage of a share, in millions, or as the size of a
+change. A number no tool returned is underlined as unverified, not hidden. The text index is built
+at startup before the store is sealed (2.4 s for 737k descriptions; the `fts` extension is installed
+into the image at build time, so nothing downloads at runtime).
 
 The same two fences as the wildfire demo stand between model-written SQL and the data:
 `backend/sqlguard.py` (one `SELECT` over allowed tables, no file/settings/table functions, no
@@ -155,14 +184,16 @@ config/sources.yaml          every 311 layer, its era, and whether it is built
 backend/main.py              FastAPI: map, timeline, request detail, research SSE, health, metrics
 backend/store.py             DuckDB store and map queries
 backend/sqlguard.py          the SQL fence
-backend/research.py          research prompts and result formatting
+backend/research.py          research prompts (schema, shared SQL rules and caveats) and result formatting
+backend/deep.py              research deep mode: tool loop, writer, number grounding
+backend/insights.py          leadership insights: backlog aging, rising-demand hotspots, type-adjusted district response
 backend/llm.py               host Ollama client (no num_ctx; num_batch only if OLLAMA_NUM_BATCH is set)
 backend/catalog.py           request types -> map groups
 backend/pii_mask.py          phone/email masking
 backend/build/               fetch.py, eras.py (adapters A-E), address.py, build_dataset.py (at install, in the image)
 config/service_crosswalk.csv old type names -> today's types (checked; the build enforces it)
 scripts/draft_crosswalk.py   drafted the crosswalk once with the local model (never run at install)
-frontend/index.html + js/    app, map, timeline, research, state, sse, util (no build step)
+frontend/index.html + js/    app, map, timeline, research, insights, chart, state, sse, util (no build step)
 scripts/fetch_data.sh        install-time data: assets | requests | basemap
 ```
 
@@ -183,7 +214,7 @@ Re-running `fetch_data.sh requests` after the city's weekly republish picks up s
 ```bash
 python -m pytest tests/test_metro311_demo.py tests/test_metro311_build.py -q   # anywhere
 docker run --rm -v "$PWD/..:/demos" louisville-311-demo:latest sh -c \
-  "pip install -q pytest && cd /demos && python -m pytest tests/test_metro311_backend.py tests/test_metro311_build.py -q"
+  "pip install -q pytest && cd /demos && python -m pytest tests/test_metro311_*.py -q"
 ```
 
 The backend tests need DuckDB and skip without it; the image has it.

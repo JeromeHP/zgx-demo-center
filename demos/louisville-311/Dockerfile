@@ -19,6 +19,14 @@ WORKDIR /app
 COPY backend/requirements-docker.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
+# DuckDB's full-text-search extension, for deep research's search_text. INSTALL
+# downloads, so it happens here at build time; at runtime the store only LOADs it
+# from this directory (autoinstall off), so the demo still runs with no network.
+# World-readable: the container runs as the operator's UID, not root.
+ENV DUCKDB_EXTENSION_DIR=/opt/duckdb_ext
+RUN python -c "import duckdb; c = duckdb.connect(); c.execute(\"SET extension_directory = '/opt/duckdb_ext'\"); c.execute('INSTALL fts'); c.execute('LOAD fts')" \
+    && chmod -R a+rX /opt/duckdb_ext
+
 COPY backend/ /app/backend/
 COPY config/ /app/config/
 COPY frontend/ /app/frontend/
