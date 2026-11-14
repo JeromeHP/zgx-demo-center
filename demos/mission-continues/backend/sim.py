@@ -1,24 +1,36 @@
-"""Mission Continues — the deterministic mission simulation.
+"""Mission Continues — the delivery-fleet simulation.
 
 This module owns every number the visitor sees: routes, arrival times,
-inventory, candidate impacts. The local model (phase 3) only chooses between
-candidates this module generated and explains the choice; it never supplies a
-time, a route or a count.
+delivery windows, cases on each truck, and what any proposed change would
+do. The agent (agent.py) decides between options this module evaluated; it
+never supplies a time, a route or a count.
 
-One simulation clock drives everything. It advances with wall time while
-running, at a scenario-configured rate, and stops while the visitor decides,
-so the candidates on screen stay valid however long they read.
+Model
+-----
+* A road graph whose edges have a speed class (ring road, street, downtown).
+  Conditions change it: a closed edge is removed, a jam multiplies its travel
+  time until it clears.
+* Each truck follows a route: a timeline of waypoints (node, arrive, depart).
+  Its position at any time is interpolated from that timeline, and the page
+  animates the same timeline -- one source for ETAs and motion.
+* A delivery is served at max(arrival, window open) and takes service_min.
+  It is late if service starts after the window closes.
+* When conditions change, every truck keeps its PATH and is re-timed. A truck
+  whose path crosses a closed road holds at the last intersection before it.
+  Re-planning is the agent's job, not the simulation's.
 
-Every mutation increments `revision`, which never decreases, not even across a
-reset. A request carrying an old revision is rejected, so a double-click, a
-second browser, or a response that arrives after a reset cannot change the
-mission it was not looking at.
+One simulation clock drives everything. It runs at a scenario-configured rate
+and pauses while the agent investigates or waits for a human, so the options
+on screen stay true. Every mutation increments `revision`, which never
+decreases, not even across a reset; a request carrying an old revision is
+rejected.
 """
 
 from __future__ import annotations
 
 import copy
 import heapq
+import itertools
 import json
 import math
 import time
@@ -26,7 +38,8 @@ from collections import deque
 from pathlib import Path
 from typing import Callable
 
-SCENARIO_PATH = Path(__file__).resolve().parents[1] / "scenario" / "town.json"
+SCENARIO_PATH = Path(__file__).resolve().parents[1] / "scenario" / "city.json"
+INF = math.inf
 
 
 class StaleRevision(Exception):
@@ -34,7 +47,7 @@ class StaleRevision(Exception):
 
 
 class InvalidAction(Exception):
-    """The request is not valid in the current phase, or names an unknown candidate."""
+    """Not valid in the current state, or names something unknown."""
 
 
 def load_scenario(path: Path = SCENARIO_PATH) -> dict:
@@ -45,100 +58,185 @@ def edge_key(a: str, b: str) -> str:
     return "|".join(sorted((a, b)))
 
 
-# ── Road graph ───────────────────────────────────────────────────────────────
+# ── Road graph and conditions ────────────────────────────────────────────────
 
 class Graph:
-    def __init__(self, nodes: dict, roads: list):
-        self.pos = {k: (float(v[0]), float(v[1])) for k, v in nodes.items()}
-        self.adj: dict[str, list[tuple[str, float]]] = {k: [] for k in self.pos}
-        for a, b in roads:
+    def __init__(self, sc: dict):
+        self.pos = {k: (float(v[0]), float(v[1])) for k, v in sc["nodes"].items()}
+        self.base_speed = float(sc["speed"])
+        self.class_speed = sc["road_classes"]
+        self.adj: dict[str, list[tuple[str, float, str]]] = {k: [] for k in self.pos}
+        self.cls: dict[str, str] = {}
+        for a, b, cls in sc["roads"]:
             d = math.dist(self.pos[a], self.pos[b])
-            self.adj[a].append((b, d))
-            self.adj[b].append((a, d))
+            self.adj[a].append((b, d, cls))
+            self.adj[b].append((a, d, cls))
+            self.cls[edge_key(a, b)] = cls
 
-    def shortest(self, starts: dict[str, float], dst: str, closed: set[str]) -> tuple[float, list[str]]:
-        """Dijkstra from one or more start nodes (each with an initial cost) to dst.
+    def free_time(self, length: float, cls: str) -> float:
+        return length / (self.base_speed * self.class_speed[cls])
 
-        Multiple starts let a vehicle stopped mid-road route either way along it.
-        Raises InvalidAction if dst is unreachable with `closed` edges removed.
-        """
-        dist = {n: c for n, c in starts.items()}
-        prev: dict[str, str | None] = {n: None for n in starts}
-        heap = [(c, n) for n, c in starts.items()]
-        heapq.heapify(heap)
-        done: set[str] = set()
-        while heap:
-            c, n = heapq.heappop(heap)
-            if n in done:
+
+class Conditions:
+    """Closed edges and jams. Jams expire at `until` (sim minutes)."""
+
+    def __init__(self):
+        self.closed: set[str] = set()
+        self.jams: dict[str, tuple[float, float]] = {}   # edge -> (factor, until)
+
+    def factor(self, ek: str, t: float) -> float:
+        if ek in self.closed:
+            return INF
+        j = self.jams.get(ek)
+        return j[0] if j and t < j[1] else 1.0
+
+    def copy(self) -> "Conditions":
+        c = Conditions()
+        c.closed, c.jams = set(self.closed), dict(self.jams)
+        return c
+
+
+def edge_time(g: Graph, cond: Conditions, a: str, b: str, length: float, cls: str, t: float) -> float:
+    return g.free_time(length, cls) * cond.factor(edge_key(a, b), t)
+
+
+def shortest(g: Graph, cond: Conditions, src: str, dst: str, t0: float) -> tuple[float, list[str]]:
+    """Fastest path by travel time under current conditions (jam factor taken at
+    the time each edge is entered). Raises InvalidAction if unreachable."""
+    if src == dst:
+        return 0.0, [src]
+    best = {src: 0.0}
+    prev: dict[str, str | None] = {src: None}
+    heap = [(0.0, src)]
+    done: set[str] = set()
+    while heap:
+        c, n = heapq.heappop(heap)
+        if n in done:
+            continue
+        done.add(n)
+        if n == dst:
+            path = [n]
+            while prev[path[-1]] is not None:
+                path.append(prev[path[-1]])
+            return c, path[::-1]
+        for m, d, cls in g.adj[n]:
+            w = edge_time(g, cond, n, m, d, cls, t0 + c)
+            if w == INF:
                 continue
-            done.add(n)
-            if n == dst:
-                path = [n]
-                while prev[path[-1]] is not None:
-                    path.append(prev[path[-1]])
-                return c, path[::-1]
-            for m, w in self.adj[n]:
-                if edge_key(n, m) in closed:
-                    continue
-                nc = c + w
-                if nc < dist.get(m, math.inf):
-                    dist[m], prev[m] = nc, n
-                    heapq.heappush(heap, (nc, m))
-        raise InvalidAction(f"{dst} is unreachable")
+            if c + w < best.get(m, INF):
+                best[m], prev[m] = c + w, n
+                heapq.heappush(heap, (c + w, m))
+    raise InvalidAction(f"{dst} is unreachable from {src}")
 
 
-# ── Legs: a vehicle's route plus where along it it is ─────────────────────────
-
-def make_leg(points: list, names: list, s0: float, depart: float, speed: float,
-             hold: float | None = None) -> dict:
-    """A polyline the vehicle travels from offset s0, starting at sim time `depart`.
-
-    `names` aligns with `points`: the road-graph node at each vertex, or None
-    for a vertex that is a mid-road position. `hold` caps travel (a vehicle
-    stopped at a decision point).
-    """
-    cum = [0.0]
-    for a, b in zip(points, points[1:]):
-        cum.append(cum[-1] + math.dist(a, b))
-    return {"points": [list(map(float, p)) for p in points], "names": names, "cum": cum,
-            "length": cum[-1], "s0": float(s0), "depart": float(depart), "speed": float(speed),
-            "hold": hold}
+def _edge(g: Graph, a: str, b: str) -> tuple[float, str]:
+    for m, d, cls in g.adj[a]:
+        if m == b:
+            return d, cls
+    raise KeyError(f"no road {a}-{b}")
 
 
-def leg_s(leg: dict, t: float) -> float:
-    s = leg["s0"] + max(0.0, t - leg["depart"]) * leg["speed"]
-    if leg["hold"] is not None:
-        s = min(s, leg["hold"])
-    return min(s, leg["length"])
+# ── Routes ──────────────────────────────────────────────────────────────────
+# A route is a list of waypoints: {"node", "t" (arrive), "dep" (depart),
+# "stop" (stop id served here, or None)}. dep == INF means the truck holds.
+
+def build_route(g: Graph, cond: Conditions, stops: dict, start_node: str, start_t: float,
+                seq: list[str], depot: str, service_min: float) -> list[dict]:
+    route = [{"node": start_node, "t": start_t, "dep": start_t, "stop": None}]
+    cur, t = start_node, start_t
+    for sid in seq + [None]:
+        dst = stops[sid]["node"] if sid else depot
+        _, path = shortest(g, cond, cur, dst, t)
+        for a, b in zip(path, path[1:]):
+            d, cls = _edge(g, a, b)
+            t += edge_time(g, cond, a, b, d, cls, t)
+            route.append({"node": b, "t": t, "dep": t, "stop": None})
+        if sid:
+            open_, _close = stops[sid]["window"]
+            start = max(t, open_)
+            if route[-1]["node"] == dst and route[-1]["stop"] is None:
+                wp = route[-1]
+            else:                       # two stops at one node, or start at the stop
+                wp = {"node": dst, "t": t, "dep": t, "stop": None}
+                route.append(wp)
+            wp["stop"], wp["start"] = sid, start
+            wp["dep"] = start + service_min
+            t = wp["dep"]
+        cur = dst
+    return route
 
 
-def leg_eta(leg: dict) -> float:
-    return leg["depart"] + (leg["length"] - leg["s0"]) / leg["speed"]
+def retime(g: Graph, cond: Conditions, route: list[dict], i0: int, service_min: float,
+           stops: dict) -> list[dict]:
+    """Same path from waypoint i0, new times under current conditions. A closed
+    road ahead makes the truck hold at the last intersection before it."""
+    out = [dict(w) for w in route[: i0 + 1]]
+    t = out[-1]["dep"]
+    for j in range(i0 + 1, len(route)):
+        w = route[j]
+        prev = out[-1]
+        d, cls = _edge(g, prev["node"], w["node"])
+        dt = edge_time(g, cond, prev["node"], w["node"], d, cls, t)
+        if dt == INF:
+            prev["dep"] = INF
+            prev["blocked"] = edge_key(prev["node"], w["node"])
+            # Keep the unreachable remainder visible as "blocked" stops.
+            for rest in route[j:]:
+                out.append(dict(rest, t=INF, dep=INF, start=INF if rest.get("stop") else rest.get("start")))
+            return out
+        t += dt
+        nw = dict(w, t=t, dep=t)
+        if w.get("stop"):
+            start = max(t, stops[w["stop"]]["window"][0])
+            nw["start"], nw["dep"] = start, start + service_min
+        nw.pop("blocked", None)
+        out.append(nw)
+        t = nw["dep"]
+    return out
 
 
-def leg_locate(leg: dict, s: float) -> tuple[list, int]:
-    """Point at offset s, and the index i of the segment points[i-1]→points[i] it lies on."""
-    cum, pts = leg["cum"], leg["points"]
-    s = max(0.0, min(s, leg["length"]))
-    i = 1
-    while i < len(cum) - 1 and cum[i] < s:
-        i += 1
-    seg = (cum[i] - cum[i - 1]) or 1.0
-    f = (s - cum[i - 1]) / seg
-    a, b = pts[i - 1], pts[i]
-    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], i
+def position(route: list[dict], t: float) -> tuple[int, float]:
+    """(index of the last waypoint reached, fraction along the next edge)."""
+    if t <= route[0]["dep"]:
+        return 0, 0.0
+    for i in range(len(route) - 1):
+        a, b = route[i], route[i + 1]
+        if t <= a["dep"]:
+            return i, 0.0
+        if t < b["t"]:
+            span = b["t"] - a["dep"]
+            return i, (t - a["dep"]) / span if span > 0 and span != INF else 0.0
+    return len(route) - 1, 0.0
 
 
-# ── The mission ──────────────────────────────────────────────────────────────
+def anchor(route: list[dict], t: float) -> int:
+    """Where a new plan for this truck may start: the waypoint it is at, or the
+    next intersection if it is mid-road (no U-turns mid-block)."""
+    i, f = position(route, t)
+    if f > 0 or (route[i]["dep"] < t and i + 1 < len(route)):
+        return i + 1 if i + 1 < len(route) else i
+    return i
+
+
+def travel_minutes(route: list[dict], i0: int = 0) -> float:
+    """Driving time from waypoint i0 to the end (waits and service excluded)."""
+    tot = 0.0
+    for a, b in zip(route[i0:], route[i0 + 1:]):
+        if b["t"] == INF:
+            return INF
+        tot += b["t"] - a["dep"]
+    return tot
+
+
+# ── The mission ─────────────────────────────────────────────────────────────
 
 class Mission:
     def __init__(self, scenario: dict | None = None, clock: Callable[[], float] = time.monotonic):
         self.sc = scenario or load_scenario()
         self.clock = clock
-        self.graph = Graph(self.sc["nodes"], self.sc["roads"])
-        self.bridges = {b["id"]: b for b in self.sc["bridges"]}
+        self.g = Graph(self.sc)
         self.revision = 0
-        self.events: deque = deque(maxlen=200)
+        self.events: deque = deque(maxlen=300)
         self._init_world()
 
     # ── clock ──
@@ -148,261 +246,257 @@ class Mission:
         t = self.sim_anchor + (self.clock() - self.wall_anchor) * self.rate
         return min(t, self.cap) if self.cap is not None else t
 
-    def _set_clock(self, running: bool, rate: float | None = None, cap: float | None = None) -> None:
+    def _set_clock(self, running: bool) -> None:
         self.sim_anchor = self.sim_now()
         self.wall_anchor = self.clock()
         self.running = running
-        if rate is not None:
-            self.rate = rate
-        self.cap = cap
 
-    def _log(self, kind: str, **detail) -> None:
-        self.events.append({"revision": self.revision, "sim": round(self.sim_now(), 3),
-                            "kind": kind, **detail})
+    def pause(self) -> None:
+        if self.running:
+            self._set_clock(False)
+
+    def resume(self) -> None:
+        if not self.running and not self.finished():
+            self._set_clock(True)
+
+    def log(self, kind: str, **detail) -> dict:
+        e = {"revision": self.revision, "sim": round(self.sim_now(), 3), "kind": kind, **detail}
+        self.events.append(e)
+        return e
 
     # ── setup ──
-    def _route_nodes(self, src: str, dst: str) -> tuple[list, list]:
-        _, path = self.graph.shortest({src: 0.0}, dst, self.closed)
-        return [self.graph.pos[n] for n in path], path
-
     def _init_world(self) -> None:
         sc = self.sc
         self.revision += 1
-        self.closed: set[str] = set()
-        self.phase = "underway"
-        self.candidates: dict[str, dict] = {}
-        self.applied: str | None = None
-        self.decided_at: float | None = None
-        depot = sc["depot"]["node"]
-        self.vehicles: dict[str, dict] = {}
-        loaded = 0
-        for vid, v in sc["vehicles"].items():
-            veh = {"id": vid, "label": v["label"], "capacity": v["capacity"], "kits": v["kits"],
-                   "assignment": v["assignment"], "reserve": bool(v.get("reserve")),
-                   "status": "available" if v.get("reserve") else "en route"}
-            if v["assignment"]:
-                pts, names = self._route_nodes(depot, sc["shelters"][v["assignment"]]["node"])
-                veh["leg"] = make_leg(pts, names, v["progress"], sc["start_min"], sc["speed"],
-                                      hold=v.get("hold_at"))
-            else:
-                veh["leg"] = make_leg([self.graph.pos[depot]], [depot], 0, sc["start_min"], sc["speed"])
-            loaded += v["kits"]
-            self.vehicles[vid] = veh
-        self.depot_kits = sc["depot"]["total_kits"] - loaded
-        # The clock: running, and capped at the moment the affected vehicle
-        # reaches its hold point -- the scenario's valid decision point. If no
-        # one closes the bridge, the scene waits there instead of the truck
-        # crossing and the story becoming impossible.
-        self.sim_anchor, self.wall_anchor = float(sc["start_min"]), self.clock()
-        self.running, self.rate = True, sc["pacing"]["rate_underway"]
-        t1 = self.vehicles[sc["disruption"]["affected_vehicle"]]["leg"]
-        self.cap = t1["depart"] + (t1["hold"] - t1["s0"]) / t1["speed"] if t1["hold"] is not None else None
-        self._check_hold_before_bridge()
-        self._log("mission_start")
-
-    def _check_hold_before_bridge(self) -> None:
-        """The decision point must be before the affected vehicle reaches the bridge."""
-        dis = self.sc["disruption"]
-        leg = self.vehicles[dis["affected_vehicle"]]["leg"]
-        a, b = self.bridges[dis["bridge"]]["edge"]
-        names = leg["names"]
-        for i in range(1, len(names)):
-            if {names[i - 1], names[i]} == {a, b}:
-                if leg["hold"] is None or leg["hold"] >= leg["cum"][i - 1]:
-                    raise ValueError("scenario: hold_at must stop the vehicle before the bridge")
-                return
-        raise ValueError("scenario: the affected vehicle's route does not cross the disruption bridge")
+        self.cond = Conditions()
+        self.service = float(sc["service_min"])
+        self.depot = sc["depot"]["node"]
+        self.stops = {sid: dict(s, id=sid, truck=None, extra=False) for sid, s in sc["stops"].items()}
+        self.trucks: dict[str, dict] = {}
+        t0 = float(sc["start_min"])
+        cases_out = 0
+        for tid, tv in sc["trucks"].items():
+            seq = list(tv.get("stops", []))
+            for sid in seq:
+                self.stops[sid]["truck"] = tid
+            # A spare waits, preloaded, at its own yard; delivery trucks load at the depot.
+            base = tv.get("base", self.depot)
+            load = tv.get("load", 0) if tv.get("spare") else \
+                sum(self.stops[s]["cases"] for s in seq) + tv.get("extra_cases", 0)
+            depart = t0 + tv.get("depart_offset", 0)
+            route = build_route(self.g, self.cond, self.stops, base, depart, seq, base, self.service) \
+                if seq else [{"node": base, "t": depart, "dep": INF, "stop": None}]
+            self.trucks[tid] = {"id": tid, "label": tv["label"], "capacity": tv["capacity"], "load": load,
+                                "base": base,
+                                "spare": bool(tv.get("spare")), "status": "standby" if tv.get("spare") else "en route",
+                                "seq": seq, "route": route, "planned_travel": travel_minutes(route)}
+            cases_out += load
+        self.depot_cases = sc["depot"]["cases"] - cases_out
+        self.fired: set[int] = set()
+        self.sim_anchor, self.wall_anchor = t0, self.clock()
+        self.running, self.rate, self.cap = True, sc["pacing"]["rate"], None
+        self.log("mission_start")
 
     def reset(self) -> None:
         self._init_world()   # revision keeps climbing: pre-reset requests go stale
 
-    # ── reading ──
     def _require(self, revision: int) -> None:
         if revision != self.revision:
             raise StaleRevision(f"revision {revision} is stale (current {self.revision})")
 
-    def deliveries(self, t: float | None = None) -> dict:
+    # ── reading ──
+    def stop_status(self, t: float | None = None) -> dict[str, dict]:
+        """Per stop: truck, forecast service start, lateness, delivered or not."""
         t = self.sim_now() if t is None else t
         out = {}
-        for sid, sh in self.sc["shelters"].items():
-            v = next((v for v in self.vehicles.values() if v["assignment"] == sid), None)
-            eta = leg_eta(v["leg"]) if v else None
-            if v and self.phase == "decision" and v["id"] == self.sc["disruption"]["affected_vehicle"]:
-                # Stopped short of a closed bridge: its best case is the detour.
-                eta = self.candidates["detour"]["impacts"]["north_eta"] if "detour" in self.candidates else None
-            out[sid] = {"vehicle": v["id"] if v else None, "deadline": sh["deadline_min"], "eta": eta,
-                        "late_min": (eta - sh["deadline_min"]) if eta is not None else None,
-                        "delivered": eta is not None and self.phase != "decision" and t >= eta - 1e-9}
+        for sid, s in self.stops.items():
+            st = {"truck": s["truck"], "eta": None, "late_min": None, "delivered": False,
+                  "state": "unassigned", "priority": s.get("priority", False)}
+            tr = self.trucks.get(s["truck"]) if s["truck"] else None
+            if tr:
+                wp = next((w for w in tr["route"] if w.get("stop") == sid), None)
+                if wp is not None:
+                    st["eta"] = wp["start"]
+                    if wp["start"] == INF:
+                        st["state"] = "blocked"
+                    else:
+                        st["late_min"] = wp["start"] - s["window"][1]
+                        if t >= wp["dep"]:
+                            st["delivered"], st["state"] = True, "late" if st["late_min"] > 0 else "done"
+                        else:
+                            st["state"] = "late" if st["late_min"] > 0 else "on time"
+                # A truck that broke down mid-delivery finishes that delivery;
+                # only stops it will never reach are stranded.
+                if tr["status"] == "broken down" and not st["delivered"] and (wp is None or wp["dep"] == INF):
+                    st["state"], st["eta"], st["late_min"] = "stranded", None, None
+            out[sid] = st
         return out
 
-    def inventory(self, t: float | None = None) -> dict:
-        """Where every kit is. The total never changes; tests assert it."""
-        d = self.deliveries(t)
-        on_vehicles, delivered = {}, {sid: 0 for sid in d}
-        for vid, v in self.vehicles.items():
-            sid = v["assignment"]
-            if sid and d[sid]["delivered"] and d[sid]["vehicle"] == vid:
-                delivered[sid] += v["kits"]
-            else:
-                on_vehicles[vid] = v["kits"]
-        total = self.depot_kits + sum(on_vehicles.values()) + sum(delivered.values())
-        return {"depot": self.depot_kits, "on_vehicles": on_vehicles, "delivered": delivered, "total": total}
+    def at_risk(self, t: float | None = None) -> list[str]:
+        ss = self.stop_status(t)
+        return sorted(sid for sid, s in ss.items()
+                      if not s["delivered"] and s["state"] in ("late", "blocked", "stranded", "unassigned"))
 
-    # ── mutations ──
-    def close_bridge(self, revision: int) -> None:
-        self._require(revision)
-        if self.phase != "underway":
-            raise InvalidAction("the bridge is already closed")
-        dis = self.sc["disruption"]
+    def cases(self, t: float | None = None) -> dict:
+        """Where every case is. The total never changes; tests assert it."""
+        ss = self.stop_status(t)
+        delivered = sum(self.stops[s]["cases"] for s, v in ss.items() if v["delivered"])
+        on_trucks = {}
+        for tid, tr in self.trucks.items():
+            done_here = sum(self.stops[s]["cases"] for s, v in ss.items() if v["delivered"] and v["truck"] == tid)
+            on_trucks[tid] = tr["load"] - done_here
+        return {"depot": self.depot_cases, "on_trucks": on_trucks, "delivered": delivered,
+                "total": self.depot_cases + sum(on_trucks.values()) + delivered}
+
+    def free_cases(self, tid: str) -> int:
+        """Cases on this truck not already promised to one of its remaining stops."""
+        tr = self.trucks[tid]
+        ss = self.stop_status()
+        promised = sum(self.stops[s]["cases"] for s in tr["seq"] if not ss[s]["delivered"])
+        done = sum(self.stops[s]["cases"] for s, v in ss.items() if v["delivered"] and v["truck"] == tid)
+        return tr["load"] - done - promised
+
+    def finished(self) -> bool:
         t = self.sim_now()
-        self._set_clock(False)          # pause: alternatives stay valid while the visitor decides
-        self.closed.add(edge_key(*self.bridges[dis["bridge"]]["edge"]))
-        veh = self.vehicles[dis["affected_vehicle"]]
-        s = leg_s(veh["leg"], t)
-        veh["leg"].update(s0=s, depart=t, hold=s)   # stopped where it stands
-        veh["status"] = "holding"
-        self.candidates = self._generate_candidates(t)
-        self.phase = "decision"
-        self.decided_at = t
-        self.revision += 1
-        self._log("bridge_closed", bridge=dis["bridge"], at=round(t, 3))
+        ss = self.stop_status(t)
+        if any(not v["delivered"] and v["state"] not in ("stranded", "unassigned", "blocked") for v in ss.values()):
+            return False
+        return all(tr["route"][-1]["t"] <= t or tr["status"] in ("standby", "broken down")
+                   or tr["route"][-1]["t"] == INF for tr in self.trucks.values())
 
-    def _generate_candidates(self, t: float) -> dict:
-        sc, dis = self.sc, self.sc["disruption"]
-        g, speed = self.graph, sc["speed"]
-        veh = self.vehicles[dis["affected_vehicle"]]
-        sid = veh["assignment"]
-        shelter = sc["shelters"][sid]
-        depot = sc["depot"]["node"]
-        here, i = leg_locate(veh["leg"], veh["leg"]["s0"])
-        names = veh["leg"]["names"]
-        back, fwd = names[i - 1], names[i]
-        seg = veh["leg"]["cum"][i] - veh["leg"]["cum"][i - 1]
-        off = veh["leg"]["s0"] - veh["leg"]["cum"][i - 1]
-        starts = {back: off}
-        if edge_key(back, fwd) not in self.closed:
-            starts[fwd] = seg - off
+    def kpis(self) -> dict:
+        ss = self.stop_status()
+        done = [v for v in ss.values() if v["delivered"]]
+        on_time = [v for v in done if (v["late_min"] or 0) <= 0]
+        late_min = sum(max(0.0, v["late_min"] or 0) for v in done)
+        spare = next((tr for tr in self.trucks.values() if tr["spare"]), None)
+        return {"total": len(ss), "delivered": len(done), "on_time": len(on_time),
+                "late_minutes": round(late_min, 1), "at_risk": len(self.at_risk()),
+                "spare": spare["status"] if spare else None}
 
-        def from_here(dst: str) -> dict:
-            _, path = g.shortest(starts, dst, self.closed)
-            return make_leg([here] + [g.pos[n] for n in path], [None] + path, 0, t, speed)
-
-        out: dict[str, dict] = {}
-        south = self.deliveries(t)
-        other = {k: v["eta"] for k, v in south.items() if k != sid}
-
-        # A — detour: same truck, same load, new route.
-        detour = from_here(shelter["node"])
-        eta = leg_eta(detour)
-        out["detour"] = {
-            "id": "detour", "label": f"Detour {veh['label']}",
-            "summary": f"{veh['label']} keeps its load and takes the long way round.",
-            "legs": {veh["id"]: detour},
-            "impacts": {"north_eta": eta, "north_late_min": eta - shelter["deadline_min"],
-                        "other_etas": other, "reserve_after": "available",
-                        "depot_kits_after": self.depot_kits},
-        }
-
-        # B — dispatch the reserve: it loads the depot's stock and goes; the
-        # affected truck's assignment is cancelled and it returns with its load.
-        res = next(v for v in self.vehicles.values() if v["reserve"])
-        need = shelter["needs_kits"]
-        if res["status"] == "available" and self.depot_kits >= need and res["capacity"] >= need:
-            load = sc["vehicles"][res["id"]].get("load_min", 0)
-            pts, path = self._route_nodes(depot, shelter["node"])
-            rleg = make_leg(pts, path, 0, t + load, speed)
-            eta = leg_eta(rleg)
-            out["reserve"] = {
-                "id": "reserve", "label": "Dispatch the reserve",
-                "summary": f"The reserve loads the depot's {need} kits; {veh['label']} returns with its load.",
-                "legs": {res["id"]: rleg, veh["id"]: from_here(depot)},
-                "load_kits": need,
-                "impacts": {"north_eta": eta, "north_late_min": eta - shelter["deadline_min"],
-                            "other_etas": other, "reserve_after": "committed",
-                            "depot_kits_after": self.depot_kits - need},
-            }
-        for c in out.values():
-            for leg in c["legs"].values():
-                self._assert_open(leg)
-        return out
-
-    def _assert_open(self, leg: dict) -> None:
-        names = leg["names"]
-        for a, b in zip(names, names[1:]):
-            if a and b and edge_key(a, b) in self.closed:
-                raise AssertionError(f"route uses closed road {a}-{b}")
-
-    def apply(self, revision: int, candidate_id: str) -> None:
-        self._require(revision)
-        if self.phase != "decision":
-            raise InvalidAction("there is no pending decision")
-        if candidate_id not in self.candidates:
-            raise InvalidAction(f"unknown candidate {candidate_id!r}")
-        c = self.candidates[candidate_id]
-        dis = self.sc["disruption"]
-        affected = dis["affected_vehicle"]
-        # Build the new vehicle table first, then swap it in: all or nothing.
-        vehicles = copy.deepcopy(self.vehicles)
-        depot_kits = self.depot_kits
-        for vid, leg in c["legs"].items():
-            vehicles[vid]["leg"] = copy.deepcopy(leg)
-        if candidate_id == "detour":
-            vehicles[affected]["status"] = "en route"
+    # ── events ──
+    def apply_event(self, ev: dict, revision: int | None = None) -> dict:
+        """Close roads, jam roads, break a truck down, or add an order. Trucks are
+        re-timed on their current paths; nobody is re-planned here."""
+        if revision is not None:
+            self._require(revision)
+        t = self.sim_now()
+        kind = ev["type"]
+        if kind == "close":
+            for a, b in ev["edges"]:
+                self.cond.closed.add(edge_key(a, b))
+        elif kind == "jam":
+            for a, b in ev["edges"]:
+                self.cond.jams[edge_key(a, b)] = (float(ev["factor"]), t + float(ev["duration"]))
+        elif kind == "breakdown":
+            tr = self.trucks.get(ev["truck"])
+            if not tr or tr["status"] in ("broken down", "standby"):
+                raise InvalidAction(f"{ev['truck']} cannot break down now")
+            r = tr["route"]
+            i, f = position(r, t)
+            w = r[i]
+            if f > 0:                                          # mid-road: stops where it is
+                tr["route"] = r[: i + 1] + [{"node": None, "xy": self.truck_xy(tr, t), "t": t,
+                                             "dep": INF, "stop": None}]
+            elif w.get("stop") and w["start"] <= t < w["dep"]:  # mid-delivery: finishes it first
+                tr["route"] = r[: i + 1] + [{"node": w["node"], "t": w["dep"], "dep": INF, "stop": None}]
+            else:                                              # at an intersection, or waiting
+                held = {k: v for k, v in w.items() if k != "start"} | {"dep": INF, "stop": None}
+                if w.get("stop") and w["dep"] <= t:            # already delivered here
+                    held = dict(w)
+                    tr["route"] = r[: i + 1] + [{"node": w["node"], "t": w["dep"], "dep": INF, "stop": None}]
+                else:
+                    tr["route"] = r[:i] + [held]
+            ss = self.stop_status(t)
+            for sid in tr["seq"]:
+                if not ss[sid]["delivered"] and not any(w.get("stop") == sid for w in tr["route"]):
+                    self.stops[sid]["truck"] = None
+            tr["seq"] = [s for s in tr["seq"] if self.stops[s]["truck"] == tr["id"]]
+            tr["status"] = "broken down"
+        elif kind == "order":
+            sid = ev["stop"]
+            if sid in self.stops:
+                raise InvalidAction(f"order {sid} already exists")
+            o = ev["order"]
+            self.stops[sid] = {"id": sid, "name": o["name"], "node": o["node"], "cases": o["cases"],
+                               "priority": o.get("priority", False), "truck": None, "extra": True,
+                               "window": [t + o["opens_in"], t + o["closes_in"]]}
         else:
-            res = next(v for v in vehicles.values() if v["reserve"])
-            need = c["load_kits"]
-            sid = vehicles[affected]["assignment"]
-            if depot_kits < need or res["capacity"] < res["kits"] + need:
-                raise InvalidAction("reserve dispatch no longer fits inventory or capacity")
-            res["kits"] += need
-            depot_kits -= need
-            res["assignment"], res["status"] = sid, "committed"
-            vehicles[affected]["assignment"] = None     # cancelled, not duplicated
-            vehicles[affected]["status"] = "returning"  # its kits stay on board
-        self.vehicles, self.depot_kits = vehicles, depot_kits
-        self.applied, self.phase = candidate_id, "executing"
-        # Run until the last vehicle arrives, then stop: the story is told, and a
-        # clock still ticking past it would invite questions about nothing.
-        end = max(leg_eta(v["leg"]) for v in vehicles.values())
-        self._set_clock(True, rate=self.sc["pacing"]["rate_executing"], cap=end)
+            raise InvalidAction(f"unknown event type {kind!r}")
+        self._retime_all(t)
         self.revision += 1
-        self._log("plan_applied", candidate=candidate_id)
+        return self.log("event", event=ev.get("id", kind), label=ev.get("label", kind))
 
-    # ── wire format ──
-    def snapshot(self) -> dict:
+    def expire_jams(self) -> bool:
         t = self.sim_now()
-        res = next(v for v in self.vehicles.values() if v["reserve"])
-        return {
-            "revision": self.revision,
-            "phase": self.phase,
-            "clock": {"sim": t, "running": self.running, "rate": self.rate, "cap": self.cap,
-                      "base": self.sc["clock_base"], "decided_at": self.decided_at},
-            "closed": sorted(self.closed),
-            "closed_bridges": [b["id"] for b in self.sc["bridges"] if edge_key(*b["edge"]) in self.closed],
-            "vehicles": {vid: {k: v[k] for k in ("id", "label", "capacity", "kits", "assignment", "status")}
-                         | {"leg": _wire_leg(v["leg"])} for vid, v in self.vehicles.items()},
-            "deliveries": self.deliveries(t),
-            "reserve": res["status"],
-            "depot_kits": self.depot_kits,
-            "inventory": self.inventory(t),
-            "candidates": [
-                {k: c[k] for k in ("id", "label", "summary", "impacts")}
-                | {"legs": {vid: _wire_leg(leg) for vid, leg in c["legs"].items()}}
-                for c in self.candidates.values()
-            ],
-            "applied": self.applied,
-        }
+        gone = [k for k, (_, until) in self.cond.jams.items() if t >= until]
+        for k in gone:
+            del self.cond.jams[k]
+        if gone:
+            self._retime_all(t)
+            self.revision += 1
+            self.log("jam_cleared", edges=gone)
+        return bool(gone)
 
-    def scenario_public(self) -> dict:
-        """What the frontend needs to draw the map and label things."""
-        sc = self.sc
-        return {k: sc[k] for k in ("name", "clock_base", "speed", "pacing", "nodes", "roads", "bridges",
-                                   "depot", "shelters", "map", "disruption")} | {
-            "intents": [{"id": i["id"], "label": i["label"]} for i in sc["intents"]],
-            "chips": [{"id": c["id"], "label": c["label"]} for c in sc["chips"]]} | {
-            "vehicles": {vid: {k: v.get(k) for k in ("label", "color", "glyph", "capacity", "reserve")}
-                         for vid, v in sc["vehicles"].items()}}
+    def _retime_all(self, t: float) -> None:
+        for tr in self.trucks.values():
+            if tr["status"] in ("broken down", "standby"):
+                continue
+            i0 = anchor(tr["route"], t)
+            if tr["route"][i0]["node"] is None:
+                continue
+            tr["route"] = retime(self.g, self.cond, tr["route"], i0, self.service, self.stops)
 
+    def due_scheduled(self) -> list[tuple[int, dict]]:
+        t = self.sim_now()
+        return [(i, ev) for i, ev in enumerate(self.sc["scheduled"]) if i not in self.fired and t >= ev["at"]]
 
-def _wire_leg(leg: dict) -> dict:
-    return {k: leg[k] for k in ("points", "s0", "depart", "speed", "hold", "length")}
+    # ── geometry for the page ──
+    def truck_xy(self, tr: dict, t: float) -> list[float]:
+        r = tr["route"]
+        i, f = position(r, t)
+        a = self._xy(r[i])
+        if f == 0 or i + 1 >= len(r):
+            return a
+        b = self._xy(r[i + 1])
+        return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
+
+    def _xy(self, w: dict) -> list[float]:
+        return list(w["xy"]) if w.get("node") is None else list(self.g.pos[w["node"]])
+
+    def wire_route(self, route: list[dict]) -> list[list]:
+        """Knots the page interpolates: [t, x, y] at each arrival and departure."""
+        out = []
+        for w in route:
+            x, y = self._xy(w)
+            out.append([w["t"], x, y])
+            if w["dep"] != w["t"]:
+                out.append([w["dep"], x, y])
+        return [[None if v == INF else round(v, 4) for v in k] for k in out]
+
+    # ── apply a plan (planner.py builds them) ──
+    def commit(self, plan: dict, revision: int) -> None:
+        self._require(revision)
+        if plan["revision"] != self.revision:
+            raise StaleRevision("plan was evaluated against an older mission state")
+        trucks, stops, depot_cases = copy.deepcopy(self.trucks), copy.deepcopy(self.stops), self.depot_cases
+        for tid, nt in plan["trucks"].items():
+            tr = trucks[tid]
+            tr["seq"], tr["route"] = list(nt["seq"]), copy.deepcopy(nt["route"])
+            tr["planned_travel"] = travel_minutes(tr["route"], 0)   # same basis the planner measures
+            if nt.get("load_from_depot"):
+                if depot_cases < nt["load_from_depot"] or nt["load_from_depot"] > tr["capacity"]:
+                    raise InvalidAction("not enough cases at the depot, or over capacity")
+                tr["load"] += nt["load_from_depot"]
+                depot_cases -= nt["load_from_depot"]
+            if tr["spare"] and tr["seq"]:
+                tr["status"] = "committed"
+            for sid in tr["seq"]:
+                stops[sid]["truck"] = tid
+        # Capacity: every truck can still carry what it promised.
+        self.trucks, self.stops, self.depot_cases = trucks, stops, depot_cases
+        for tid in plan["trucks"]:
+            if self.free_cases(tid) < 0:
+                raise AssertionError(f"plan overloads {tid}")   # planner must never allow this
+        self.revision += 1
+

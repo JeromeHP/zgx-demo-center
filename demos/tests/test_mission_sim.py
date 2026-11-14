@@ -1,10 +1,11 @@
-"""Mission Continues: the deterministic simulation (spec §13, automated checks).
+"""Mission Continues v2: the fleet simulation and the what-if planner.
 
 A fake wall clock drives the sim, so every test is exact and instant.
 """
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -13,226 +14,250 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "mission-continues" / "backend"))
 
-from sim import InvalidAction, Mission, StaleRevision, edge_key, leg_s, load_scenario  # noqa: E402
+from planner import Planner  # noqa: E402
+from sim import INF, InvalidAction, Mission, StaleRevision, edge_key, load_scenario  # noqa: E402
 
 SC = load_scenario()
-MILL = edge_key(*next(b for b in SC["bridges"] if b["id"] == SC["disruption"]["bridge"])["edge"])
-N_DEADLINE = SC["shelters"]["N"]["deadline_min"]
-S_DEADLINE = SC["shelters"]["S"]["deadline_min"]
+RATE = SC["pacing"]["rate"]
+JAM, BREAK = SC["scheduled"]
+MENU = {e["id"]: e for e in SC["menu"]}
 
 
-class FakeClock:
+class World:
     def __init__(self):
-        self.t = 1000.0
+        self.wall = 1000.0
+        self.m = Mission(clock=lambda: self.wall)
+        self.p = Planner(self.m)
 
-    def __call__(self):
-        return self.t
+    def at(self, sim_min: float) -> "World":
+        self.wall += (sim_min - self.m.sim_now()) / RATE
+        return self
+
+    def fire(self, ev: dict) -> "World":
+        self.m.apply_event(dict(ev))
+        return self
 
 
 @pytest.fixture
-def clk():
-    return FakeClock()
+def w():
+    return World()
 
 
-@pytest.fixture
-def m(clk):
-    return Mission(clock=clk)
-
-
-def closed(m, clk, wait_s=0.0):
-    clk.t += wait_s
-    m.close_bridge(m.revision)
-    return m
+def stop_named(m, name):
+    return next(s for s, v in m.stops.items() if v["name"] == name)
 
 
 # ── baseline ────────────────────────────────────────────────────────────────
 
-def test_baseline_deliveries_are_on_time_and_inventory_balances(m):
-    d = m.deliveries()
-    assert d["N"]["vehicle"] == "t1" and d["S"]["vehicle"] == "t2"
-    assert d["N"]["eta"] < N_DEADLINE and d["S"]["eta"] < S_DEADLINE
-    inv = m.inventory()
-    assert inv["depot"] == 4 and inv["on_vehicles"] == {"t1": 4, "t2": 4, "r": 0}
-    assert inv["total"] == SC["depot"]["total_kits"] == 12
-    assert m.snapshot()["reserve"] == "available"
+def test_baseline_every_delivery_is_on_time_and_cases_balance(w):
+    m = w.m
+    assert not m.at_risk()
+    assert m.cases()["total"] == SC["depot"]["cases"]
+    assert all(t["route"][0]["node"] == m.depot and t["route"][-1]["node"] == m.depot
+               for t in m.trucks.values() if not t["spare"])
+    spare = m.trucks["SP"]
+    assert spare["status"] == "standby" and spare["route"][0]["node"] == SC["trucks"]["SP"]["base"]
 
 
-def test_original_routes_are_the_shortest_and_truck1_crosses_the_bridge(m):
-    names = m.vehicles["t1"]["leg"]["names"]
-    assert any(edge_key(a, b) == MILL for a, b in zip(names, names[1:]))
-    names2 = m.vehicles["t2"]["leg"]["names"]
-    assert not any(edge_key(a, b) == MILL for a, b in zip(names2, names2[1:])), "Truck 2 must be unaffected"
+def test_the_story_needs_its_stops_and_wording():
+    names = {s["name"] for s in SC["stops"].values()}
+    assert len(names) == 14 and {"Harbor Pharmacy", "Lakeside Grill", "Sunrise Clinic"} <= names
+    text = json.dumps(SC).lower()
+    assert "shelter" not in text and "commander" not in text and "kits" not in text
 
 
-def test_the_scene_waits_at_the_decision_point_instead_of_crossing(m, clk):
-    clk.t += 3600  # an hour with nobody at the booth
-    t1 = m.vehicles["t1"]["leg"]
-    assert leg_s(t1, m.sim_now()) == pytest.approx(SC["vehicles"]["t1"]["hold_at"])
-    assert m.sim_now() == pytest.approx(m.cap)
-    m.close_bridge(m.revision)   # still a valid closure
+def test_a_run_with_no_events_delivers_everything_on_time(w):
+    w.at(200)
+    k = w.m.kpis()
+    assert k["delivered"] == k["on_time"] == 14 and w.m.finished()
+    assert w.m.cases()["total"] == SC["depot"]["cases"]
 
 
-# ── disruption ──────────────────────────────────────────────────────────────
-
-def test_closure_pauses_the_clock_and_marks_north_late(m, clk):
-    closed(m, clk, wait_s=5)
-    t = m.sim_now()
-    clk.t += 120
-    assert m.sim_now() == t, "the clock must stay paused while the visitor decides"
-    n = m.deliveries()["N"]
-    assert n["late_min"] > 0 and not n["delivered"]
-
-
-def test_closed_bridge_is_excluded_from_every_candidate_route(m, clk):
-    closed(m, clk)
-    assert set(m.candidates) == {"detour", "reserve"}
-    for c in m.candidates.values():
-        for leg in c["legs"].values():
-            names = [n for n in leg["names"] if n]
-            assert not any(edge_key(a, b) == MILL for a, b in zip(names, names[1:]))
+def test_trucks_are_where_their_timeline_says(w):
+    m = w.m
+    t1 = m.trucks["T1"]
+    wp = next(x for x in t1["route"] if x.get("stop"))
+    w.at(wp["start"] + 0.5)          # mid-delivery
+    assert m.truck_xy(t1, m.sim_now()) == list(m.g.pos[wp["node"]])
+    assert not m.stop_status()[wp["stop"]]["delivered"]
+    w.at(wp["dep"] + 0.01)
+    assert m.stop_status()[wp["stop"]]["delivered"]
 
 
-# The tradeoff must hold wherever in the window the visitor closes the bridge.
-@pytest.mark.parametrize("wait_s", [0, 5, 10, 20, 30, 600])
-def test_detour_is_late_and_reserve_is_on_time_across_the_closure_window(m, clk, wait_s):
-    closed(m, clk, wait_s)
-    det, res = m.candidates["detour"]["impacts"], m.candidates["reserve"]["impacts"]
-    assert det["north_late_min"] > 0.5, "detour must visibly miss North's target"
-    assert res["north_late_min"] < -0.5, "reserve must visibly make North's target"
-    assert det["reserve_after"] == "available" and res["reserve_after"] == "committed"
-    assert det["other_etas"]["S"] < S_DEADLINE and res["other_etas"]["S"] < S_DEADLINE
+# ── the scheduled jam: an automatic fix ─────────────────────────────────────
+
+def test_jam_makes_truck3_late_and_a_reroute_fixes_it_within_policy(w):
+    w.at(JAM["at"]).fire(JAM)
+    risk = w.m.at_risk()
+    assert risk and all(w.m.stop_status()[s]["truck"] == "T3" for s in risk)
+    assert all(w.m.stop_status()[s]["late_min"] > 5 for s in risk), "the jam must be worth reacting to"
+    plan = w.p.try_reroute("Truck 3")
+    assert not plan["impacts"]["misses"] and plan["auto_ok"], plan["needs_approval"]
+    w.m.commit(plan, w.m.revision)
+    assert not w.m.at_risk()
+    route = w.m.trucks["T3"]["route"]
+    jammed = {edge_key(*e) for e in JAM["edges"]}
+    i0 = next(i for i, x in enumerate(route) if x["t"] >= JAM["at"])
+    assert not any(edge_key(a["node"], b["node"]) in jammed for a, b in zip(route[i0:], route[i0 + 1:]))
 
 
-def test_detour_arrival_equals_route_length_over_speed(m, clk):
-    closed(m, clk)
-    t = m.sim_now()
-    leg = m.candidates["detour"]["legs"]["t1"]
-    assert m.candidates["detour"]["impacts"]["north_eta"] == pytest.approx(t + leg["length"] / SC["speed"])
-    from sim import leg_locate
-    here, _ = leg_locate(m.vehicles["t1"]["leg"], m.vehicles["t1"]["leg"]["s0"])
-    assert leg["points"][0] == pytest.approx(here), "the detour must start where Truck 1 stands"
+def test_jams_clear_on_schedule(w):
+    w.at(JAM["at"]).fire(JAM)
+    w.at(JAM["at"] + JAM["duration"] + 0.1)
+    assert w.m.expire_jams() and not w.m.cond.jams
 
 
-# ── apply: detour ───────────────────────────────────────────────────────────
+# ── the scheduled breakdown: a human decision ───────────────────────────────
 
-def test_detour_keeps_load_and_assignment_and_leaves_reserve(m, clk):
-    closed(m, clk)
-    eta = m.candidates["detour"]["impacts"]["north_eta"]
-    m.apply(m.revision, "detour")
-    assert m.vehicles["t1"]["assignment"] == "N" and m.vehicles["t1"]["kits"] == 4
-    assert m.vehicles["r"]["status"] == "available" and m.depot_kits == 4
-    assert m.deliveries()["N"]["eta"] == pytest.approx(eta)
-
-
-# ── apply: reserve ──────────────────────────────────────────────────────────
-
-def test_reserve_dispatch_loads_depot_stock_and_cancels_truck1(m, clk):
-    closed(m, clk)
-    eta = m.candidates["reserve"]["impacts"]["north_eta"]
-    m.apply(m.revision, "reserve")
-    r, t1 = m.vehicles["r"], m.vehicles["t1"]
-    assert r["kits"] == 4 and r["kits"] <= r["capacity"] and r["assignment"] == "N" and r["status"] == "committed"
-    assert m.depot_kits == 0
-    assert t1["assignment"] is None and t1["kits"] == 4 and t1["status"] == "returning"
-    assert t1["leg"]["names"][-1] == SC["depot"]["node"]
-    d = m.deliveries()
-    assert d["N"]["vehicle"] == "r" and d["N"]["eta"] == pytest.approx(eta)
+def test_breakdown_strands_its_orders_and_its_cases(w):
+    w.at(BREAK["at"]).fire(BREAK)
+    m = w.m
+    t4 = m.trucks["T4"]
+    assert t4["status"] == "broken down" and t4["route"][-1]["dep"] == INF
+    stranded = m.at_risk()
+    assert {m.stops[s]["name"] for s in stranded} == {"Harbor Pharmacy", "Lakeside Grill", "Sunrise Clinic"}
+    assert all(m.stops[s]["truck"] is None for s in stranded)
+    assert m.cases()["total"] == SC["depot"]["cases"]
 
 
-def test_no_duplicate_delivery_and_kits_are_conserved_to_the_end(m, clk):
-    closed(m, clk)
-    m.apply(m.revision, "reserve")
-    for _ in range(40):
-        clk.t += 1
-        inv = m.inventory()
-        assert inv["total"] == 12 and inv["depot"] >= 0
-        assert all(k >= 0 for k in inv["on_vehicles"].values())
-        assert sum(1 for v in m.vehicles.values() if v["assignment"] == "N") == 1
-    d = m.deliveries()
-    assert d["N"]["delivered"] and d["S"]["delivered"]
-    assert m.inventory()["delivered"] == {"N": 4, "S": 4}
-    assert m.inventory()["on_vehicles"]["t1"] == 4
+def test_breakdown_offers_a_real_tradeoff_and_neither_side_is_automatic(w):
+    w.at(JAM["at"]).fire(JAM)
+    w.m.commit(w.p.try_reroute("T3"), w.m.revision)
+    w.at(BREAK["at"]).fire(BREAK)
+    m, p = w.m, w.p
+    spare = p.try_dispatch_spare(m.at_risk())
+    assert not spare["impacts"]["misses"] and not spare["impacts"]["unserved"]
+    assert not spare["auto_ok"] and "uses the spare truck" in spare["needs_approval"]
+    a = p.try_reassign("Harbor Pharmacy", "Truck 2")
+    b = p.try_reassign("Sunrise Clinic", "Truck 2", on_plan=a["id"])
+    keep = p.try_reassign("Lakeside Grill", "Truck 1", on_plan=b["id"])
+    assert keep["impacts"]["misses"] == [stop_named(m, "Lakeside Grill")] and not keep["impacts"]["spare_used"]
+    assert not keep["auto_ok"]
+    best = p.greedy()
+    assert Planner.rank(best) <= Planner.rank(spare)
 
 
-@pytest.mark.parametrize("cand,late", [("detour", True), ("reserve", False)])
-def test_completed_outcome_matches_the_projection(m, clk, cand, late):
-    closed(m, clk)
-    projected = m.candidates[cand]["impacts"]["north_eta"]
-    m.apply(m.revision, cand)
-    assert not m.deliveries()["N"]["delivered"], "must not claim completion before the sim reaches it"
-    clk.t += 60
-    n = m.deliveries()["N"]
-    assert n["delivered"] and n["eta"] == pytest.approx(projected) and (n["late_min"] > 0) is late
+def test_capacity_is_enforced(w):
+    w.at(BREAK["at"]).fire(BREAK)
+    with pytest.raises(InvalidAction, match="spare cases"):
+        w.p.try_reassign("Lakeside Grill", "Truck 3")
 
 
-# ── revisions, stale and invalid requests ───────────────────────────────────
+def test_breakdown_mid_delivery_finishes_that_delivery(w):
+    t1 = w.m.trucks["T1"]
+    wp = next(x for x in t1["route"] if x.get("stop"))
+    w.at(wp["start"] + 0.5).fire({"type": "breakdown", "truck": "T1"})
+    w.at(wp["dep"] + 0.1)
+    assert w.m.stop_status()[wp["stop"]]["delivered"]
 
-def test_repeated_click_is_rejected_as_stale(m, clk):
-    rev = m.revision
-    m.close_bridge(rev)
+
+# ── closures and orders ─────────────────────────────────────────────────────
+
+def test_a_closed_bridge_holds_trucks_short_of_it_and_rerouting_avoids_it(w):
+    w.at(5).fire(MENU["close_central"])
+    m = w.m
+    blocked = [t for t in m.trucks.values() if any(x.get("blocked") for x in t["route"])]
+    assert blocked
+    for s in m.at_risk():
+        assert m.stop_status()[s]["state"] == "blocked"
+    tid = blocked[0]["id"]
+    plan = w.p.try_reroute(tid)
+    r = plan["trucks"][tid]["route"]
+    assert not any(edge_key(a["node"], b["node"]) == edge_key("D3", "E3")
+                   for a, b in zip(r, r[1:]) if a["node"] and b["node"])
+
+
+def test_a_rush_order_waits_unassigned_until_someone_takes_it(w):
+    w.at(18).fire(MENU["rush_station"])
+    m = w.m
+    assert m.at_risk() == ["r1"] and m.stop_status()["r1"]["state"] == "unassigned"
+    g = w.p.greedy()
+    assert g["auto_ok"], "an easy rush order is the agent's to accept"
+    w.m.commit(g, w.m.revision)
+    assert not w.m.at_risk()
+
+
+# ── plans: stale, chained, described ────────────────────────────────────────
+
+def test_a_plan_from_an_older_state_cannot_be_committed(w):
+    w.at(JAM["at"]).fire(JAM)
+    plan = w.p.try_reroute("T3")
+    w.at(JAM["at"] + 1).fire(MENU["close_south"])
     with pytest.raises(StaleRevision):
-        m.close_bridge(rev)
+        w.m.commit(plan, w.m.revision)
+    with pytest.raises(InvalidAction, match="out of date"):
+        w.p.try_reroute("T2", on_plan=plan["id"])
 
 
-def test_apply_with_stale_revision_or_unknown_candidate_is_rejected(m, clk):
-    stale = m.revision
-    closed(m, clk)
-    with pytest.raises(StaleRevision):
-        m.apply(stale, "reserve")
+def test_superseded_moves_drop_out_of_the_description(w):
+    w.at(18).fire(MENU["rush_station"])
+    a = w.p.try_reassign("Union Station Café", "Truck 2")
+    b = w.p.try_dispatch_spare(["Union Station Café"], on_plan=a["id"])
+    assert b["actions"] == ["send the spare truck to Union Station Café"]
+
+
+def test_unknown_names_are_rejected(w):
     with pytest.raises(InvalidAction):
-        m.apply(m.revision, "airlift")
+        w.p.try_reroute("Truck 9")
     with pytest.raises(InvalidAction):
-        m.apply(m.revision, "__init__")
-    assert m.phase == "decision" and m.depot_kits == 4, "a rejected apply must change nothing"
+        w.p.try_reassign("Nowhere Café", "Truck 1")
 
 
-def test_reset_invalidates_everything_from_before_it(m, clk):
-    closed(m, clk)
-    before = m.revision
-    m.reset()
-    assert m.revision > before
-    with pytest.raises(StaleRevision):
-        m.apply(before, "reserve")
-    assert m.phase == "underway" and m.depot_kits == 4 and not m.closed
-    assert m.vehicles["r"]["status"] == "available"
+def test_reset_restores_the_start_and_invalidates_old_revisions(w):
+    w.at(BREAK["at"]).fire(BREAK)
+    old = w.m.revision
+    w.m.reset()
+    assert w.m.revision > old and not w.m.at_risk() and w.m.trucks["T4"]["status"] == "en route"
 
 
-def test_reset_mid_execution_restores_the_baseline(m, clk):
-    closed(m, clk)
-    m.apply(m.revision, "reserve")
-    clk.t += 3
-    m.reset()
-    assert m.snapshot()["deliveries"]["N"]["vehicle"] == "t1"
-    assert m.sim_now() == pytest.approx(SC["start_min"])
+def test_full_story_with_fixes_conserves_every_case(w):
+    for ev in (JAM, BREAK):
+        w.at(ev["at"]).fire(ev)
+        g = w.p.greedy()
+        w.m.commit(g, w.m.revision)
+        assert w.m.cases()["total"] == SC["depot"]["cases"]
+    w.at(200)
+    k = w.m.kpis()
+    assert k["delivered"] == 14 and k["on_time"] == 14
+    assert w.m.cases()["total"] == SC["depot"]["cases"]
 
 
-def test_clock_stops_when_the_last_vehicle_arrives(m, clk):
-    closed(m, clk)
-    m.apply(m.revision, "reserve")
-    clk.t += 3600
-    last = max(m.deliveries()[s]["eta"] for s in ("N", "S"))
-    t1_home = m.vehicles["t1"]["leg"]
-    assert m.sim_now() == pytest.approx(max(last, t1_home["depart"] + t1_home["length"] / SC["speed"]))
+def test_the_simulation_is_deterministic():
+    out = []
+    for _ in range(2):
+        x = World()
+        for ev in (JAM, BREAK):
+            x.at(ev["at"]).fire(ev)
+            g = x.p.greedy()
+            out.append((tuple(g["actions"]), g["impacts"]["extra_drive_min"]))
+            x.m.commit(g, x.m.revision)
+    assert out[:2] == out[2:]
 
 
-def test_twenty_cycles_are_identical(clk):
-    """Spec §13 asks for 20 walkthrough-and-reset cycles; the sim half is automatable."""
-    m = Mission(clock=clk)
-    seen = set()
-    for i in range(20):
-        cand = ("detour", "reserve")[i % 2]
-        m.close_bridge(m.revision)
-        imp = m.candidates[cand]["impacts"]
-        m.apply(m.revision, cand)
-        clk.t += 60
-        seen.add((cand, round(imp["north_eta"], 6), m.inventory()["total"]))
-        m.reset()
-    assert len(seen) == 2
+def test_a_truck_that_breaks_down_mid_delivery_is_not_asked_to_be_rescued(w):
+    """Regression: Central Bridge closed early, Truck 4 rerouted, then the
+    scheduled breakdown caught it serving Market Hall. Market Hall was marked
+    stranded although it was about to be delivered, and the agent burned its
+    whole step budget trying to move it."""
+    w.at(5).fire(MENU["close_central"])
+    w.m.commit(w.p.try_reroute("T4"), w.m.revision)
+    w.at(BREAK["at"]).fire(BREAK)
+    hall = stop_named(w.m, "Market Hall")
+    assert hall not in w.m.at_risk()
+    w.at(BREAK["at"] + 5)
+    assert w.m.stop_status()[hall]["delivered"]
 
 
-def test_snapshot_is_json_serialisable(m, clk):
-    import json
-    json.dumps(m.snapshot())
-    closed(m, clk)
-    json.dumps(m.snapshot())
-    json.dumps(m.scenario_public())
+def test_a_delivery_finishing_on_a_broken_truck_counts_as_served_in_plans(w):
+    """Regression (device check, 'downtown jam 4'): plans reported Market Hall as
+    undelivered although the broken truck was finishing it, and the agent chased it."""
+    w.at(4).fire(MENU["jam_downtown"])
+    g = w.p.greedy()
+    if g:
+        w.m.commit(g, w.m.revision)
+    w.at(BREAK["at"]).fire(BREAK)
+    hall = stop_named(w.m, "Market Hall")
+    if hall in w.m.at_risk():
+        pytest.skip("Truck 4 had not reached Market Hall in this timing")
+    spare = w.p.try_dispatch_spare(w.m.at_risk())
+    assert hall not in spare["impacts"]["unserved"]

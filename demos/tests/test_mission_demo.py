@@ -1,14 +1,21 @@
-"""Mission Continues: suite invariants (static) and the HTTP contract.
+"""Mission Continues v2: suite invariants (static), the HTTP contract, and the
+whole operation end to end (watcher + agent + human) with a scripted model.
 
-Simulation behaviour is in test_mission_sim.py.
+Simulation behaviour is in test_mission_sim.py; the agent loop in
+test_mission_agent.py.
 """
 
 from __future__ import annotations
 
+import asyncio
+import importlib.util
+import json
+import os
 import re
 import sys
 from pathlib import Path
 
+import httpx
 import pytest
 import yaml
 
@@ -23,6 +30,7 @@ PLAN = install_plans.INSTALL_PLANS["mission"]
 COMPOSE = yaml.safe_load((DEMO / "docker-compose.yml").read_text(encoding="utf-8"))
 SERVICE = next(iter(COMPOSE["services"].values()))
 ENV = dict(e.split("=", 1) for e in SERVICE["environment"])
+HTML = (DEMO / "frontend" / "index.html").read_text(encoding="utf-8")
 
 
 # ── static: the suite's invariants ──────────────────────────────────────────
@@ -51,120 +59,164 @@ def test_the_model_the_container_asks_for_is_the_one_install_registers():
     assert "mission-advisor -f Modelfile.mission" in create
     modelfile = (DEMO / "Modelfile.mission").read_text()
     base = re.search(r"^FROM (\S+)", modelfile, re.M).group(1)
-    pull = next(s["cmd"] for s in PLAN["steps"] if "ollama pull" in s["cmd"])
-    assert pull.endswith(base)
-    # KNOWN-ISSUES.md: qwen3.6:35b crashes at >=1024-token prompts with num_batch 512.
+    assert next(s["cmd"] for s in PLAN["steps"] if "ollama pull" in s["cmd"]).endswith(base)
     assert re.search(r"^PARAMETER num_batch 256$", modelfile, re.M)
 
 
-def test_readiness_files_exist_in_the_repo():
+def test_readiness_files_exist_and_v1_leftovers_are_gone():
     for f in PLAN["readiness_check"]["files"]:
-        rel = f.removeprefix("~/demos/")
-        assert (ROOT / rel).is_file(), rel
+        assert (ROOT / f.removeprefix("~/demos/")).is_file(), f
+    assert not (DEMO / "scenario" / "town.json").exists()
+    assert not (DEMO / "backend" / "advisor.py").exists()
 
 
 def test_page_carries_the_shared_chrome_and_no_external_assets():
-    html = (DEMO / "frontend" / "index.html").read_text(encoding="utf-8")
-    assert 'data-demo="mission"' in html and 'data-title="Mission Continues"' in html
-    # Offline by construction: no CDN, font or tile URLs.
-    assert not re.search(r"""(src|href)=["']https?://""", html)
-    assert "fonts.googleapis" not in html
+    assert 'data-demo="mission"' in HTML and 'data-title="Mission Continues"' in HTML
+    for page in (HTML, (DEMO / "frontend" / "presenter.html").read_text(encoding="utf-8")):
+        assert not re.search(r"""(src|href)=["']https?://""", page)
 
 
-def test_fallback_is_labelled_on_screen_and_no_sample_text_remains():
-    """Spec §10: never present canned text as a model response."""
-    html = (DEMO / "frontend" / "index.html").read_text(encoding="utf-8")
-    assert "sampleRec" not in html
-    assert "Calculated fallback" in html and "not AI" in html
+def test_fallback_is_labelled_and_no_v1_wording_remains():
+    assert "Calculated fallback" in HTML and "not AI" in HTML
+    for word in ("shelter", "commander", "kits"):
+        assert word not in HTML.lower(), word
 
 
-def test_presenter_page_is_separate_and_offline():
-    html = (DEMO / "frontend" / "presenter.html").read_text(encoding="utf-8")
-    assert "/api/presenter" in html
-    assert not re.search(r"""(src|href)=["']https?://""", html)
+# ── the app, with a scripted model ──────────────────────────────────────────
+
+def step(thought, tool, **args):
+    return {"thought": thought, "tool": tool, "args": args}
 
 
-# ── HTTP contract ───────────────────────────────────────────────────────────
-
-@pytest.fixture
-def client():
-    pytest.importorskip("httpx")
-    import importlib.util
-    import os
-
-    from fastapi.testclient import TestClient
-
-    os.environ["MISSION_BACKGROUND"] = "off"   # no probe loop or model warm-up in tests
-
-    from sim import Mission
-
-    # Loaded by path under its own name: wildfire's tests also import a module
-    # called `main`, and whichever lands in sys.modules first would win.
+def load_app(steps):
+    os.environ["MISSION_BACKGROUND"] = "off"
     spec = importlib.util.spec_from_file_location("mission_main", DEMO / "backend" / "main.py")
     main = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(main)
-    main.app.state.mission = Mission()
+    it = iter(steps)
+
+    def handler(request):
+        return httpx.Response(200, json={"message": {"content": json.dumps(next(it))},
+                                         "prompt_eval_count": 800, "eval_count": 40})
+    from agent import Agent
+    from sim import Mission
+    wall = [1000.0]
+    m = Mission(clock=lambda: wall[0])
+    main.app.state.mission = m
+    main.app.state.ops = main.Ops(m)
+    main.app.state.agent = Agent("http://x", "m", transport=httpx.MockTransport(handler), ledger=main.LEDGER)
+
+    def goto(t):
+        wall[0] += (t - m.sim_now()) / m.rate
+    return main, m, goto
+
+
+@pytest.fixture
+def client():
+    from fastapi.testclient import TestClient
+    main, m, goto = load_app([])
     with TestClient(main.app) as c:
         yield c
 
 
-def test_health_carries_the_marker_the_healthcheck_greps_for(client):
-    r = client.get("/api/health")
-    assert r.status_code == 200 and r.json()["service"] == "mission-continues"
-
-
-def test_page_and_scenario_are_served(client):
-    assert "Mission Continues" in client.get("/").text
+def test_health_scenario_state_feed(client):
+    assert client.get("/api/health").json()["service"] == "mission-continues"
     sc = client.get("/api/scenario").json()
-    assert sc["disruption"]["bridge"] == "mill" and "nodes" in sc
+    assert {e["id"] for e in sc["menu"]} >= {"close_central", "rush_station", "breakdown"}
+    st = client.get("/api/state").json()
+    assert len(st["stops"]) == 14 and st["agent"]["state"] == "watching"
+    assert client.get("/api/feed").json()["items"][0]["type"] == "start"
+    assert "presenter" in client.get("/presenter").text and client.get("/api/metrics").status_code == 200
 
 
-def test_full_walkthrough_over_http(client):
+def test_event_contract(client):
     rev = client.get("/api/state").json()["revision"]
-    s = client.post("/api/close_bridge", json={"revision": rev}).json()
-    assert s["phase"] == "decision" and {c["id"] for c in s["candidates"]} == {"detour", "reserve"}
-    s = client.post("/api/apply", json={"revision": s["revision"], "candidate": "reserve"}).json()
-    assert s["phase"] == "executing" and s["reserve"] == "committed" and s["depot_kits"] == 0
+    assert client.post("/api/event", json={"revision": rev - 1, "id": "close_central"}).status_code == 409
+    assert client.post("/api/event", json={"revision": rev, "id": "meteor"}).status_code == 409
+    assert client.post("/api/event", json={"revision": rev, "id": "breakdown", "truck": "SP"}).status_code == 409
+    r = client.post("/api/event", json={"revision": rev, "id": "close_central"})
+    assert r.status_code == 200 and "D3|E3" in r.json()["closed"]
 
 
-def test_double_click_gets_409_with_current_state(client):
+def test_no_decision_without_a_proposal(client):
     rev = client.get("/api/state").json()["revision"]
-    assert client.post("/api/close_bridge", json={"revision": rev}).status_code == 200
-    r = client.post("/api/close_bridge", json={"revision": rev})
-    assert r.status_code == 409 and r.json()["state"]["phase"] == "decision"
+    r = client.post("/api/decision", json={"revision": rev, "plan_id": "P1", "verdict": "approve"})
+    assert r.status_code == 409
 
 
-def test_unknown_candidate_gets_422_and_changes_nothing(client):
-    rev = client.get("/api/state").json()["revision"]
-    s = client.post("/api/close_bridge", json={"revision": rev}).json()
-    r = client.post("/api/apply", json={"revision": s["revision"], "candidate": "airlift"})
-    assert r.status_code == 422 and r.json()["state"]["phase"] == "decision"
+def test_reset_starts_a_new_shift(client):
+    a = client.get("/api/state").json()
+    b = client.post("/api/reset").json()
+    assert b["revision"] > a["revision"] and b["epoch"] > a["epoch"]
 
 
-def test_apply_after_reset_is_stale(client):
-    rev = client.get("/api/state").json()["revision"]
-    s = client.post("/api/close_bridge", json={"revision": rev}).json()
-    client.post("/api/reset")
-    r = client.post("/api/apply", json={"revision": s["revision"], "candidate": "reserve"})
-    assert r.status_code == 409 and r.json()["state"]["phase"] == "underway"
+def test_the_whole_operation_auto_fix_then_human_approval():
+    """Scheduled jam -> the agent fixes it itself; scheduled breakdown -> the
+    agent proposes the spare with a no-spare alternative -> a human approves."""
+    main, m, goto = load_app([
+        step("Truck 3 is late; try a reroute.", "try_reroute", truck="Truck 3"),
+        step("Every delivery on time.", "apply", plan_id="P1"),
+        step("Can the other trucks absorb it?", "try_optimize", use_spare=False),
+        step("Now with the spare.", "try_optimize", use_spare=True),
+        step("The spare keeps every delivery on time.", "ask_human", plan_id="P2",
+             message="Send the spare truck: every delivery on time."),
+    ])
+    jam, brk = m.sc["scheduled"]
+
+    async def story():
+        ops = main.app.state.ops
+        goto(jam["at"] + 0.01)
+        await main.tick()
+        assert ops.state == "analysing" and not m.running
+        await ops.task
+        assert ops.state == "watching" and m.running and not m.at_risk()
+        goto(brk["at"] + 0.01)
+        await main.tick()
+        await ops.task
+        assert ops.state == "awaiting" and not m.running
+        st = main.snapshot()
+        prop = st["agent"]["proposal"]
+        assert prop["plan"]["spare_used"] and prop["alternatives"] and not prop["alternatives"][0]["spare_used"]
+        r = await main.decision(main.Decision(revision=st["revision"], plan_id=prop["plan"]["id"], verdict="approve"))
+        assert r["agent"]["state"] == "watching" and not m.at_risk()
+        goto(200)
+        await main.tick()
+        assert ops.state == "finished"
+        k = main.snapshot()["kpis"]
+        assert k["on_time"] == k["total"] == 14 and k["agent_auto"] == 1 and k["agent_approved"] == 1
+        kinds = [i["type"] for i in ops.feed]
+        for want in ("event", "analysing", "step", "applied", "proposal", "decision", "delivered", "finished"):
+            assert want in kinds, want
+
+    asyncio.run(story())
 
 
-def test_presenter_and_metrics_are_served(client):
-    assert "presenter" in client.get("/presenter").text
-    assert client.get("/api/metrics").json()["total_tokens"] == 0
-    p = client.get("/api/presenter").json()
-    assert {"ai", "network", "metrics", "last_advice", "events"} <= set(p)
+def test_rejection_sends_the_agent_back_for_another_option():
+    main, m, goto = load_app([
+        step("Can the other trucks absorb it?", "try_optimize", use_spare=False),
+        step("Now with the spare.", "try_optimize", use_spare=True),
+        step("The spare keeps every delivery on time.", "ask_human", plan_id="P2",
+             message="Send the spare truck: every delivery on time."),
+        step("Keep the spare in reserve, then.", "try_optimize", use_spare=False),
+        step("This keeps the spare.", "ask_human", plan_id="P1",
+             message="Keep the spare in reserve: Lakeside Grill arrives late."),
+    ])
+    brk = m.sc["scheduled"][1]
+    m.fired.add(0)
 
+    async def story():
+        ops = main.app.state.ops
+        goto(brk["at"] + 0.01)
+        await main.tick()
+        await ops.task
+        st = main.snapshot()
+        r = await main.decision(main.Decision(revision=st["revision"], plan_id=st["agent"]["proposal"]["plan"]["id"],
+                                              verdict="reject"))
+        assert r["agent"]["state"] == "analysing"
+        await ops.task
+        st = main.snapshot()
+        assert st["agent"]["state"] == "awaiting" and not st["agent"]["proposal"]["plan"]["spare_used"]
+        sit = json.loads(main.app.state.agent.last["messages"][1]["content"])
+        assert sit["rejected_by_human"]
 
-def test_recommend_with_a_stale_revision_is_409(client):
-    rev = client.get("/api/state").json()["revision"]
-    s = client.post("/api/close_bridge", json={"revision": rev}).json()
-    r = client.post("/api/recommend", json={"revision": rev, "intent": "ontime"})
-    assert r.status_code == 409 and r.json()["state"]["revision"] == s["revision"]
-
-
-def test_recommend_with_unknown_intent_is_422(client):
-    rev = client.get("/api/state").json()["revision"]
-    s = client.post("/api/close_bridge", json={"revision": rev}).json()
-    r = client.post("/api/recommend", json={"revision": s["revision"], "intent": "hurry"})
-    assert r.status_code == 422
+    asyncio.run(story())
