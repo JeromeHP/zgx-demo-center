@@ -158,6 +158,8 @@
   table.itab th { position: static; }
   .ibar { display: inline-block; width: 80px; height: 6px; background: var(--bg-3); border-radius: 3px; vertical-align: middle; overflow: hidden; }
   .ibar i { display: block; height: 100%; background: var(--st-closed); border-radius: 0 3px 3px 0; }
+  .ai-label { display: inline-block; margin-top: 10px; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase;
+    color: var(--text-2); border: 1px solid var(--border-strong); border-radius: 999px; padding: 1px 8px; }
   ul.caveats { margin: 12px 0 6px; padding-left: 18px; color: var(--text-1); font-size: 11.5px; line-height: 1.5; }
   .vd { white-space: nowrap; font-size: 11.5px; } .vd.slow { color: var(--text-0); } .vd.slow::first-letter { color: #d95926; }
   .vd.fast::first-letter { color: #3987e5; } .vd.same { color: var(--text-2); }
@@ -496,7 +498,8 @@
         <div class="icards" id="i-cards"><div class="meta"><span class="spin"></span>Computing…</div></div>
         <div id="i-side"></div>
         <h2 style="margin-top:16px">Director's briefing</h2>
-        <p class="lede">Written by the local model from these figures only; every number in it is checked against them.</p>
+        <p class="lede">Written by the local model from these figures only; every number in it is checked against them,
+          and it is told to describe what they show, not to guess at causes.</p>
         <button class="btn primary" id="i-brief-btn" type="button">Write the briefing</button>
         <div id="i-brief"></div>
       </div>

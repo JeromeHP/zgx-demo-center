@@ -403,7 +403,9 @@ from the city's 311 record; they are the ONLY facts you may use:
 
 {context}
 
-Write a briefing of 5-7 sentences: what needs attention first, and why. Use ONLY numbers that appear above,
+Write a briefing of 5-7 sentences: what needs attention first, and why. Describe what the figures show; do not
+explain causes or say what a figure "reflects", "indicates" or "is driven by" unless the text above says so --
+where the cause is unknown, say it is unknown. Use ONLY numbers that appear above,
 written as they appear (you may add thousands separators) -- no new arithmetic, percentages or totals. Say where a
 measure has limits when it matters: open status is recorded only for requests filed from 2022; hand-off types
 close when passed on, not when fixed, so a hand-off type open for years is a request never closed in the 311

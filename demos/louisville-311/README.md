@@ -21,11 +21,14 @@ seventeen years. Demo Center port **8100**. Five tabs:
 - **Playbooks** — every type's rules and its real history, editable by a supervisor (saved to the
   untracked `runtime/`; every run pins the version it used).
 - **Insights — for the director.** Three questions answered by SQL, no model in the numbers, every
-  figure shown with its query: **how old is the open backlog** (by age, year filed, and the types that
-  go stale), **where is demand rising** (H3 cells, the last 13 weeks against the same weeks a year
-  earlier, on the map), and **which districts wait longer for the same kinds of requests** (each
-  closed request ranked against the same type and year citywide, so a district that files slow kinds
-  of work is not called slow). The local model writes a director's briefing from these figures; its
+  figure shown with its query: **how old is the open backlog** (the live backlog Dispatch works, by age;
+  older requests still open in the records counted apart, with the types that go stale), **where are
+  requests rising** (H3 cells, the last 13 weeks against the same weeks a year earlier, shown only if
+  they rise beyond chance after correcting for the ~300 areas compared, with the call-center vs
+  no-channel split — a rise with no channel recorded can be an inspection sweep), and **which districts
+  wait longer for the same kinds of requests** (each closed request ranked against the same type and
+  year citywide; a district is called slower or faster only if it is 2+ points off and the interval
+  excludes zero). The briefing is labelled AI-written and told to describe, not diagnose. The local model writes a director's briefing from these figures; its
   numbers are checked against them.
 - **Research** — plain-English questions over 2010–2026, two ways (below). **Quick**: one checked
   SQL query, the map filtered to the answer, a briefing from the result. **Deep**: an agent works the
@@ -186,7 +189,7 @@ backend/store.py             DuckDB store and map queries
 backend/sqlguard.py          the SQL fence
 backend/research.py          research prompts (schema, shared SQL rules and caveats) and result formatting
 backend/deep.py              research deep mode: tool loop, writer, number grounding
-backend/insights.py          leadership insights: backlog aging, rising-demand hotspots, type-adjusted district response
+backend/insights.py          leadership insights: backlog aging, where requests are rising, type-adjusted district response
 backend/llm.py               host Ollama client (no num_ctx; num_batch only if OLLAMA_NUM_BATCH is set)
 backend/catalog.py           request types -> map groups
 backend/pii_mask.py          phone/email masking

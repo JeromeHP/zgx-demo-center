@@ -8,7 +8,7 @@ direct query). The model's only part is the optional briefing (main.py
 (deep.ground) the same way deep research's are.
 
   aging      the open backlog by age -- what is stuck, and since when
-  hotspots   where demand is rising: the last 13 weeks against the same 13
+  hotspots   where requests are rising: the last 13 weeks against the same 13
              weeks a year earlier, per H3 cell (res 8, ~0.7 km2)
   equity     district response times ADJUSTED FOR THE MIX OF REQUESTS: each
              closed request is ranked against the same type in the same year
@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+from statistics import NormalDist
 
 from backend.sqlguard import TABLE
 
@@ -37,6 +38,8 @@ HOTSPOT_DAYS = 91           # 13 weeks
 HOTSPOT_MIN_RECENT = 20     # a cell needs this many recent requests to be ranked
 EQUITY_FROM_YEAR = 2023     # today's district lines took effect for 2023
 EQUITY_MIN_TYPE_YEAR = 30   # a type-year needs this many closed requests citywide to rank against
+EQUITY_MIN_POINTS = 2.0     # a district is called slower/faster only this far from the norm (and significant)
+HOTSPOT_ALPHA = 0.05        # family-wise: the bar is corrected for the number of cells compared
 
 
 def _q(s: str) -> str:
@@ -78,13 +81,19 @@ class Insights:
             f"WHEN age <= {lim} THEN {_q(lbl)}" for lim, lbl in AGE_BUCKETS if lim is not None) + \
             f" ELSE {_q(AGE_BUCKETS[-1][1])} END"
         agents = ", ".join(_q(l) for l in self.store.agent_layers)
+        # The live backlog is the agents' layers (2025-26): the same open work the Dispatch tab
+        # works. Older layers' OPEN requests are shown apart -- a long tail that is partly records.
+        base = f"SELECT *, layer IN ({agents}) AS live FROM ({base})"
         sql = {
-            "headline": f"WITH o AS ({base}) SELECT count(*) AS open_work, "
-                        f"count(*) FILTER (WHERE layer IN ({agents})) AS filed_in_agent_years, "
-                        f"median(age) AS median_age_days, count(*) FILTER (WHERE age > 90) AS over_90_days, "
-                        f"count(*) FILTER (WHERE age > 365) AS over_1_year FROM o",
+            "headline": f"WITH o AS ({base}) SELECT count(*) FILTER (WHERE live) AS live_backlog, "
+                        f"median(age) FILTER (WHERE live) AS live_median_age_days, "
+                        f"count(*) FILTER (WHERE live AND age > 90) AS live_over_90_days, "
+                        f"min(year) FILTER (WHERE live) AS live_from, max(year) FILTER (WHERE live) AS live_to, "
+                        f"count(*) FILTER (WHERE NOT live) AS older_still_open, "
+                        f"min(year) FILTER (WHERE NOT live) AS older_from, max(year) FILTER (WHERE NOT live) AS older_to, "
+                        f"count(*) AS all_open, count(*) FILTER (WHERE age > 365) AS all_over_1_year FROM o",
             "buckets": f"WITH o AS ({base}) SELECT {bucket} AS age, count(*) AS open_work, min(age) AS lo "
-                       f"FROM o GROUP BY 1 ORDER BY lo",
+                       f"FROM o WHERE live GROUP BY 1 ORDER BY lo",
             "by_year": f"WITH o AS ({base}) SELECT year AS filed, count(*) AS open_work, median(age) AS median_age_days "
                        f"FROM o GROUP BY 1 ORDER BY 1",
             "by_type": f"WITH o AS ({base}) SELECT service_name, count(*) AS open_work, median(age) AS median_age_days, "
@@ -105,7 +114,10 @@ class Insights:
         res = {
             "headline": h, "tables": out, "sql": sql,
             "as_of": [d.isoformat() for d in as_of],
+            "live_years": sorted({y for y in (h.get("live_from"), h.get("live_to")) if y is not None}),
             "caveats": [
+                "The live backlog is the open work filed in the years the agents work, the same set the Dispatch "
+                "tab shows. Older requests still OPEN in the city's records are counted apart.",
                 "Open means OPEN in the city's latest republish of each year's layer; age is counted to that date.",
                 "Only requests filed from 2022 on: the older systems' exports do not record whether a request is open.",
                 "Info calls (NSR) are excluded: they are questions, never worked, and never closed.",
@@ -118,7 +130,7 @@ class Insights:
         self._cache["aging"] = res
         return res
 
-    # -- rising demand hotspots ---------------------------------------------------------
+    # -- where requests are rising ------------------------------------------------------
 
     def hotspots(self, group: str | None = None) -> dict:
         key = f"hotspots:{group or ''}"
@@ -132,12 +144,19 @@ class Insights:
                f"WHEN requested_date > DATE '{b0}' AND requested_date <= DATE '{b1}' THEN 'base' END")
         base = (f"SELECT *, {win} AS w FROM {TABLE} WHERE NOT info_only AND h3_8 IS NOT NULL{gf} "
                 f"AND requested_date > DATE '{b0}'")
-        cells = (f"WITH x AS ({base}), c AS (SELECT h3_8, count(*) FILTER (WHERE w = 'recent') AS recent, "
-                 f"count(*) FILTER (WHERE w = 'base') AS year_before FROM x WHERE w IS NOT NULL GROUP BY 1) "
-                 f"SELECT h3_8, recent, year_before, recent - year_before AS change, "
+        counts = (f"WITH x AS ({base}), c AS (SELECT h3_8, count(*) FILTER (WHERE w = 'recent') AS recent, "
+                  f"count(*) FILTER (WHERE w = 'base') AS year_before FROM x WHERE w IS NOT NULL GROUP BY 1) ")
+        tested_sql = counts + f"SELECT count(*) AS cells_compared FROM c WHERE recent >= {HOTSPOT_MIN_RECENT}"
+        tested = self._table(tested_sql)["rows"][0][0] or 0
+        # Hundreds of cells are compared at once, so a few rise sharply by chance alone: the bar is
+        # Bonferroni-corrected for the number compared (one-sided, family-wise 5%).
+        z_bar = round(NormalDist().inv_cdf(1 - HOTSPOT_ALPHA / max(tested, 1)), 2)
+        cells = (counts + f"SELECT h3_8, recent, year_before, recent - year_before AS change, "
                  f"round((recent - year_before) / sqrt(recent + year_before), 2) AS z FROM c "
-                 f"WHERE recent >= {HOTSPOT_MIN_RECENT} AND recent > year_before ORDER BY z DESC LIMIT 10")
+                 f"WHERE recent >= {HOTSPOT_MIN_RECENT} AND recent > year_before "
+                 f"AND (recent - year_before) / sqrt(recent + year_before) >= {z_bar} ORDER BY z DESC LIMIT 10")
         sql = {
+            "compared": tested_sql,
             "citywide": f"WITH x AS ({base}) SELECT count(*) FILTER (WHERE w = 'recent') AS recent, "
                         f"count(*) FILTER (WHERE w = 'base') AS year_before, "
                         f"round(100.0 * avg((lat IS NOT NULL)::INT) FILTER (WHERE w = 'recent'), 1) AS pct_located_recent, "
@@ -149,33 +168,50 @@ class Insights:
                        f"count(*) FILTER (WHERE w = 'recent') - count(*) FILTER (WHERE w = 'base') AS grew, "
                        f"count(*) FILTER (WHERE w = 'recent') AS recent FROM x WHERE h3_8 IN (SELECT h3_8 FROM top) "
                        f"GROUP BY 1, 2) SELECT t.h3_8, arg_max(t.service_name, t.grew) AS top_type, max(t.grew) AS type_grew, "
-                       f"(SELECT mode(address) FROM x WHERE x.h3_8 = t.h3_8 AND w = 'recent') AS busiest_address, "
-                       f"(SELECT mode({self.district}) FROM x WHERE x.h3_8 = t.h3_8 AND w = 'recent') AS district "
+                       # Most frequent, ties broken by value: mode() picks arbitrarily among ties.
+                       f"(SELECT address FROM x WHERE x.h3_8 = t.h3_8 AND w = 'recent' AND address IS NOT NULL "
+                       f"GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1) AS busiest_address, "
+                       f"(SELECT {self.district} FROM x WHERE x.h3_8 = t.h3_8 AND w = 'recent' AND {self.district} IS NOT NULL "
+                       f"GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1) AS district "
                        f"FROM t GROUP BY 1",
+            # Who filed them, as far as the record says: through the call center, or with no channel
+            # recorded (which can include inspectors' own cases -- the data cannot say).
+            "channels": f"WITH x AS ({base}), top AS ({cells}) SELECT h3_8, "
+                        f"count(*) FILTER (WHERE w = 'recent' AND channel = 'Call Center') AS call_center_recent, "
+                        f"count(*) FILTER (WHERE w = 'base' AND channel = 'Call Center') AS call_center_year_before, "
+                        f"count(*) FILTER (WHERE w = 'recent' AND channel IS DISTINCT FROM 'Call Center') AS other_recent, "
+                        f"count(*) FILTER (WHERE w = 'base' AND channel IS DISTINCT FROM 'Call Center') AS other_year_before "
+                        f"FROM x WHERE h3_8 IN (SELECT h3_8 FROM top) GROUP BY 1",
         }
         city = self._table(sql["citywide"])
         top = self._table(sql["cells"])
         drv = {r[0]: r[1:] for r in self._table(sql["drivers"])["rows"]}
+        chan = {r[0]: r[1:] for r in self._table(sql["channels"])["rows"]}
         rows = []
         for k, (cell, recent, before, change, z) in enumerate(top["rows"], 1):
             t, grew, addr, dist = drv.get(cell, (None, None, None, None))
+            cc_r, cc_b, ot_r, ot_b = chan.get(cell, (None, None, None, None))
             rows.append({"rank": k, "cell": format(int(cell), "x"), "recent": recent, "year_before": before,
                          "change": change, "z": z, "top_type": t, "type_grew": grew, "busiest_address": addr,
-                         "district": dist})
+                         "district": dist, "call_center": [cc_b, cc_r], "no_channel_recorded": [ot_b, ot_r]})
         c = dict(zip(city["columns"], city["rows"][0])) if city["rows"] else {}
         res = {
             "group": group or None, "windows": {"recent": [r0 + dt.timedelta(days=1), end],
                                                 "year_before": [b0 + dt.timedelta(days=1), b1]},
-            "citywide": c, "cells": rows, "sql": sql,
+            "citywide": c, "cells": rows, "sql": sql, "cells_compared": tested, "z_bar": z_bar,
             "method": f"H3 resolution 8 cells (about 0.7 km²). For each, requests in the last {HOTSPOT_DAYS} days "
-                      f"against the same {HOTSPOT_DAYS} days a year earlier; ranked by z = (recent − year before) / "
-                      f"√(recent + year before), the standard test for a change between two counts. A cell needs "
-                      f"{HOTSPOT_MIN_RECENT}+ recent requests.",
+                      f"against the same {HOTSPOT_DAYS} days a year earlier; z = (recent − year before) / "
+                      f"√(recent + year before), the standard test for a change between two counts. {tested} cells "
+                      f"with {HOTSPOT_MIN_RECENT}+ recent requests were compared, so a few rise sharply by chance alone: "
+                      f"a cell is shown only if z ≥ {z_bar}, the bar corrected for comparing {tested} at once "
+                      f"(Bonferroni, 5%). At most ten are shown.",
             "caveats": [
                 f"Requests with a map location only: {c.get('pct_located_recent')}% of recent requests and "
                 f"{c.get('pct_located_year_before')}% a year before, so the comparison is like for like.",
                 "Info calls are excluded. A rise can be one resident filing many requests: check the busiest address.",
-                "More requests is more demand reported, not necessarily more problems.",
+                "Requests not taken by the call center have no channel recorded, and the data cannot say who filed "
+                "them: a rise there can be an inspection sweep rather than residents reporting more.",
+                "More requests is more reported, not necessarily more problems.",
             ],
         }
         self._cache[key] = res
@@ -221,7 +257,8 @@ class Insights:
         still_open = {r[0]: r[1] for r in self._table(sql["still_open"])["rows"]}
         rows = []
         for district, n, pts, ci, raw in dist["rows"]:
-            sig = "slower" if pts - ci > 0 else "faster" if pts + ci < 0 else "about the same"
+            sig = ("slower" if pts - ci > 0 and pts >= EQUITY_MIN_POINTS else
+                   "faster" if pts + ci < 0 and pts <= -EQUITY_MIN_POINTS else "about the same")
             rows.append({"district": district, "closed": n, "slower_than_city_pts": pts, "ci95_pts": ci,
                          "raw_median_days": raw, "typical_days_for_its_mix": mix.get(district),
                          "pct_still_open": still_open.get(district), "verdict": sig})
@@ -237,7 +274,9 @@ class Insights:
             "method": "Each closed request is ranked against every closed request of the same type filed the same "
                       "year citywide (a mid-rank percentile: 0 = fastest, 100 = slowest). A district's score is its "
                       "average minus 50: +5 points means its requests close slower than 55% of the same requests "
-                      "citywide, on average. The ± is a 95% interval; 'slower' or 'faster' only when it excludes 0.",
+                      f"citywide, on average. The ± is a 95% interval. A district is called 'slower' or 'faster' only "
+                      f"when it is at least {EQUITY_MIN_POINTS:g} points from the norm AND the interval excludes 0; "
+                      f"smaller differences are 'about the same'.",
             "caveats": [
                 f"Closed requests filed {EQUITY_FROM_YEAR} on (today's council districts, from each request's "
                 "location), excluding info calls.",
@@ -245,6 +284,8 @@ class Insights:
                 "Close time is when the request was closed in the 311 system; it can lag or lead the work.",
                 "Only closed requests can be ranked: a district with many of the same requests still open may look "
                 "faster than it is (its % still open is shown beside it).",
+                "The city norm is the average request citywide, so the busiest districts weigh most in it; districts "
+                "that file few requests are compared with a norm set mostly by others.",
                 f"A type is compared only in years with {EQUITY_MIN_TYPE_YEAR}+ closed requests citywide.",
             ],
         }
@@ -268,22 +309,36 @@ class Insights:
         """The three insights as compact text: the ONLY facts the leadership briefing sees."""
         a, h, e = self.aging(), self.hotspots(), self.equity()
         hd = a["headline"]
-        lines = [f"BACKLOG (open work requests filed 2022 on, as of {', '.join(a['as_of'])}): "
-                 f"{hd['open_work']} open; {hd['filed_in_agent_years']} filed in 2025-2026; median age "
-                 f"{hd['median_age_days']} days; {hd['over_90_days']} older than 90 days; {hd['over_1_year']} "
-                 f"older than 1 year.",
-                 "Open by age: " + "; ".join(f"{r[0]} {r[1]}" for r in a["tables"]["buckets"]["rows"]),
+        years = a.get("live_years") or []
+        lines = [f"BACKLOG (as of {', '.join(a['as_of'])}): the live backlog -- open work requests filed "
+                 f"{'-'.join(str(y) for y in (years[0], years[-1])) if years else 'recently'}, the set the Dispatch "
+                 f"tab works -- is {hd['live_backlog']} open; median age {hd['live_median_age_days']} days; "
+                 f"{hd['live_over_90_days']} older than 90 days. Separately, {hd['older_still_open']} requests filed "
+                 f"{hd['older_from']}-{hd['older_to']} are still OPEN in the city's records (a long tail that is partly "
+                 f"a records problem: work done but never closed).",
+                 "Live backlog by age: " + "; ".join(f"{r[0]} {r[1]}" for r in a["tables"]["buckets"]["rows"]),
                  "Open by year filed: " + "; ".join(f"{r[0]}: {r[1]}" for r in a["tables"]["by_year"]["rows"]),
-                 "Types with the most open over 1 year: " + "; ".join(
-                     f"{r[0]}{' (a hand-off type)' if r[0] in HANDOFF_TYPES else ''} {r[3]} of {r[1]} open ({r[4]}%)"
-                     for r in a["tables"]["by_type"]["rows"][:6])]
+                 # Two lists, not one list with tags: the model generalised a tag to its neighbours.
+                 # One number per type, its scope named: given "X of Y open", the model attached Y to the
+                 # live backlog. Two lists, not one list with tags: it generalised a tag to its neighbours.
+                 "Requests open more than a year, counting every year filed since 2022 (live and older), HAND-OFF "
+                 "types (they close when passed to the department, so these were never closed in the 311 system -- "
+                 "not repairs waiting): " + ("; ".join(
+                     f"{r[0]} {r[3]}" for r in a["tables"]["by_type"]["rows"] if r[0] in HANDOFF_TYPES) or "none"),
+                 "Requests open more than a year, counting every year filed since 2022, types the city works to "
+                 "completion (NOT hand-off types): " + ("; ".join(
+                     f"{r[0]} {r[3]}" for r in a["tables"]["by_type"]["rows"] if r[0] not in HANDOFF_TYPES) or "none")]
         w = h["windows"]
-        lines.append(f"RISING DEMAND ({w['recent'][0]} to {w['recent'][1]} vs {w['year_before'][0]} to "
+        lines.append(f"WHERE REQUESTS ARE RISING ({w['recent'][0]} to {w['recent'][1]} vs {w['year_before'][0]} to "
                      f"{w['year_before'][1]}): citywide {h['citywide'].get('recent')} requests vs "
-                     f"{h['citywide'].get('year_before')}. Top cells: " + "; ".join(
+                     f"{h['citywide'].get('year_before')}. {h['cells_compared']} areas compared; {len(h['cells'])} rose "
+                     f"beyond chance: " + ("; ".join(
                          f"#{c['rank']} near {c['busiest_address']} (district {c['district']}): {c['recent']} vs "
-                         f"{c['year_before']} (+{c['change']}), mostly {c['top_type']} (+{c['type_grew']})"
-                         for c in h["cells"][:5]))
+                         f"{c['year_before']} (+{c['change']}), mostly {c['top_type']} (+{c['type_grew']}); via the call "
+                         f"center {c['call_center'][0]} then {c['call_center'][1]}, with no channel recorded "
+                         f"{c['no_channel_recorded'][0]} then {c['no_channel_recorded'][1]}"
+                         for c in h["cells"][:5]) or "none") + ". A rise with no channel recorded may be an inspection "
+                     "sweep rather than residents reporting more; the data cannot say.")
         s = e["scope"]
         slow = [r for r in e["districts"] if r["verdict"] == "slower"]
         fast = [r for r in e["districts"] if r["verdict"] == "faster"]

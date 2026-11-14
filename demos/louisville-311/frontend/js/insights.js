@@ -4,7 +4,8 @@
 // numbers are checked against these results like deep research's are.
 //
 //  Backlog      -> wide view: age buckets, year filed, the types that go stale
-//  Rising       -> the map: top cells as numbered hexes, a ranked list here
+//  Rising       -> the map: cells that rose beyond chance (corrected for how many
+//                  were compared) as numbered hexes, a ranked list here
 //  Response     -> wide view: a dot plot of type-adjusted district scores
 import {$, esc, fmt} from "./util.js";
 import {onTab, wide} from "./tabs.js";
@@ -39,9 +40,9 @@ async function cards() {
   const top = h.cells[0];
   $("i-cards").innerHTML = `
     <button type="button" class="icard" data-k="aging"><div class="t">Open backlog</div>
-      <div class="v">${fmt(a.headline.open_work)}</div><div class="s">open work requests · ${fmt(a.headline.over_1_year)} open over a year</div></button>
-    <button type="button" class="icard" data-k="hotspots"><div class="t">Where demand is rising</div>
-      <div class="v">${h.cells.length} areas</div><div class="s">${top ? `top: +${fmt(top.change)} near ${esc(top.busiest_address || "—")}` : "no cell rose significantly"}</div></button>
+      <div class="v">${fmt(a.headline.live_backlog)}</div><div class="s">live backlog, as in Dispatch · ${fmt(a.headline.older_still_open)} filed ${a.headline.older_from}–${a.headline.older_to} still open in the records</div></button>
+    <button type="button" class="icard" data-k="hotspots"><div class="t">Where requests are rising</div>
+      <div class="v">${h.cells.length} area${h.cells.length === 1 ? "" : "s"}</div><div class="s">${top ? `rose beyond chance, of ${fmt(h.cells_compared)} compared · top: +${fmt(top.change)} near ${esc(top.busiest_address || "—")}` : `none of ${fmt(h.cells_compared)} rose beyond chance`}</div></button>
     <button type="button" class="icard" data-k="equity"><div class="t">District response, fairly compared</div>
       <div class="v">${slow} slower · ${fast} faster</div><div class="s">than the city for the same kinds of requests</div></button>`;
   $("i-cards").querySelectorAll(".icard").forEach((b) => (b.onclick = () => select(b.dataset.k)));
@@ -70,13 +71,14 @@ async function select(k) {
 
 async function showAging() {
   const a = await get("aging"), h = a.headline, t = a.tables;
+  const live = a.live_years?.length ? (a.live_years.length > 1 ? `${a.live_years[0]}–${a.live_years.at(-1)}` : String(a.live_years[0])) : "recently";
   const m = $("wide-main");
   m.innerHTML = `<div class="ins">
     <h2 class="ih">How old is the open backlog?</h2>
     <p class="lede">Open work requests (info calls excluded) in the city's latest republish of each year's layer
-      (as of ${a.as_of.map(esc).join(", ")}).</p>
-    <div class="stats">${stat(fmt(h.open_work), "open work requests, filed 2022 on")}${stat(days(h.median_age_days), "median age")}
-      ${stat(fmt(h.over_1_year), "open more than a year")}${stat(fmt(h.filed_in_agent_years), "filed in 2025–26: the agents' live backlog")}</div>
+      (as of ${a.as_of.map(esc).join(", ")}). The live backlog is the open work filed ${esc(live)}, the same set the Dispatch tab works.</p>
+    <div class="stats">${stat(fmt(h.live_backlog), `live backlog (filed ${esc(live)})`)}${stat(days(h.live_median_age_days), "median age, live backlog")}
+      ${stat(fmt(h.live_over_90_days), "live backlog open over 90 days")}${stat(fmt(h.older_still_open), `filed ${h.older_from}–${h.older_to}, still open in the records`)}</div>
     <div class="igrid"><div id="ag-c1"></div><div id="ag-c2"></div></div>
     <h3 class="ih3">The types that go stale</h3>
     <table class="pb itab"><thead><tr><th>Request type</th><th class="num">Open</th><th class="num">Median age</th>
@@ -86,13 +88,13 @@ async function showAging() {
     </tbody></table>
     ${caveats(a.caveats)}${sqlBlock(a.sql)}</div>`;
   const w = Math.min(520, (m.clientWidth - 60) / 2);
-  $("ag-c1").appendChild(chartEl({title: "Open work by age", kind: "bar", x: "age", labels: t.buckets.rows.map((r) => r[0]),
+  $("ag-c1").appendChild(chartEl({title: `Live backlog by age (filed ${live})`, kind: "bar", x: "age", labels: t.buckets.rows.map((r) => r[0]),
                                   series: [{name: "open work", values: t.buckets.rows.map((r) => r[1])}]}, w));
   $("ag-c2").appendChild(chartEl({title: "Open work by year filed", kind: "bar", x: "filed", labels: t.by_year.rows.map((r) => r[0]),
                                   series: [{name: "open work", values: t.by_year.rows.map((r) => r[1])}]}, w));
 }
 
-// -- rising demand ------------------------------------------------------------------
+// -- where requests are rising ------------------------------------------------------
 
 async function showHotspots() {
   const h = await get("hotspots");
@@ -102,11 +104,13 @@ async function showHotspots() {
     <div class="toolbar" style="margin-top:10px"><select id="i-group"><option value="">All work requests</option>
       ${groups.map((g) => `<option ${g === group ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></div>
     <p class="meta">Last 13 weeks (${esc(w.recent[0])} – ${esc(w.recent[1])}) against the same weeks a year earlier ·
-      citywide ${fmt(h.citywide.recent)} vs ${fmt(h.citywide.year_before)}</p>
+      citywide ${fmt(h.citywide.recent)} vs ${fmt(h.citywide.year_before)} · ${fmt(h.cells_compared)} areas compared; shown only
+      if they rose beyond chance (z ≥ ${h.z_bar})</p>
     ${h.cells.length ? `<ol class="hot">${h.cells.map((c) => `<li data-cell="${c.cell}"><span class="rk">${c.rank}</span>
       <div><b>near ${esc(c.busiest_address || "—")}</b>${c.district ? ` · district ${c.district}` : ""}
-      <div class="meta">${fmt(c.recent)} vs ${fmt(c.year_before)} (+${fmt(c.change)}) · mostly ${esc(c.top_type || "—")} (+${fmt(c.type_grew)}) · z ${c.z}</div></div></li>`).join("")}</ol>`
-      : `<p class="lede">No area rose significantly for this group.</p>`}
+      <div class="meta">${fmt(c.recent)} vs ${fmt(c.year_before)} (+${fmt(c.change)}) · mostly ${esc(c.top_type || "—")} (+${fmt(c.type_grew)}) · z ${c.z}</div>
+      <div class="meta">via the call center ${fmt(c.call_center[0])} → ${fmt(c.call_center[1])} · no channel recorded ${fmt(c.no_channel_recorded[0])} → ${fmt(c.no_channel_recorded[1])}</div></div></li>`).join("")}</ol>`
+      : `<p class="lede">No area rose beyond chance for this group.</p>`}
     <p class="meta">${esc(h.method)}</p>${caveats(h.caveats)}${sqlBlock(h.sql)}`;
   $("i-group").onchange = (e) => { group = e.target.value; showHotspots(); };
   $("i-side").querySelectorAll("ol.hot li").forEach((li) => (li.onclick = () => {
@@ -125,7 +129,7 @@ async function showHotspots() {
     new deck.TextLayer({id: "hot-n", data: cells, getPosition: (c) => c.pos, getText: (c) => String(c.rank), getSize: 13,
       getColor: [255, 255, 255, 255], fontWeight: 700, outlineWidth: 3, outlineColor: [10, 14, 20, 255],
       fontSettings: {sdf: true}, characterSet: "0123456789"}),
-  ], `<div class="mode">Rising demand</div><div class="row"><span class="swatch" style="background:rgb(${RISE})"></span>Rising faster than chance (deeper = stronger)</div><div class="meta">Number = rank</div>`);
+  ], `<div class="mode">Requests rising</div><div class="row"><span class="swatch" style="background:rgb(${RISE})"></span>Rose beyond chance (corrected for ${fmt(h.cells_compared)} areas)</div><div class="meta">Deeper = stronger · number = rank</div>`);
   if (cells.length) fitTo(cells.map((c) => c.pos), 80);
 }
 
@@ -179,7 +183,7 @@ async function brief() {
   if (briefing) return;
   briefing = true; $("i-brief-btn").disabled = true;
   const box = $("i-brief");
-  box.innerHTML = `<div class="ans-status" id="i-brief-status"><span class="spin"></span>Sending to the model…</div><div class="ans-summary" id="i-brief-text"></div><div class="ground" id="i-brief-ground"></div>`;
+  box.innerHTML = `<div class="ans-status" id="i-brief-status"><span class="spin"></span>Sending to the model…</div><div class="ai-label">AI-written from the figures above</div><div class="ans-summary" id="i-brief-text"></div><div class="ground" id="i-brief-ground"></div>`;
   let text = "";
   try {
     await postSSE("/api/insights/brief", {}, (ev, d) => {

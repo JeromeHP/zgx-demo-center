@@ -101,16 +101,23 @@ def _age(r):
 
 # -- aging --------------------------------------------------------------------------
 
-def test_backlog_headline_matches_a_count_by_hand(ins):
+LIVE = [r for r in OPEN if r["layer"] in ("L2025", "L2026")]
+
+
+def test_backlog_headline_is_the_live_backlog_with_the_older_tail_apart(ins):
     a = ins.aging()
-    ages = [_age(r) for r in OPEN]
     h = a["headline"]
-    assert h["open_work"] == len(OPEN)
-    assert h["filed_in_agent_years"] == sum(r["layer"] in ("L2025", "L2026") for r in OPEN)
-    assert h["median_age_days"] == pytest.approx(statistics.median(ages))
-    assert h["over_90_days"] == sum(x > 90 for x in ages)
-    assert h["over_1_year"] == sum(x > 365 for x in ages)
-    # The frozen 2020 export's OPEN rows are not a backlog and are not counted.
+    live = [_age(r) for r in LIVE]
+    # The headline is the agents' layers -- the same open work the Dispatch tab works.
+    assert h["live_backlog"] == len(LIVE)
+    assert h["live_median_age_days"] == pytest.approx(statistics.median(live))
+    assert h["live_over_90_days"] == sum(x > 90 for x in live)
+    # Older layers' OPEN requests are counted apart, not mixed into it.
+    older = [r for r in OPEN if r["layer"] == "L2024"]
+    assert (h["older_still_open"], h["older_from"], h["older_to"]) == (len(older), 2024, 2024)
+    assert h["all_open"] == len(OPEN) and h["all_over_1_year"] == sum(_age(r) > 365 for r in OPEN)
+    assert a["live_years"] == [2025, 2026]
+    # The frozen 2020 export's OPEN rows are not a backlog and are not counted anywhere.
     assert all(r["layer"] != "L2020" for r in OPEN)
 
 
@@ -119,7 +126,7 @@ def test_age_buckets_and_types_match_by_hand(ins):
     def bucket(x):
         return "0–7 days" if x <= 7 else "8–30 days" if x <= 30 else "31–90 days" if x <= 90 else \
             "91 days–1 year" if x <= 365 else "Over 1 year"
-    want = Counter(bucket(_age(r)) for r in OPEN)
+    want = Counter(bucket(_age(r)) for r in LIVE)            # the age chart is the live backlog
     got = {r[0]: r[1] for r in a["tables"]["buckets"]["rows"]}
     assert got == dict(want)
     assert a["tables"]["buckets"]["columns"] == ["age", "open_work"]
@@ -144,16 +151,23 @@ def test_hotspots_rank_cells_by_the_change_test_computed_by_hand(ins):
             recent[r["h3_8"]] += 1
         elif b0 < r["requested_date"] <= b1:
             before[r["h3_8"]] += 1
-    want = sorted(((round((recent[c] - before[c]) / math.sqrt(recent[c] + before[c]), 2), c)
-                   for c in recent if recent[c] >= 20 and recent[c] > before[c]), reverse=True)
+    compared = [c for c in recent if recent[c] >= 20]
+    bar = round(statistics.NormalDist().inv_cdf(1 - 0.05 / len(compared)), 2)
+    assert (h["cells_compared"], h["z_bar"]) == (len(compared), bar)
+    z = {c: (recent[c] - before[c]) / math.sqrt(recent[c] + before[c]) for c in compared}
+    want = sorted(((round(z[c], 2), c) for c in compared if recent[c] > before[c] and z[c] >= bar), reverse=True)
     got = [(c["z"], int(c["cell"], 16)) for c in h["cells"]]
     assert got == want[:10] and got[0][1] == CELLS[0]
+    # A cell that rose, but not beyond chance once every cell compared is accounted for, is not shown.
+    assert all(c["z"] >= bar for c in h["cells"])
     top = h["cells"][0]
     assert (top["recent"], top["year_before"], top["change"]) == (
         recent[CELLS[0]], before[CELLS[0]], recent[CELLS[0]] - before[CELLS[0]])
     assert h["citywide"]["recent"] == sum(1 for r in map(_row, ROWS) if not r["info_only"]
                                           and r0 < r["requested_date"] <= END)
     assert top["top_type"] in TYPES and top["busiest_address"].endswith("MAIN ST")
+    # Channel split (every fixture request came through the call center).
+    assert top["call_center"] == [top["year_before"], top["recent"]] and top["no_channel_recorded"] == [0, 0]
     assert h["windows"]["recent"] == [r0 + dt.timedelta(days=1), END]
 
 
@@ -200,6 +214,10 @@ def test_district_response_is_type_adjusted_by_hand(ins):
     assert statistics.mean(p for _, p, _ in pr) == pytest.approx(0.5)
     # District 2 closes everything three times slower: it must come out slower, and significantly.
     assert got[2]["verdict"] == "slower" and e["districts"][0]["district"] == 2
+    # A verdict needs both: at least 2 points from the norm and an interval that excludes 0.
+    for r in e["districts"]:
+        clear = abs(r["slower_than_city_pts"]) >= 2 and abs(r["slower_than_city_pts"]) > r["ci95_pts"]
+        assert (r["verdict"] != "about the same") == clear, r
     # District 5 files mostly graffiti (a slow type): slow raw, but not slower than the city for the same work.
     assert got[5]["raw_median_days"] >= max(r["raw_median_days"] for r in e["districts"] if r["district"] != 2)
     assert got[5]["verdict"] != "slower"
@@ -217,7 +235,7 @@ def test_every_insight_ships_the_sql_that_produced_it_and_it_reruns_the_same(ins
         _, rows, _ = ins.store.run(sql)
         assert rows, name
     _, rows, _ = ins.store.run(a["sql"]["headline"])
-    assert rows[0][0] == a["headline"]["open_work"]
+    assert rows[0][0] == a["headline"]["live_backlog"]
     e = ins.equity()
     _, rows, _ = ins.store.run(e["sql"]["districts"])
     assert [r[0] for r in rows] == [r["district"] for r in e["districts"]]
@@ -228,9 +246,9 @@ def test_every_insight_ships_the_sql_that_produced_it_and_it_reruns_the_same(ins
 def test_the_briefing_sees_only_the_insight_figures_and_is_number_checked(ins):
     ctx = ins.brief_context()
     h = ins.aging()["headline"]
-    assert f"{h['open_work']} open" in ctx and "RISING DEMAND" in ctx and "DISTRICT RESPONSE" in ctx
+    assert f"is {h['live_backlog']} open" in ctx and "WHERE REQUESTS ARE RISING" in ctx and "DISTRICT RESPONSE" in ctx
     top = ins.hotspots()["cells"][0]
-    text = (f"There are {h['open_work']} open work requests and {h['over_1_year']} are over a year old. "
+    text = (f"There are {h['live_backlog']} open work requests and {h['older_still_open']} older ones still open. "
             f"Demand rose most near {top['busiest_address']}, {top['recent']} against {top['year_before']}. "
             f"Some 98765 requests are invented.")
 

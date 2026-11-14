@@ -651,3 +651,30 @@ host:  python -m pytest tests -q  -> 587 passed, 31 skipped;  UI audit PASS;  sy
 browser: Research deep (trail, chart with crosshair, quotes, map filter, grounding line) and all three
          Insights views plus the briefing in headless Chromium: no JS errors
 ```
+
+### Phase 4 follow-up — the Insights decisions (2026-11-14)
+
+Five decisions put to the user after Phase 4; all five recommendations taken:
+
+| # | Decision | Applied | Real data after |
+|---|---|---|---|
+| 1 | Which number is "the backlog" | Headline = the live backlog (the agents' layers, the set Dispatch works); requests filed 2022–24 still OPEN counted apart; the age chart is the live backlog | 33,253 live (median 244 days, 25,599 over 90 days); 47,547 older still open |
+| 2 | "Rising faster than chance" overclaimed | Bonferroni bar for the number of cells compared (one-sided, family-wise 5%); only cells above it are shown | 322 compared, bar z ≥ 3.61, 7 shown (were 10); 5 cells fell as sharply as the dropped 3 rose |
+| 3 | "Demand" may be the wrong word | View renamed "Where requests are rising"; each area shows call-center vs no-channel-recorded counts, a year apart | top area: call center 100 → 101, no channel recorded 97 → 198 |
+| 4 | Naming districts slower/faster in public | A verdict needs ≥ 2 percentile points AND an interval excluding 0; caveat that the city norm is request-weighted | 7 slower, 15 faster, 4 about the same (were 8 / 16 / 2) |
+| 5 | Briefing draws conclusions the figures do not support | Prompt: describe, do not explain causes; UI label "AI-written from the figures above" | see below |
+
+Also: the busiest address and district per area were `mode()`, which picks arbitrarily among ties (one
+area's address changed between runs); now most frequent, ties broken by value, stable across restarts.
+
+**The briefing, honestly.** The number check passes every run (15–17 numbers, all traced), but it
+cannot see a wrong label or scope, and the model made both: it called Illegal Dumping and Zoning
+Concern hand-off types (the input tagged only the real ones), then attached all-years type totals to
+the live backlog's over-a-year figure. The input is now two separate lists (hand-off types; types
+worked to completion) with one number per type and its scope named, and the last draft gets both
+right. What remains are wording slips ("due to" a records problem the input calls "partly" one) —
+which is what the AI-written label is for.
+
+```
+image: 276 passed;  host: 587 passed, 31 skipped;  UI audit PASS;  sync checks current
+```
