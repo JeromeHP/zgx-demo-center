@@ -1,0 +1,13 @@
+# qwen3.6:35b sized to this demo, registered as `mission-advisor`.
+#
+# The advisor sees one mission state, two pre-validated candidates and their
+# calculated impacts, and returns a short JSON choice: well under 2k tokens.
+# 4k context avoids reserving KV cache the demo never touches (the reason
+# fire-analyst and vehicle-inspector exist too).
+#
+# num_batch 256: Ollama crashes qwen3.6:35b on prompts of 1024+ tokens at the
+# default 512 on GB10 (KNOWN-ISSUES.md). The client sends it as well.
+FROM qwen3.6:35b
+PARAMETER num_ctx 4096
+PARAMETER num_batch 256
+PARAMETER temperature 0

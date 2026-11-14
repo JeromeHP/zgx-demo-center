@@ -66,7 +66,7 @@ fi
 LLM_DEMOS="ballistics-containerized-docker pii-demo-containerized-docker \
 healthcare-pharmacy-containerized-docker Fed-Navy-containerized-docker \
 ai-vision ew-spectrum-duel pipeline-pulse grant-machine \
-automotive-vehicle-inspection wildfire-atlas louisville-311"
+automotive-vehicle-inspection wildfire-atlas mission-continues louisville-311"
 missing=""
 for d in $LLM_DEMOS; do
   if ! grep -rqs '"/api/metrics"' "$d" --include=*.py; then
@@ -90,7 +90,7 @@ fi
 #    while working fine under `python3 backend/main.py`. Neither said why.
 CONTAINERISED="pii-demo-containerized-docker healthcare-pharmacy-containerized-docker \
 ballistics-containerized-docker Fed-Navy-containerized-docker \
-automotive-vehicle-inspection wildfire-atlas louisville-311"
+automotive-vehicle-inspection wildfire-atlas mission-continues louisville-311"
 prob=""
 for d in $CONTAINERISED; do
   grep -q "./frontend:/app/frontend" "$d/docker-compose.yml" 2>/dev/null \

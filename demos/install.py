@@ -877,7 +877,7 @@ def phase_start_servers(flags: Flags) -> None:
 # Ollama over HTTP), so it goes last and its position is not load-bearing.
 # Every step is install-if-missing, so on a provisioned box these stream skips
 # and finish fast.
-WEB_INSTALL_IDS = ["maritime", "pharmacy", "pii", "ballistics", "medical", "construction", "translation", "vision", "spectrum", "pipeline", "grant", "vehicle", "wildfire", "metro311"]
+WEB_INSTALL_IDS = ["maritime", "pharmacy", "pii", "ballistics", "medical", "construction", "translation", "vision", "spectrum", "pipeline", "grant", "vehicle", "wildfire", "mission", "metro311"]
 
 # ORDER IS LOAD-BEARING and must survive any profile filtering: "vision"
 # pip-installs tensorrt-cu13 into the shared zgx env, which "spectrum" and
