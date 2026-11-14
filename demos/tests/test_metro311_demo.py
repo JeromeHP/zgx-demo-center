@@ -32,11 +32,11 @@ def test_runs_on_host_networking_with_no_published_ports():
 
 
 def test_binds_its_registered_port_everywhere():
-    assert int(ENV["PORT"]) == PLAN["port"] == 8099
-    assert "8099" in (DEMO / "Dockerfile").read_text()
-    assert "PORT=8099" in (DEMO / "start.sh").read_text()
-    assert 'os.environ.get("PORT", 8099)' in (DEMO / "backend" / "main.py").read_text()
-    assert "localhost:8099/api/health" in " ".join(SERVICE["healthcheck"]["test"])
+    assert int(ENV["PORT"]) == PLAN["port"] == 8100
+    assert "8100" in (DEMO / "Dockerfile").read_text()
+    assert "PORT=8100" in (DEMO / "start.sh").read_text()
+    assert 'os.environ.get("PORT", 8100)' in (DEMO / "backend" / "main.py").read_text()
+    assert "localhost:8100/api/health" in " ".join(SERVICE["healthcheck"]["test"])
 
 
 def test_only_the_untracked_runtime_dir_is_writable():

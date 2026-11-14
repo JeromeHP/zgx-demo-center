@@ -18,7 +18,7 @@ Ported from wildfire-atlas (see README.md, "What came from Wildfire").
 Later phases add the dispatcher's triage agents, crew planning, the citizen
 assistant and the live 2026 feed (PROGRESS.md).
 
-Demo Center port: 8099 (RUNBOOK.md port map).
+Demo Center port: 8100 (RUNBOOK.md port map).
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ logger = logging.getLogger("louisville-311")
 # 0.0.0.0, not the tailnet IP: the install API's readiness probe hits
 # 127.0.0.1, and tools/lockdown-tailnet.sh filters at the network layer instead.
 HOST = os.environ.get("HOST", "0.0.0.0")
-PORT = int(os.environ.get("PORT", 8099))
+PORT = int(os.environ.get("PORT", 8100))
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/app/data"))
 FRONTEND_DIR = Path(os.environ.get("FRONTEND_DIR", "/app/frontend"))
 CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", "/app/config"))

@@ -23,8 +23,8 @@ COPY backend/ /app/backend/
 COPY config/ /app/config/
 COPY frontend/ /app/frontend/
 
-# 8099 is this demo's slot in the Demo Center port map (RUNBOOK.md). Under
+# 8100 is this demo's slot in the Demo Center port map (RUNBOOK.md). Under
 # network_mode: host there is no port mapping, so the app binds it directly.
-EXPOSE 8099
+EXPOSE 8100
 
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8099"]
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8100"]

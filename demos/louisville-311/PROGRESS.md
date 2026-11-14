@@ -450,3 +450,10 @@ image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py  -> 226 pa
        (new in test_metro311_planner: the "type all" and "Streets P2" shapes, a rule that survives a
         re-solve, the gate's total, the suggested adjust finishing in one turn)
 ```
+
+**Port: 8099 → 8100.** Pushing master was refused: GitHub's master had three new commits adding
+*Mission Continues*, registered on 8099 the same day (both demos took "the next free slot after
+wildfire"). Louisville 311 had never been published, so it moved: 8100 in the install plan, launcher
+(card, install row, port map, modal), RUNBOOK, demos/README, iframe-test, compose, Dockerfile,
+`start.sh`, `main.py` and the demo test. Earlier entries above say 8099; that was true when written.
+

@@ -591,11 +591,12 @@ INSTALL_PLANS = {
              "heartbeat": {"label": "basemap", "path": "{dir}/data/tiles", "total_gb": 0.035}},
         ],
         "launch_cmd": "cd {dir} && bash ./start.sh -d",
-        # 8099: next free slot after wildfire (8098). One port only -- inference
+        # 8100: 8099 went to Mission Continues, registered the same day; this is the
+        # next free slot. One port only -- inference
         # is host Ollama on 11434, so there are no extra_ports to free.
-        "port": 8099,
+        "port": 8100,
         "port_path": "/",
-        "health_url": "http://localhost:8099/api/health",
+        "health_url": "http://localhost:8100/api/health",
         "teardown_strategy": {"type": "docker_compose"},
         "discovery": {"type": "docker_container", "patterns": ["louisville-311"]},
         "readiness_check": {

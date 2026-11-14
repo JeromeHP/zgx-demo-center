@@ -2,7 +2,7 @@
 
 Louisville Metro's own 311 service requests — **2025 and 2026, about 350,000 requests, 55
 request types**, from the city's open-data FeatureServer — worked by local AI agents on an offline
-street map. Demo Center port **8099**. Four tabs:
+street map. Demo Center port **8100**. Four tabs:
 
 - **Dispatch — the triage agent.** Replay a real day: requests arrive in the city's own order (on a
   simulated clock; the source has dates only). The agent classifies each one from its description,
@@ -106,7 +106,7 @@ This demo was built on `wildfire-atlas/` rather than from scratch:
 | Wildfire | Here | Change |
 |---|---|---|
 | `frontend/vendor/` (MapLibre, deck.gl, pmtiles, basemaps, h3-js) | same, unchanged | — |
-| Dockerfile, compose, `start.sh`, `.gitignore`, `.dockerignore` | same | port 8099, `config/` in the image, `tzdata` |
+| Dockerfile, compose, `start.sh`, `.gitignore`, `.dockerignore` | same | port 8100, `config/` in the image, `tzdata` |
 | `fetch_data.sh` helpers (pinned go-pmtiles, glyphs, in-image build as the operator's uid) | same | a Louisville z15 extract (34 MB) instead of the US z11 one (907 MB) |
 | `atlas.py` (in-memory load + seal, cursor timeout, bins/points) | `store.py` | city-scale H3 levels, point budget, unmapped count |
 | `sqlguard.py` | `sqlguard.py` | an allowed-tables set |
@@ -141,7 +141,7 @@ From the Demo Center: **Install**, then **Load Demo**. By hand:
 ```bash
 docker compose build
 bash scripts/fetch_data.sh          # assets, 311 requests, basemap (~1 min; needs internet)
-./start.sh -d                       # http://<host>:8099
+./start.sh -d                       # http://<host>:8100
 ```
 
 Re-running `fetch_data.sh requests` after the city's weekly republish picks up status changes.

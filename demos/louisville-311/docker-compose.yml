@@ -2,7 +2,7 @@
 # Louisville 311 Service Desk - Docker Compose (Ollama backend)
 #
 # Thin FastAPI client over HOST Ollama (qwen3.6:35b). Serves API, frontend and
-# the offline basemap on :8099 -- the port map lives in RUNBOOK.md, not here.
+# the offline basemap on :8100 -- the port map lives in RUNBOOK.md, not here.
 # Ported from wildfire-atlas/docker-compose.yml.
 #
 # Usage:
@@ -41,7 +41,7 @@ services:
       # so running the demo never dirties a tracked file (audit #6).
       - ./runtime:/app/runtime
     environment:
-      - PORT=8099
+      - PORT=8100
       - OLLAMA_URL=http://localhost:11434
       # The plain tag, no Modelfile: one resident copy shared with PII and
       # Grant Machine. No num_ctx is sent (backend/llm.py).
@@ -56,7 +56,7 @@ services:
     stop_grace_period: 20s
     healthcheck:
       # Greps for this service's own marker, not just any 200 on the port.
-      test: ["CMD-SHELL", "curl -fs http://localhost:8099/api/health | grep -q louisville-311"]
+      test: ["CMD-SHELL", "curl -fs http://localhost:8100/api/health | grep -q louisville-311"]
       interval: 30s
       timeout: 10s
       retries: 3

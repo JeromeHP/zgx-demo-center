@@ -1,7 +1,7 @@
 #!/bin/bash
 # =============================================================================
 # Louisville 311 Service Desk - Start Script
-# Detects host IP and launches the Docker container on :8099.
+# Detects host IP and launches the Docker container on :8100.
 # Ported from wildfire-atlas/start.sh.
 #
 # Non-interactive by design: the launcher runs this through an SSE stream, so
@@ -11,7 +11,7 @@
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-PORT=8099
+PORT=8100
 NAME=louisville-311-demo
 
 # ── Pre-flight checks ───────────────────────────────────────────────────────
@@ -50,12 +50,12 @@ if ! docker info &>/dev/null; then
     exit 1
 fi
 
-# Something other than our (just-removed) container on 8099 means the port map
+# Something other than our (just-removed) container on 8100 means the port map
 # has been broken somewhere. Say which process, rather than fail inside uvicorn.
 if ss -ltn "sport = :${PORT}" 2>/dev/null | grep -q LISTEN; then
     echo ""
     echo "❌ Port ${PORT} is already in use by another process."
-    echo "   8099 is reserved for this demo (RUNBOOK.md port map)."
+    echo "   8100 is reserved for this demo (RUNBOOK.md port map)."
     echo "   Find the owner with: sudo ss -ltnp | grep :${PORT}"
     echo ""
     exit 1
