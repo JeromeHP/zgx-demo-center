@@ -141,18 +141,20 @@ def test_readiness_needs_the_data_not_just_the_code():
     assert any(f.endswith("basemap.pmtiles") for f in files)
 
 
-def test_sources_config_enables_only_layers_with_an_adapter():
-    """Only era E has an adapter so far (2025 replay + 2026 live backlog);
-    enabling an A-D layer before its adapter exists would fail the install."""
+def test_sources_config_builds_every_year_and_the_agents_work_only_2025_26():
+    """Phase 3: every layer 2010-2026 is built (Research and the map see all of
+    it); the agents work only the 2025 replay layer and the 2026 live backlog.
+    Every era named has an adapter, so no enabled layer can fail the install."""
     cfg = yaml.safe_load((DEMO / "config" / "sources.yaml").read_text())
     names = [l["name"] for l in cfg["layers"]]
     assert len(names) == len(set(names))
-    enabled = [l for l in cfg["layers"] if l["enabled"]]
-    assert enabled and all(l["era"] == "E" for l in enabled)
-    assert {l["year"] for l in enabled} == {2025, 2026}
+    assert all(l["enabled"] for l in cfg["layers"])
+    assert {l["era"] for l in cfg["layers"]} == set("ABCDE")
+    assert {l["year"] for l in cfg["layers"] if l.get("agents")} == {2025, 2026}
     assert all(l["min_rows"] <= l["rows"] for l in cfg["layers"])
-    # Every year from 2010 to 2026 is listed, ready for Phase 3.
     assert {l["year"] for l in cfg["layers"]} == set(range(2010, 2027))
+    eras = (DEMO / "backend" / "build" / "eras.py").read_text()
+    assert 'ADAPTERS = {"A": adapt_a, "B": adapt_b, "C": adapt_c, "D": adapt_d, "E": adapt_e}' in eras
 
 
 def test_fetch_identifies_itself_generically():

@@ -1,7 +1,7 @@
 // The map: offline Protomaps basemap + deck.gl overlay. Ported from
 // wildfire-atlas; hexes when zoomed out, individual requests when zoomed in
 // (or as soon as a filtered view is small enough -- the server decides).
-import {$, esc, fmt, fmtDay} from "./util.js";
+import {$, esc, fmt, fmtDay, ERAS} from "./util.js";
 import {params, state} from "./state.js";
 
 // Sequential ramp, one hue (blue 650 -> 100): few requests recede into the
@@ -20,7 +20,8 @@ let map, overlay, onStats = () => {};
 // plus a neutral gray: three hues at most (dataviz rule for scatter).
 let workMode = false, workLayers = [], workLegend = "";
 export const LANE = {review: OPEN, routed: CLOSED, other: [126, 138, 154]};
-
+// Status not known: a 2010-2021 request the old system's frozen export left open. Neutral, not a third hue.
+export const UNKNOWN = LANE.other;
 const protocol = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", protocol.tile);
 
@@ -147,12 +148,13 @@ export function render(d) {
     }));
   } else {
     // Closed first, open last: the open backlog draws on top.
-    const idx = d.id.map((_, i) => i).sort((a, b) => d.open[a] - d.open[b]);
+    const unk = d.unknown || [];
+    const idx = d.id.map((_, i) => i).sort((a, b) => (d.open[a] - (unk[a] || 0)) - (d.open[b] - (unk[b] || 0)));
     layers.push(new deck.ScatterplotLayer({
       id: "points", data: idx, pickable: true, stroked: true, filled: true,
       getPosition: (i) => [d.lon[i], d.lat[i]],
       radiusUnits: "pixels", getRadius: (i) => (d.open[i] ? 4.5 : 3.5),
-      getFillColor: (i) => (d.open[i] ? [...OPEN, 235] : [...CLOSED, 170]),
+      getFillColor: (i) => (d.open[i] ? [...OPEN, 235] : unk[i] ? [...UNKNOWN, 150] : [...CLOSED, 170]),
       // A surface-coloured ring keeps overlapping points separable.
       getLineColor: [...SURFACE, 220], lineWidthUnits: "pixels", getLineWidth: 1,
       onClick: ({index}) => index >= 0 && showRequest(d.id[idx[index]]),
@@ -172,9 +174,11 @@ function renderLegend(d) {
       <div class="meta">${state.extrude ? "Height = request count" : "Zoom in for individual requests"}</div>`;
   } else {
     const open = d.open.reduce((a, b) => a + b, 0);
+    const unknown = (d.unknown || []).reduce((a, b) => a + b, 0);
     html = `<div class="mode">Individual requests</div>
       <div class="row"><span class="swatch" style="background:rgb(${OPEN})"></span>Open · ${fmt(open)}</div>
-      <div class="row"><span class="swatch" style="background:rgb(${CLOSED})"></span>Closed · ${fmt(d.id.length - open)}</div>` +
+      <div class="row"><span class="swatch" style="background:rgb(${CLOSED})"></span>Closed · ${fmt(d.id.length - open - unknown)}</div>` +
+      (unknown ? `<div class="row"><span class="swatch" style="background:rgb(${UNKNOWN})"></span>Status not recorded (2010–21) · ${fmt(unknown)}</div>` : "") +
       (d.truncated ? `<div class="meta">Newest ${fmt(d.id.length)} of ${fmt(d.total)} shown</div>` : "");
   }
   $("legend").innerHTML = html;
@@ -210,20 +214,32 @@ export async function showRequest(rid) {
   const r = await fetch("/api/request/" + encodeURIComponent(rid));
   if (!r.ok) return;
   const f = await r.json();
-  const open = f.status === "OPEN";
+  const open = f.status === "OPEN", known = f.status != null;
+  const old = f.era && f.era !== "E";
+  const hh = f.requested_hour != null ? String(f.requested_hour).padStart(2, "0") : null;
+  const hour = hh ? ` · ${hh}:00–${hh}:59` : "";
+  const where = {address_match: " (located from the address)", street_match: " (located from the nearest house number on the street)"}[f.geo_quality] || "";
+  const district = f.council_district != null ? String(f.council_district) : "not recorded";
+  const now = f.district_now != null && f.district_now !== f.council_district ? ` · today's lines: ${f.district_now}` : "";
   const rows = [
-    ["Status", `<span class="pill"><span class="swatch" style="background:rgb(${open ? OPEN : CLOSED})"></span>${open ? "Open" : "Closed"}</span>`],
-    ["Requested", esc(fmtDay(f.requested_date))],
-    ["Closed", f.closed_date ? esc(`${fmtDay(f.closed_date)} (${f.days_to_close} day${f.days_to_close === 1 ? "" : "s"})`) : "—"],
-    ["Address", esc(f.address || "—")],
-    ["District", esc(f.council_district ?? "—")],
+    ["Status", known
+      ? `<span class="pill"><span class="swatch" style="background:rgb(${open ? OPEN : CLOSED})"></span>${open ? "Open" : "Closed"}</span>`
+      : `<span class="pill"><span class="swatch" style="background:rgb(${UNKNOWN})"></span>Not recorded</span> <span class="meta">the old system's export said "${esc(f.status_raw || "—")}"</span>`],
+    ["Requested", esc(fmtDay(f.requested_date)) + esc(hour)],
+    ["Closed", f.closed_date ? esc(`${fmtDay(f.closed_date)} (${f.days_to_close} day${f.days_to_close === 1 ? "" : "s"})`)
+      : old && f.era !== "C" ? "not recorded by that system" : "—"],
+    ["Address", esc((f.address || "—") + where)],
+    ["District", esc(district + now)],
     ["ZIP", esc(f.zip || "—")],
     ["Agency", esc(f.agency || "not recorded")],
     ["Channel", esc(f.channel || "not recorded")],
   ];
+  if (f.type_mapping && f.type_mapping !== "as_filed") rows.splice(1, 0, ["Filed as", esc(f.service_name_raw || "—") +
+    (f.type_mapping === "crosswalk" ? " <span class=\"meta\">(an old code, mapped to today's type)</span>" : " <span class=\"meta\">(no type today)</span>")]);
   $("detail-body").innerHTML = `<h3>${esc(f.service_name || "Request")}</h3><dl>` +
     rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("") + `</dl>` +
-    (f.description ? `<div class="desc">${esc(f.description)}</div>` : `<div class="meta">No description recorded.</div>`) +
-    `<div class="meta">${esc(f.rid)} · ${esc(f.service_group)}</div>`;
+    (f.description ? `<div class="desc">${esc(f.description)}</div>`
+      : `<div class="meta">${old && ["A", "B", "C"].includes(f.era) ? "That system kept no resident description." : "No description recorded."}</div>`) +
+    `<div class="meta">${esc(f.rid)} · ${esc(f.service_group)}${f.era ? " · " + esc(ERAS[f.era] || "") : ""}</div>`;
   $("detail").style.display = "block";
 }

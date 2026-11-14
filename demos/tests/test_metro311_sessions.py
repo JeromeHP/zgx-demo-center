@@ -60,6 +60,9 @@ def store(tmp_path_factory):
         rows.append(_row(i, "Streets", D - dt.timedelta(days=2), desc=f"pothole {k}", closed=D - dt.timedelta(days=2))); i += 1
     for k in range(5):    # AFTER the replay day
         rows.append(_row(i, "Exterior", D + dt.timedelta(days=1), desc="FUTURE-LEAK", layer="metro_311_2026")); i += 1
+    for k in range(5):    # 2020 history: OPEN, no close date (that export has none) -- never agent work
+        rows.append(_row(i, "Exterior", dt.date(2020, 5, 1) + dt.timedelta(days=k), desc="OLD-ERA-HISTORY",
+                         layer="Louisville_311_Service_Requests_2020")); i += 1
     cols = ("rid VARCHAR, era VARCHAR, layer VARCHAR, source_oid BIGINT, requested_date DATE, closed_date DATE, "
             "status VARCHAR, service_name_raw VARCHAR, agency VARCHAR, channel VARCHAR, description VARCHAR, "
             "address VARCHAR, zip VARCHAR, council_district TINYINT, lat DOUBLE, lon DOUBLE, geo_quality VARCHAR, "
@@ -70,7 +73,7 @@ def store(tmp_path_factory):
     con.executemany(f"INSERT INTO t VALUES ({','.join('?' * 27)})", rows)
     path = tmp_path_factory.mktemp("m311s") / "requests.parquet"
     con.execute(f"COPY t TO '{path}' (FORMAT parquet)")
-    s = store_mod.Store(path)
+    s = store_mod.Store(path, agent_layers=["metro_311_2025", "metro_311_2026"])
     s.n_day = n_day
     return s
 
@@ -142,11 +145,15 @@ def test_nothing_the_agent_should_not_know_reaches_a_prompt(store):
         assert "CLOSED-BEFORE" not in user, "a request closed before the day is not open work"
         assert SECRET_CLOSE.isoformat() not in text and SECRET_AGENCY not in text
         assert "filed as:" not in user, "every LLM request here is blind"
+        assert "OLD-ERA-HISTORY" not in text, "2010-2024 history is never agent work"
     # The backlog is exactly what was open when the day began, plus the hand-off queue.
     backlog_desc = [s.items[r].desc for r in s.backlog]
     assert sum(d.startswith("old open case") for d in backlog_desc) == 10
     assert sum(d.startswith("pothole") for d in backlog_desc) == 4
     assert "CLOSED-BEFORE" not in backlog_desc and "FUTURE-LEAK" not in backlog_desc
+    # An old layer's OPEN rows with no close date would read as "open when the day began" -- unless the
+    # agents only ever see their own layers (store.agent_requests).
+    assert "OLD-ERA-HISTORY" not in backlog_desc
 
 
 def test_blind_items_are_hidden_on_arrival_and_revealed_after_triage(store):
@@ -199,7 +206,8 @@ def test_live_mode_loads_the_open_backlog_without_the_model(store):
     s, chat = asyncio.run(go())
     assert s.status == "triaged" and not chat.calls
     descs = {s.items[r].desc for r in s.backlog}
-    assert "FUTURE-LEAK" in descs and "CLOSED-BEFORE" not in descs   # live = open now, any year
+    assert "FUTURE-LEAK" in descs and "CLOSED-BEFORE" not in descs   # live = open now, 2025-26
+    assert "OLD-ERA-HISTORY" not in descs                               # an old export's OPEN is not a backlog
     assert all(s.items[r].priority and s.items[r].due for r in s.backlog)
 
 

@@ -1,7 +1,7 @@
 // Timeline: requests per week (or month) for the whole record, the selected
 // range highlighted, two range thumbs and a play button. Ported from the
 // wildfire-atlas year histogram; adds a hover readout per bar.
-import {$, fmt, fmtDay} from "./util.js";
+import {$, ERAS, fmt, fmtDay} from "./util.js";
 import {params, state} from "./state.js";
 
 const ON = "#3987e5", OFF = "#28313F", INK = "#7E8A9A";
@@ -64,6 +64,14 @@ export function drawHist() {
     // 2px gap between bars; rounded top on wide bars only.
     g.fillRect(k * bw + 1, h - bh, Math.max(1, bw - 2), bh);
   }
+  // A hairline where the city changed record systems: counts either side of
+  // one are not like for like (what each system kept is in the hover).
+  g.strokeStyle = INK; g.globalAlpha = 0.55; g.lineWidth = 1; g.setLineDash([2, 3]);
+  for (const e of (state.summary.eras || []).slice(1)) {
+    const k = state.buckets.findIndex((b) => b >= e.first_day.slice(0, state.buckets[0].length));
+    if (k > 0) { const x = Math.round(k * bw) + 0.5; g.beginPath(); g.moveTo(x, top); g.lineTo(x, h); g.stroke(); }
+  }
+  g.setLineDash([]); g.globalAlpha = 1;
   // Month labels over a week histogram; year labels over a month one. The
   // first bucket can start before the record (week of Dec 30 for a record
   // starting Jan 1): it is labelled by the record's own first day, so it does
@@ -85,6 +93,12 @@ export function drawHist() {
   g.fillText(title, titleX, 10);
 }
 
+function eraAt(day) {
+  let hit = null;
+  for (const e of state.summary.eras || []) if (e.first_day.slice(0, 7) <= day.slice(0, 7)) hit = e;
+  return hit;
+}
+
 function hover(e) {
   const t = state.timeline, tip = $("hist-tip");
   if (!t) return;
@@ -92,7 +106,9 @@ function hover(e) {
   const k = Math.min(t.length - 1, Math.max(0, Math.floor(x / (c.clientWidth / t.length))));
   const lead = state.summary.bucket === "week" ? "Week of " + fmtDay(state.buckets[k])
                                                : fmtDay(state.buckets[k], {month: "long", year: "numeric"});
-  tip.innerHTML = `${lead}<br><b>${fmt(t[k].count)}</b> requests · ${fmt(t[k].open)} still open`;
+  const era = eraAt(state.buckets[k]);
+  tip.innerHTML = `${lead}<br><b>${fmt(t[k].count)}</b> requests` +
+    (era && era.era !== "E" ? `<br><span class="era">${ERAS[era.era] || ""}</span>` : ` · ${fmt(t[k].open)} still open`);
   tip.style.left = `${Math.min(Math.max(x, 70), c.clientWidth - 70)}px`;
   tip.style.display = "block";
 }

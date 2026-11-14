@@ -20,3 +20,12 @@ export function fmtSpan(a, b) {
     ? `${fmtDay(a, {month: "short", day: "numeric"})} – ${fmtDay(b)}`
     : `${fmtDay(a)} – ${fmtDay(b)}`;
 }
+
+// What each record system kept (build_dataset.py / eras.py); shown in the request detail and the timeline.
+export const ERAS = {
+  A: "2010–2016 system: type codes, a time of day, no close dates, no resident text",
+  B: "2017 – mid 2019 system: type codes, a time of day, no close dates, no resident text",
+  C: "Jun–Dec 2019 export: close dates only for requests closed by then, no descriptions",
+  D: "2020–2021 system: no close dates, no coordinates (located from the address)",
+  E: "2022 on: today's system",
+};

@@ -1,6 +1,7 @@
 """The agents' only window onto the 311 record -- built so a replay cannot leak.
 
-Every query here returns the columns an agent may see (what was known when
+Every query reads the `agent_requests` view -- the 2025-26 layers -- never
+the 2010-2024 history (store.py). Every query here returns the columns an agent may see (what was known when
 the request was made: type as filed, description, place) and NOTHING about
 what happened next (closed_date, status, agency, days_to_close). Those go to
 a separate Truth map that only the scorer reads.
@@ -24,6 +25,8 @@ import datetime as dt
 import re
 from dataclasses import dataclass, field
 
+from backend.build.address import norm_address  # noqa: F401 -- shared with the build
+
 AGENT_COLUMNS = ("rid, requested_date, service_name, description, address, zip, council_district, "
                  "lat, lon, h3_9, layer, source_oid")
 TRUTH_COLUMNS = "rid, service_name, agency, closed_date, status"
@@ -38,16 +41,6 @@ def usable_description(desc: str | None) -> bool:
         return False
     s = desc.strip()
     return len(s.split()) >= 3 and not _BOILERPLATE.match(s)
-
-
-def norm_address(addr: str | None) -> str | None:
-    """'2044 MIDLAND AVE 4' and '2044 Midland Ave' -> '2044 MIDLAND AVE'."""
-    if not addr:
-        return None
-    s = re.sub(r"\s+", " ", addr.upper()).strip()
-    s = re.sub(r"\s+(?:APT|UNIT|STE|SUITE|#)\s*\S+$", "", s)
-    s = re.sub(r"(\b(?:AVE|ST|RD|DR|LN|CT|PL|BLVD|PKWY|WAY|CIR|TER|TRL|HWY|PIKE)\b)\s+\d+[A-Z]?$", r"\1", s)
-    return s
 
 
 @dataclass
@@ -141,7 +134,7 @@ class World:
         return start
 
     def _q(self, where: str, params: list, order: str = "requested_date, source_oid") -> list[tuple]:
-        _, rows, _ = self.store.run(f"SELECT {AGENT_COLUMNS} FROM requests WHERE {where} ORDER BY {order}",
+        _, rows, _ = self.store.run(f"SELECT {AGENT_COLUMNS} FROM agent_requests WHERE {where} ORDER BY {order}",
                                     params, timeout=20)
         return rows
 
@@ -152,7 +145,7 @@ class World:
         for i in range(0, len(rids), 5000):
             chunk = rids[i:i + 5000]
             _, rows, _ = self.store.run(
-                f"SELECT {TRUTH_COLUMNS} FROM requests WHERE rid IN ({','.join('?' * len(chunk))})", chunk, timeout=20)
+                f"SELECT {TRUTH_COLUMNS} FROM agent_requests WHERE rid IN ({','.join('?' * len(chunk))})", chunk, timeout=20)
             out.update({r[0]: Truth(r[1], r[2], r[3], r[4]) for r in rows})
         return out
 
@@ -188,7 +181,7 @@ class World:
         if len(q) < 3:
             return []
         _, rows, _ = self.store.run(
-            "SELECT address FROM requests WHERE address LIKE ? AND lat IS NOT NULL GROUP BY 1 "
+            "SELECT address FROM agent_requests WHERE address LIKE ? AND lat IS NOT NULL GROUP BY 1 "
             "ORDER BY count(*) DESC, 1 LIMIT ?", [q.replace("%", "") + "%", limit])
         return [r[0] for r in rows]
 
@@ -200,7 +193,7 @@ class World:
         if not a:
             return None
         cols = "address, lat, lon, council_district, zip, h3_9"
-        _, rows, _ = self.store.run(f"SELECT {cols} FROM requests WHERE upper(address) = ? AND lat IS NOT NULL "
+        _, rows, _ = self.store.run(f"SELECT {cols} FROM agent_requests WHERE upper(address) = ? AND lat IS NOT NULL "
                                     "LIMIT 1", [a])
         if rows:
             return self._loc(rows[0], "address match")
@@ -209,7 +202,7 @@ class World:
             return None
         num, street = int(m.group(1)), m.group(2)
         _, rows, _ = self.store.run(
-            f"SELECT {cols}, TRY_CAST(regexp_extract(address, '^(\\d+)', 1) AS INTEGER) AS n FROM requests "
+            f"SELECT {cols}, TRY_CAST(regexp_extract(address, '^(\\d+)', 1) AS INTEGER) AS n FROM agent_requests "
             "WHERE address LIKE ? AND lat IS NOT NULL AND regexp_matches(address, '^\\d+ ') "
             "ORDER BY abs(coalesce(n, 0) - ?) LIMIT 1", ["% " + street, num])
         return self._loc(rows[0], "nearest house number on the street") if rows else None
@@ -222,14 +215,14 @@ class World:
     def district_at(self, lat: float, lon: float) -> dict:
         """Council district and ZIP for a map click: the nearest geocoded request."""
         _, rows, _ = self.store.run(
-            "SELECT council_district, zip FROM requests WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? "
+            "SELECT council_district, zip FROM agent_requests WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? "
             "AND council_district IS NOT NULL ORDER BY (lat - ?) * (lat - ?) + (lon - ?) * (lon - ?) LIMIT 1",
             [lat - 0.01, lat + 0.01, lon - 0.01, lon + 0.01, lat, lat, lon, lon])
         return {"district": rows[0][0], "zip": rows[0][1]} if rows else {"district": None, "zip": None}
 
     def day_volumes(self, top: int = 8) -> list[dict]:
         _, rows, _ = self.store.run(
-            "SELECT requested_date, count(*) FILTER (WHERE NOT info_only), count(*) FROM requests "
+            "SELECT requested_date, count(*) FILTER (WHERE NOT info_only), count(*) FROM agent_requests "
             "WHERE year = 2025 GROUP BY 1 ORDER BY 2 DESC LIMIT ?", [top])
         return [{"day": r[0].isoformat(), "work": r[1], "all": r[2]} for r in rows]
 
@@ -246,6 +239,6 @@ class World:
             "SELECT service_name, count(*), count(*) FILTER (WHERE status = 'OPEN'), "
             "median(days_to_close), quantile_cont(days_to_close, 0.8), "
             "avg(CASE WHEN days_to_close = 0 THEN 1 ELSE 0 END) FILTER (WHERE status = 'CLOSED') "
-            f"FROM requests WHERE {where} GROUP BY 1", params)
+            f"FROM agent_requests WHERE {where} GROUP BY 1", params)
         return {r[0]: {"n": r[1], "open": r[2], "p50": r[3], "p80": r[4],
                        "same_day": round(r[5], 3) if r[5] is not None else None} for r in rows}

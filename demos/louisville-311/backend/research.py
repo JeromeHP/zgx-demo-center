@@ -13,6 +13,13 @@ plain reading falls into (info calls that never close, agency mostly blank,
 dates without times, a third of rows with no location); they are in the plan
 prompt so the SQL avoids them and in the summary prompt so the briefing says so.
 
+Phase 3 loaded 2010-2026: five record systems, and each lacks something.
+Close dates exist only from 2022 (and partly Jun-Dec 2019); OPEN before 2022
+is a frozen export, not a backlog; 2010-2019 types are old codes mapped onto
+today's; resident text starts in 2020; a time of day exists only before mid
+2019. The `coverage` table holds those facts per year, and the rules below make
+the SQL respect them and the briefing say so.
+
 `chat` is injected so the tests can drive this with a fake model.
 """
 
@@ -28,27 +35,56 @@ from backend.catalog import GROUP_NAMES
 SUMMARY_ROWS = 50
 
 SCHEMA = """Table `requests` -- Louisville Metro 311 service requests, one row per request.
-Loaded: {date_min} to {date_max} ({rows} requests).
-  rid               VARCHAR  service request id, e.g. 'SR-STRT-25-012345'
-  requested_date    DATE     day the request was made (the source has NO time of day)
+Loaded: {date_min} to {date_max} ({rows} requests), from five record systems ("eras"):
+'A' 2010-2016, 'B' 2017 to 2019-06-14, 'C' 2019-06-18 to 2019-12-18, 'D' 2020-2021, 'E' 2022 on.
+  rid               VARCHAR  service request id, e.g. 'SR-STRT-25-012345' (plain numbers before mid 2019).
+                             Before mid 2019 a repeat call about the same request added a row with the same
+                             rid: there a row is a call; count(DISTINCT rid) counts requests
+  era               VARCHAR  'A'..'E' as above
+  requested_date    DATE     day the request was made
+  requested_hour    TINYINT  0..23, local hour it was made -- ONLY 2010 to mid 2019 (eras A, B); NULL after
   year              SMALLINT year of requested_date
   month             TINYINT  1..12, month of requested_date
-  closed_date       DATE     day it was closed; NULL while open
-  days_to_close     INTEGER  closed_date - requested_date in days; NULL while open
-  status            VARCHAR  'OPEN' | 'CLOSED', as of {as_of} (when the city last republished the data{as_of_detail}).
+  closed_date       DATE     day it was closed. NULL while open -- and NULL for EVERY request of 2010 to
+                             mid 2019 and of 2020-2021: those systems' exports have no close dates
+  days_to_close     INTEGER  closed_date - requested_date in days; NULL while open or not recorded.
+                             Hand-off types (Streets, Traffic Signals, Street Signs, Sidewalks/Curbs, Street
+                             Lights, Drainage and Sewer, KYTC, Solid Waste Missed Services, Solid Waste
+                             Container Request, Animal Issue) close the day they are passed to the department,
+                             so their days_to_close is ~0 and says nothing about when the repair was done
+  status            VARCHAR  'OPEN' | 'CLOSED' | NULL. From 2022: as of {as_of} (when the city last
+                             republished the layer{as_of_detail}). Before 2022 the layers are frozen exports
+                             (last edited 2022-06-18): CLOSED is kept, and a request the old system left
+                             open is NULL (not known) -- there is no backlog before 2022.
+  status_raw        VARCHAR  the status exactly as that year's system recorded it
                              Age of an OPEN request: date_diff('day', requested_date, DATE '{as_of}').
                              days_to_close is NULL for open requests -- never average it to get an age.
-  service_name      VARCHAR  request type; one of: {services}
+  service_name      VARCHAR  request type in TODAY's categories; one of: {services}
+                             Older years' types are mapped onto today's (see type_mapping).
+                             'Other (legacy type)' = an old type with no counterpart today.
+  service_name_raw  VARCHAR  the type exactly as filed that year: 2010-2019 short codes such as
+                             'HIGH GRASS WEEDS', 'STREET POTHOLE', 'SNOW REMOVAL'
+  type_mapping      VARCHAR  'as_filed' | 'crosswalk' (an old code mapped to today's type) | 'no_modern_type'
   service_group     VARCHAR  coarse group; one of: {groups}
   info_only         BOOLEAN  TRUE for NSR "non-service requests": questions answered on the call.
                              They are logged, never worked, and stay OPEN forever.
-  agency            VARCHAR  responsible agency -- NULL on ~89% of rows; NULL means "not recorded"
+  agency            VARCHAR  responsible agency -- NULL on most rows; NULL means "not recorded"
   channel           VARCHAR  how it arrived, e.g. 'Call Center'; often NULL (not recorded)
-  description       VARCHAR  free text from the caller / call-taker (contact details masked); often NULL
+  description       VARCHAR  free text from the caller / call-taker (contact details masked). NULL for EVERY
+                             request before 2020 (those systems kept no resident text) and often after
   address           VARCHAR  street address or intersection, upper case; NULL when not given
   zip               VARCHAR  5-digit ZIP
-  council_district  TINYINT  Metro Council district 1..26; NULL when not recorded
-  lat, lon          DOUBLE   location (WGS84); NULL when the request has no usable location"""
+  council_district  TINYINT  Metro Council district 1..26 AS RECORDED at the time; NULL when not recorded
+                             (and for all of Jun 2019 - 2021). District lines were redrawn for 2023.
+  district_now      TINYINT  the district under TODAY's lines, from the request's location (all years)
+  lat, lon          DOUBLE   location (WGS84); NULL when the request has no usable location
+  geo_quality       VARCHAR  'source' (located by the city) | 'address_match' | 'street_match' (2019-2021
+                             requests located from their address) | 'placeholder' | 'none'
+
+Table `coverage` -- one row per year: year, era, requests, first_day, last_day, and the share (0..1) of that
+year's requests with each field: has_closed_date, has_description, located_by_city, located_by_address,
+has_recorded_district, type_as_filed, type_crosswalked, type_legacy_only, has_time_of_day, info_calls,
+repeat_call_rows (the share of rows that are a repeat call under an earlier request's rid)."""
 
 PLAN_PROMPT = """You turn questions about Louisville's 311 service requests into DuckDB SQL.
 
@@ -60,19 +96,36 @@ Reply with ONE JSON object and nothing else:
   "map_where": "<a SQL boolean predicate over `requests` columns selecting the requests the question is about, or empty string>"}}
 
 Rules:
-- Only the table `requests`. Plain SELECT. No semicolons. Literal values, no `?` placeholders.
+- Only the tables `requests` and `coverage`. Plain SELECT. No semicolons. Literal values, no `?` placeholders.
 - Aggregate when the question asks about totals, trends, rankings or comparisons (GROUP BY, ORDER BY).
 - Answer every part of the question, each measure in its own column, and rank by the measure the
   question names first. Extra measures come from FILTER, e.g. count(*) FILTER (WHERE status = 'OPEN') AS still_open.
-- Comparing years: keep them apart, one column per year, e.g. count(*) FILTER (WHERE year = 2025) AS y2025,
-  count(*) FILTER (WHERE year = 2026) AS y2026 -- and note that the latest year is not complete.
+- Comparing two or three years: one column per year, e.g. count(*) FILTER (WHERE year = 2025) AS y2025,
+  count(*) FILTER (WHERE year = 2026) AS y2026. A trend over many years: one row per year (GROUP BY year
+  ORDER BY year). The latest year is not complete; 2019 is missing Jun 15-17 and Dec 19-31.
+- Close times and open backlogs exist only from 2022: add `year >= 2022` to any query about days_to_close,
+  closed_date, status or open requests. If the question asks about earlier years, still answer from 2022 on.
+- NULL status is NOT open: it means the record does not say. "Still open" is always status = 'OPEN'. Asked
+  how many requests from a year before 2022 are open, count status = 'OPEN' for that year (it is 0) and
+  let the briefing say the old system's export does not record it.
+- Types across years: service_name is comparable across all years. For a kind of request that has no type
+  today (snow removal, smoke detectors), match the old code: regexp_matches(service_name_raw, '(?i)snow').
+- Free-text searches (description) only cover 2020 on.
+- "How many requests" across years before and after mid 2019: count(DISTINCT rid) is requests, count(*) is
+  calls; before mid 2019 repeat calls share a rid. Say which one the answer counts.
+- Districts across years: group by district_now (today's lines) with `district_now IS NOT NULL`.
+  council_district is the district as recorded at the time, and missing for Jun 2019 - 2021.
+- Hour of day: requested_hour, which exists only for 2010 to mid 2019; say so.
+- Limit years with `year` (year BETWEEN 2010 AND 2018), never with `era`: eras do not follow calendar years
+  (2019 is split between B and C).
 - When listing individual requests, include rid, requested_date, service_name, status, address and order by requested_date DESC.
 - Keep result tables under 50 rows. Round averages with round(x, 1).
 - Backlogs, open counts and close times are about real work: add `NOT info_only` unless the question is about info calls.
+- "What data is there for year X / which years have close dates": SELECT from `coverage`.
 - Close times: use days_to_close with status = 'CLOSED'. Prefer median(days_to_close) over avg -- a few very old requests skew the mean.
 - Match request types by exact service_name from the list above. Match words in free text with
   regexp_matches(description, '(?i)\\brats?\\b') -- a plain ILIKE '%rat%' also matches "separate" and "rate".
-- Grouping by council_district: add `council_district IS NOT NULL`.
+- Grouping by council_district (as recorded): add `council_district IS NOT NULL`.
 - In DuckDB `/` is FLOAT division. Weeks: date_trunc('week', requested_date). Day of week: dayname(requested_date).
 - map_where must not contain GROUP BY, ORDER BY, LIMIT or subqueries.
 
@@ -83,6 +136,8 @@ Q: Which request types take longest to close?
 {{"title": "Median days to close by request type", "sql": "SELECT service_name, count(*) AS closed, median(days_to_close) AS median_days FROM requests WHERE status = 'CLOSED' AND NOT info_only GROUP BY service_name HAVING count(*) >= 50 ORDER BY median_days DESC LIMIT 20", "map_where": ""}}
 Q: How did missed trash pickups trend by month?
 {{"title": "Missed solid-waste pickups by month", "sql": "SELECT month, count(*) AS requests FROM requests WHERE service_name = 'Solid Waste Missed Services' GROUP BY month ORDER BY month", "map_where": "service_name = 'Solid Waste Missed Services'"}}
+Q: How have high weeds and grass complaints changed since 2010?
+{{"title": "High weeds and grass requests by year", "sql": "SELECT year, count(*) AS requests FROM requests WHERE service_name = 'High Weeds/Grass' GROUP BY year ORDER BY year", "map_where": "service_name = 'High Weeds/Grass'"}}
 Q: Show recent reports that mention rats
 {{"title": "Recent requests mentioning rats", "sql": "SELECT rid, requested_date, service_name, status, address, description FROM requests WHERE regexp_matches(description, '(?i)\\\\brats?\\\\b') ORDER BY requested_date DESC LIMIT 25", "map_where": "regexp_matches(description, '(?i)\\\\brats?\\\\b')"}}
 """
@@ -102,10 +157,19 @@ result above -- do not estimate, extrapolate, or add outside facts. If the resul
 or cannot answer the question, say so in one sentence.
 Caveats to state when they apply to THIS answer:
 - The data loaded covers requests made {date_min} to {date_max}; open/closed status is as of {as_of}.
-- Dates have no time of day, so nothing can be said about hours.
+- The city changed record systems in 2017, mid 2019, 2020 and 2022. Before 2022 there are no close dates
+  (except part of Jun-Dec 2019) and OPEN is a frozen export, not a backlog; types before mid 2019 are old
+  codes mapped onto today's types; descriptions start in 2020; 2020-2021 locations come from the address.
+  Year-to-year changes can partly reflect these system changes. 2019 is missing Jun 15-17 and Dec 19-31.
+- A time of day exists only for 2010 to mid 2019.
 - "Agency" is blank on most requests, so agency counts cover only requests where it was recorded.
 - Requests with no location are not on the map and drop out of district or ZIP breakdowns.
 - Info calls (NSR) are questions, not work; they are never closed.
+- Hand-off types (Streets, Traffic Signals, Street Signs, Sidewalks/Curbs, Street Lights, Drainage and Sewer,
+  KYTC, Solid Waste Missed Services, Solid Waste Container Request, Animal Issue): a close time is the day the
+  request was passed to the department, not the day it was fixed -- a median of 0 days means "handed off the
+  same day". Say so whenever the answer gives their close times.
+- Before 2022 a request's open/closed state is not known when status is NULL: never call those "open".
 No headings, no bullet points, no markdown."""
 
 
@@ -119,11 +183,17 @@ def _plan_schema(store) -> str:
 
 
 def _as_of_detail(store) -> str:
-    """'; 2025 rows as of 2026-11-11, 2026 rows as of 2026-11-08' when layers differ."""
+    """'; 2022 rows as of 2026-06-08, 2023 rows as of 2026-11-11, ...' for the layers whose
+    status is current (republished since 2023); the frozen pre-2022 layers are described
+    in the schema instead of listed one by one."""
     by = getattr(store, "as_of_by_layer", {}) or {}
-    if len(set(by.values())) <= 1:
+    live = {layer: d for layer, d in by.items() if d.year >= 2023}
+    if len(set(live.values())) <= 1:
         return ""
-    return "; " + ", ".join(f"{layer.rsplit('_', 1)[-1]} rows as of {d}" for layer, d in sorted(by.items()))
+    def year(layer):
+        tail = layer.rsplit("_", 1)[-1]
+        return tail if tail.isdigit() else layer
+    return "; " + ", ".join(f"{year(layer)} rows as of {d}" for layer, d in sorted(live.items(), key=lambda kv: year(kv[0])))
 
 
 def plan_messages(question: str, store) -> list[dict]:

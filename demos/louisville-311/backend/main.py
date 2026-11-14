@@ -84,11 +84,19 @@ def _status_as_of() -> dict[str, dt.date] | None:
         return None
 
 
+def _agent_layers() -> list[str] | None:
+    """The layers the agents work (sources.yaml `agents: true`), as built."""
+    try:
+        return json.loads((DATA_DIR / "MANIFEST.json").read_text())["requests"].get("agent_layers") or None
+    except (OSError, KeyError, ValueError, TypeError):
+        return None
+
+
 def _load_store() -> Store | None:
     if not PARQUET.exists():
         logger.error("%s missing -- run Install (scripts/fetch_data.sh)", PARQUET)
         return None
-    store = Store(PARQUET, as_of=_status_as_of())
+    store = Store(PARQUET, as_of=_status_as_of(), agent_layers=_agent_layers())
     logger.info("Loaded %d requests (%s to %s, status as of %s) in %.1fs", store.rows, *store.date_range,
                 store.as_of, store.load_s)
     return store

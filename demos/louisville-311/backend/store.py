@@ -13,6 +13,10 @@ What changed from the wildfire version:
     instead of hexes
   - requests with no usable location are counted, not silently dropped: the
     map reports how many matching requests it cannot place
+  - (Phase 3) a small `coverage` table -- per year, which fields that year
+    actually has -- and an `agent_requests` VIEW over only the layers the
+    agents work (2025-26). The agents query the view, never the 2010-2024
+    history: an old layer's OPEN rows are an export artefact, not a backlog.
 """
 
 from __future__ import annotations
@@ -49,7 +53,7 @@ class Filters:
     status: str | None = None
     where: str = ""  # model-proposed predicate; validated before use
 
-    def sql(self, *, dates: bool = True) -> tuple[str, list]:
+    def sql(self, *, dates: bool = True, district_col: str = "council_district") -> tuple[str, list]:
         """WHERE clause and parameters. Everything a viewer chose is a bound
         parameter; only `where` is SQL text, and it went through guard_where."""
         parts: list[str] = []
@@ -59,7 +63,7 @@ class Filters:
         if dates and self.date_to is not None:
             parts.append("requested_date <= ?"); params.append(self.date_to)
         for col, values in (("service_name", self.services), ("service_group", self.groups),
-                            ("council_district", self.districts)):
+                            (district_col, self.districts)):
             if values:
                 parts.append(f"{col} IN ({', '.join('?' * len(values))})")
                 params.extend(values)
@@ -83,7 +87,8 @@ class QueryTimeout(RuntimeError):
 
 
 class Store:
-    def __init__(self, parquet: Path, as_of: dt.date | dict[str, dt.date] | None = None):
+    def __init__(self, parquet: Path, as_of: dt.date | dict[str, dt.date] | None = None,
+                 agent_layers: list[str] | None = None):
         """`as_of`: the day the status column describes -- when the city last
         republished the layer, not the end of the record. A 2025 request that is
         OPEN is open as of then. Per layer ({layer: date}) when known, since
@@ -94,6 +99,16 @@ class Store:
         con = duckdb.connect(":memory:")
         con.execute("SET threads TO 8")
         con.execute(f"CREATE TABLE {TABLE} AS SELECT * FROM read_parquet(?)", [str(self.path)])
+        cov = self.path.with_name("coverage.parquet")
+        self.has_coverage = cov.exists()
+        if self.has_coverage:
+            con.execute("CREATE TABLE coverage AS SELECT * FROM read_parquet(?)", [str(cov)])
+        # Before sealing: the agents' window onto the record. No list (an older
+        # build) means every layer, which is what the agents saw before Phase 3.
+        built = [r[0] for r in con.execute(f"SELECT DISTINCT layer FROM {TABLE}").fetchall()]
+        self.agent_layers = sorted(l for l in (agent_layers or built) if l in built) or built
+        quoted = ", ".join("'" + l.replace("'", "''") + "'" for l in self.agent_layers)
+        con.execute(f"CREATE VIEW agent_requests AS SELECT * FROM {TABLE} WHERE layer IN ({quoted})")
         con.execute("SET enable_external_access = false")
         con.execute("SET lock_configuration = true")
         self._con = con
@@ -112,8 +127,19 @@ class Store:
             f"SELECT service_name, any_value(service_group), count(*) FROM {TABLE} "
             "WHERE service_name IS NOT NULL GROUP BY 1 ORDER BY 3 DESC").fetchall()]
         self._svc_index = {s["name"]: i for i, s in enumerate(self.services)}
+        cols = {r[0] for r in con.execute(f"DESCRIBE {TABLE}").fetchall()}
+        # Phase 3 columns; a pre-Phase-3 build (and the tests' small fixtures) lack them.
+        self._optional = [c if c in cols else f"NULL AS {c}" for c in
+                          ("era", "service_name_raw", "type_mapping", "status_raw", "requested_hour", "district_now")]
+        # The district filter uses today's lines when the build drew them, so it spans every year
+        # (council_district is as recorded, and missing for Jun 2019 - 2021).
+        self.district_col = "district_now" if "district_now" in cols else "council_district"
         self.districts = [r[0] for r in con.execute(
-            f"SELECT DISTINCT council_district FROM {TABLE} WHERE council_district IS NOT NULL ORDER BY 1").fetchall()]
+            f"SELECT DISTINCT {self.district_col} FROM {TABLE} WHERE {self.district_col} IS NOT NULL "
+            "ORDER BY 1").fetchall()]
+        self.eras = [{"era": r[0], "first_day": r[1].isoformat(), "last_day": r[2].isoformat()} for r in con.execute(
+            f"SELECT era, min(requested_date), max(requested_date) FROM {TABLE} WHERE era IS NOT NULL "
+            "GROUP BY 1 ORDER BY 2").fetchall()] if "era" in cols else []
         self.channels = [r[0] for r in con.execute(
             f"SELECT channel FROM {TABLE} WHERE channel IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC").fetchall()]
         # A week bucket reads well across a year or two; a decade needs months.
@@ -143,7 +169,7 @@ class Store:
     # -- map queries --------------------------------------------------------
 
     def map(self, f: Filters, bbox: tuple[float, float, float, float] | None, zoom: float) -> dict:
-        where, params = f.sql()
+        where, params = f.sql(district_col=self.district_col)
         # Requests the map cannot place, under the same filters: reported, not hidden.
         _, unm, _ = self.run(f"SELECT count(*) FROM {TABLE} WHERE {where} AND lat IS NULL", params)
         where += " AND lat IS NOT NULL"
@@ -179,13 +205,15 @@ class Store:
             # without 25k repeated strings on the wire.
             "svc": [self._svc_index.get(r[3], -1) for r in rows],
             "open": [1 if r[4] == "OPEN" else 0 for r in rows],
+            # Not known: a 2010-2021 request the old system's frozen export left open.
+            "unknown": [1 if r[4] is None else 0 for r in rows],
             "total": total, "truncated": total > len(rows), "unmapped": unm[0][0],
         }
 
     def timeline(self, f: Filters) -> dict:
         """Counts per week (or month) under every filter EXCEPT the date range,
         so the histogram always spans the whole record and the range highlights it."""
-        where, params = f.sql(dates=False)
+        where, params = f.sql(dates=False, district_col=self.district_col)
         _, rows, ms = self.run(
             f"SELECT date_trunc('{self.bucket}', requested_date) AS t, count(*), "
             f"count(*) FILTER (WHERE status = 'OPEN') FROM {TABLE} WHERE {where} GROUP BY 1 ORDER BY 1", params)
@@ -195,8 +223,9 @@ class Store:
     def request(self, rid: str) -> dict | None:
         cols, rows, _ = self.run(
             f"SELECT rid, service_name, service_group, status, requested_date, closed_date, days_to_close, "
-            f"agency, channel, description, address, zip, council_district, lat, lon, geo_quality, layer "
-            f"FROM {TABLE} WHERE rid = ? LIMIT 1", [rid])
+            f"agency, channel, description, address, zip, council_district, lat, lon, geo_quality, layer, "
+            f"{', '.join(c for c in self._optional if c)} "
+            f"FROM {TABLE} WHERE rid = ? ORDER BY requested_date LIMIT 1", [rid])   # 2010-19: the first call
         if not rows:
             return None
         return {c: (v.isoformat() if hasattr(v, "isoformat") else v) for c, v in zip(cols, rows[0])}
@@ -212,4 +241,6 @@ class Store:
             "date_max": self.date_range[1].isoformat() if self.date_range[1] else None,
             "bucket": self.bucket, "services": self.services, "groups": list(catalog.GROUP_NAMES),
             "districts": self.districts, "statuses": list(STATUSES), "channels": self.channels,
+            "district_lines": "today" if self.district_col == "district_now" else "as recorded",
+            "eras": self.eras, "agent_layers": self.agent_layers,
         }

@@ -1,8 +1,9 @@
 # Louisville 311 Service Desk
 
-Louisville Metro's own 311 service requests — **2025 and 2026, about 350,000 requests, 55
-request types**, from the city's open-data FeatureServer — worked by local AI agents on an offline
-street map. Demo Center port **8100**. Four tabs:
+Louisville Metro's own 311 service requests — **every year from 2010 to 2026, 2.4 million requests**
+from the city's open-data FeatureServer — worked by local AI agents on an offline street map. The
+agents work 2025 (the replay year) and 2026 (the live backlog), 55 request types; Research covers all
+seventeen years. Demo Center port **8100**. Four tabs:
 
 - **Dispatch — the triage agent.** Replay a real day: requests arrive in the city's own order (on a
   simulated clock; the source has dates only). The agent classifies each one from its description,
@@ -19,8 +20,9 @@ street map. Demo Center port **8100**. Four tabs:
   sends it back. What-if re-solves with more crews or longer shifts in seconds.
 - **Playbooks** — every type's rules and its real history, editable by a supervisor (saved to the
   untracked `runtime/`; every run pins the version it used).
-- **Research** — plain-English questions become checked SQL over the record, with the map filtered
-  to the answer (Phase 1, below).
+- **Research** — plain-English questions become checked SQL over 2010–2026, with the map filtered
+  to the answer (below). The prompt knows what each year's record system kept and the briefing says
+  so: "how many 2015 requests are still open?" gets 0 and an explanation, not 2,800.
 
 The citizen side:
 
@@ -71,12 +73,40 @@ so the SQL avoids them and the briefing states them:
 | OPEN/CLOSED is true as of the city's last republish, not the end of the year | status "as of" that date; an open request's age is `date_diff` to it |
 | A third of rows have no usable location | they drop out of district/ZIP breakdowns and off the map |
 | `ILIKE '%rat%'` matches "separate" | word-boundary `regexp_matches` |
+| Five record systems, 2010–2026 | a `coverage` table per year; the rules below |
+| No close dates before 2022 (except part of Jun–Dec 2019) | close times and backlogs only `year >= 2022` |
+| 2010–2021 layers are frozen 2022 exports | their "OPEN" is stored as NULL (not known); `status_raw` keeps it |
+| 2010–2019 types are ~300 old codes | `service_name` is today's type (crosswalked); `service_name_raw` the code |
+| Hand-off types close the day they reach the department | a median of 0 days means "handed off", and the briefing says so |
+| District lines were redrawn for 2023 | `district_now` (today's lines, from the location) across years |
+| Resident text starts in 2020; a time of day exists only before mid 2019 | stated in the schema and the briefing |
 
 ## The data
 
-`config/sources.yaml` lists every Louisville 311 layer from 2010 to 2026 (18 layers, about
-2.4M rows, five schema eras). 2025 (the replay year) and 2026 (the live backlog) are enabled;
-Phase 3 adds the older eras.
+`config/sources.yaml` lists every Louisville 311 layer from 2010 to 2026: 18 layers, 2,408,646 rows,
+five record systems. All are built. Only 2025 (the replay year) and 2026 (the live backlog) carry
+`agents: true`; every agent query goes through the store's `agent_requests` view, so the history
+can never leak into a replay or a backlog.
+
+| Era | Years | What it kept, and what the build does |
+|---|---|---|
+| A | 2010–2016 | ~100 short type CODES a year; time of day (wall clock stored as UTC, read as such); no close dates; a catalogue line instead of a description (dropped) |
+| B | 2017 – Jun 14 2019 | the same codes, true UTC times, status codes (WOCOM, CASE…); no close dates |
+| C | Jun 18 – Dec 18 2019 | today's types (in `service_subtype`); close dates for what had closed; no descriptions; a third located — the rest geocoded |
+| D | 2020–2021 | today's types plus a "CRM" catch-all; descriptions; no coordinates and no close dates — geocoded from the address; staff-name fields never read |
+| E | 2022–2026 | today's schema |
+
+- **Types.** `config/service_crosswalk.csv` maps the 299 old names onto today's types (84.5% of
+  legacy rows; the rest — CRM, snow removal, internal referrals — have no type today and keep
+  their code). Drafted once by `scripts/draft_crosswalk.py` with the local model from each code's
+  catalogue line, departments and samples; then every row checked by hand (56 changed; the `note`
+  says why). A new old name with 50+ rows fails the build.
+- **Geocoding.** An address the city located in any year locates the same address in a year that
+  has none: exact (`address_match`), else the nearest house number on the street within 100
+  (`street_match`). Era D: 99.6% of rows with an address. Held out on 2025: 91.6% of its addresses
+  are found from the other years, median error 0 m, 99.7% within 100 m. Offline; never the agents' layers.
+- **`district_now`.** Today's district from the location, by majority vote of the 2025–26 records'
+  districts per H3 cell; 95.6% agreement on held-out 2025 rows. The map's district filter uses it.
 
 `backend/build/fetch.py` pages each layer from ArcGIS (1000 rows a query): every ObjectId in one
 call, cut into 1000-id range queries, each of which must come back complete. 2025 fetches in
@@ -126,10 +156,12 @@ backend/main.py              FastAPI: map, timeline, request detail, research SS
 backend/store.py             DuckDB store and map queries
 backend/sqlguard.py          the SQL fence
 backend/research.py          research prompts and result formatting
-backend/llm.py               host Ollama client (num_batch 256, no num_ctx)
+backend/llm.py               host Ollama client (no num_ctx; num_batch only if OLLAMA_NUM_BATCH is set)
 backend/catalog.py           request types -> map groups
 backend/pii_mask.py          phone/email masking
-backend/build/               fetch.py, eras.py, build_dataset.py (run at install, in the image)
+backend/build/               fetch.py, eras.py (adapters A-E), address.py, build_dataset.py (at install, in the image)
+config/service_crosswalk.csv old type names -> today's types (checked; the build enforces it)
+scripts/draft_crosswalk.py   drafted the crosswalk once with the local model (never run at install)
 frontend/index.html + js/    app, map, timeline, research, state, sse, util (no build step)
 scripts/fetch_data.sh        install-time data: assets | requests | basemap
 ```
@@ -140,7 +172,7 @@ From the Demo Center: **Install**, then **Load Demo**. By hand:
 
 ```bash
 docker compose build
-bash scripts/fetch_data.sh          # assets, 311 requests, basemap (~1 min; needs internet)
+bash scripts/fetch_data.sh          # assets, 311 requests 2010-2026, basemap (~5 min; needs internet)
 ./start.sh -d                       # http://<host>:8100
 ```
 

@@ -13,8 +13,8 @@ layer became Phase 2, ahead of the older eras.
 | 2B | Triage agent + day replay + review queue + agreement scoring | done |
 | 2C | Program planner agents + scheduling (route/inspection/appointment/sweep/transfer) + approval + what-if | done |
 | 2D | Citizen status notes, visitor "report an issue", hands-free booth loop | **done** |
-| 3 | Older eras 2010–2024: adapters A–D, crosswalk, Era D geocoding, districts, FTS | next |
-| 4 | Research deep mode (agent loop, text search, charts) + leadership insights | |
+| 3 | Older eras 2010–2024: adapters A–D, crosswalk, geocoding, today's districts, coverage (FTS moved to 4) | **done** |
+| 4 | Research deep mode (agent loop, text search incl. DuckDB FTS, charts) + leadership insights | next |
 | 5 | Hardening: recorded booth replay, AMD ROCm run | |
 
 ## Phase 0 — Preflight (2026-11-13)
@@ -456,4 +456,103 @@ image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py  -> 226 pa
 wildfire"). Louisville 311 had never been published, so it moved: 8100 in the install plan, launcher
 (card, install row, port map, modal), RUNBOOK, demos/README, iframe-test, compose, Dockerfile,
 `start.sh`, `main.py` and the demo test. Earlier entries above say 8099; that was true when written.
+
+## Phase 3 — 2010–2026: the older eras (2026-11-13)
+
+**What the 16 older layers actually hold** (profiled from every row, not the field lists):
+
+| Era | Years | Rows | Found |
+|---|---|---|---|
+| A | 2010–2016 | 715k | ~100 type codes a year; a time of day — **local wall clock stored as UTC** (requests peak at "07–18Z"); `closed_datetime` present and empty in every year; "description" is the type's catalogue line, one per code |
+| B | 2017 – Jun 14 2019 | 284k | the same codes; true UTC times (peak 11–22Z); status codes (WOCOM, CASE, PCKUP…); no close dates. 2017 was listed as era A in Phase 0; its fields are B's |
+| C | Jun 18 – Dec 18 2019 | 96k | today's types in `service_subtype`; close dates only for the 29% closed by the export; no description field; a third located |
+| D | 2020–2021 | 446k | today's types plus "CRM" (60k, a catch-all of unrelated requests); descriptions; **no coordinates, no close dates**; staff names in two fields |
+| E | 2022–2024 | 518k | today's schema |
+
+The 2010–2021 layers were last edited 2022-06-18 (frozen exports); 2022–2024 are still republished.
+Before mid 2019 a repeat call about the same request adds a row under its number (111k rows in era A,
+28k in B), so there a row is a call.
+
+**Built** (`build_dataset.py`, layer by layer into DuckDB; 2,408,646 rows in 57 s):
+- **Adapters A–D** (`eras.py`). Era A's clock is read as wall clock: read as UTC it put the morning
+  rush at 3–4 AM and moved late calls to the previous day — caught by the first Research answer
+  ("61k requests at 4 AM") and confirmed per layer (2010–16 all wall clock, 2017–19 all UTC). Catalogue
+  lines are not descriptions (dropped). Staff-name fields are never read.
+- **Type crosswalk** (`config/service_crosswalk.csv`, 299 names). Exact names map to themselves; 10
+  aliases; the local model drafted the other 289 in 217 s from each code's catalogue line, departments
+  and samples; then every row was checked by hand — **56 changed**, each with its reason in `note`,
+  e.g. ABANDON VEHICLE → Parking Concern, not Waiver Tow (abandoned cars on the street are filed as
+  Parking Concern today: 609 vs 0); "Utility" → Utilities, not the NSR info type (the samples are
+  downed lines and sinkholes); the 79 old "N…" codes (departments "N-METRO AGENCIES", "NON SERVICE")
+  are info calls. 84.5% of legacy rows map to a type today; 33 names (165k rows, mostly CRM and
+  internal referrals) have none and keep their code. The build fails on a new name with 50+ rows.
+- **Status.** A frozen export's OPEN is stored as NULL (not known), with `status_raw` kept — 71% of
+  Jun–Dec 2019 says OPEN. The map draws those points neutral grey ("status not recorded").
+- **Geocoding** (`address.py`, shared with the agents' address lookup). Era D: 99.6% of rows with an
+  address located (94.6% exact address, the rest the nearest house number on the street); era C: the
+  unlocated third, 34% of its addressed rows. **Held out on 2025:** 91.6% of its numbered addresses are
+  found from the other years, median error 0 m, 90th percentile 0.2 m, 99.7% within 100 m.
+- **`district_now`**: today's lines from the location (majority vote of the 2025–26 records per H3
+  cell); 95.6% agreement on held-out 2025 rows. The map's district filter uses it.
+- **`coverage`** table: per year, the share with close dates, descriptions, a city location, an
+  address location, a recorded district, a crosswalked type, a time of day, info calls, repeat calls.
+- The 10 most-shared points per era were inspected: the 2025 placeholder (313,836 rows, removed);
+  1200 Story Ave (the meatpacking plant behind years of odor complaints, real); street-level points
+  for addresses with no house number (e.g. 657 dead-animal reports on "N HURSTBOURNE PKY") — the city's
+  own geocode, left as is.
+
+**The agents see none of it.** `sources.yaml` marks 2025–26 `agents: true`; the store creates an
+`agent_requests` view over those layers before sealing, and every `World` query reads it. Measured
+unchanged: replay 2025-08-12 backlog **14,970**, hand-off queue **143**, blind 39 of 1,237; live backlog
+**33,253**. The sessions test plants 2020 rows that are OPEN with no close date — exactly what would
+read as "open when the day began" — and checks no prompt, backlog or live queue gets one.
+
+**Research over 17 years.** The schema and rules now carry the eras: close times and backlogs only
+`year >= 2022`; NULL status is not open; `service_name` is today's type, `service_name_raw` the code;
+`district_now` across years; `count(DISTINCT rid)` for requests before mid 2019; hand-off types'
+"0 days" means handed off (a Phase 1 gap: "median 0 days to close a pothole" went unexplained); limit
+years with `year`, never `era`. Golden set: 12 trend questions with reference SQL run straight on the
+Parquet:
+
+| Run | Score | Misses |
+|---|---|---|
+| 1 | 10/12 | "2015 still open" counted NULL status (2,800) — fixed; snow removal: word boundary skipped the "NSNOW" info code (a defensible reading) |
+| 2, 3 | 11/12 | snow removal (same reading) |
+| 4 | 11/12 | 2010–2018 scoped by `era` (adds H1 2019) — fixed |
+| 5 | **12/12** | median answer 3.7 s, max 4.1 s |
+
+**UI.** The timeline spans 2010–2026 by month with a hairline at each change of system, and its
+hover says what that period recorded. Request detail shows the old code and its mapping, "located
+from the address", today's district, "not recorded by that system", and the first call's hour.
+Two trend starter chips. No new hues (grey is the neutral already used for "other").
+
+**Measured:**
+
+| | Before (2025–26) | After (2010–2026) |
+|---|---|---|
+| Rows | 349,492 | 2,408,646 |
+| Store load | not logged | 0.5 s (healthy 2 s after start) |
+| Container memory | 350–490 MB | 1.1 GiB |
+| County map (DuckDB time) | 4 ms | 9 ms (17 ms end to end; street points 83 ms, timeline 19 ms) |
+| Launcher Install, clean (all steps) | 46 s | 299 s (requests step 287 s: fetch 18 layers, then a 57 s build) |
+| Data on disk | ~150 MB | 326 MB |
+
+**Moved to Phase 4:** DuckDB FTS — its only consumer is deep mode's text-search tool; regexp search
+over 2.4M rows answers in under 5 s end to end today.
+
+**For the user's review** (the crosswalk was checked by Claude, not yet by a person): the mappings
+the model was unsure of that were kept as drafted, by rows — CRM (60k, no type today), OPEN REFERRAL
+(26k, none), ROW OBSTR OTHER (18k, none: "DO NOT USE"), TRAFFIC CONCERN (10k, none: speed and
+parking mixed), OVERGROWTH (7k → High Weeds/Grass; today's right-of-way overgrowth splits Streets 154 /
+High Weeds 129), REPORT LITTERER (6k → Litter Issue). All 48 are `confidence` medium/low in the CSV.
+
+**Verification:**
+```
+image: pytest tests/test_metro311_*.py tests/test_wildfire_backend.py  -> 240 passed
+       (new: era A-D adapters from real records, address keys, a multi-era build -- crosswalk,
+        geocode, district_now, coverage, agent layers untouched -- an unlisted code failing the build,
+        old-era rows never reaching the agents, a pre-Phase-3 build still loading, the research rules)
+host:  python -m pytest tests -q  -> 587 passed, 29 skipped;  UI audit PASS;  sync checks current
+launcher: clean Install (18 layers) -> Load Demo -> healthy, 2,408,646 requests, no JS errors
+```
 

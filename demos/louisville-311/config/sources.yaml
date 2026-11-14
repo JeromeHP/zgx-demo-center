@@ -8,9 +8,13 @@
 # Each layer:
 #   era       schema family, mapped to the unified `requests` table by
 #             backend/build/eras.py. Five families, A-E (see that module).
-#   enabled   fetched and built at install. 2025 is the replay year, 2026 the
-#             live backlog the planner works (Phase 2); Phase 3 enables the
-#             rest once eras A-D have adapters.
+#   enabled   fetched and built at install. Every layer is: Research and the
+#             map see 2010-2026.
+#   agents    the layers the triage and planner agents work: 2025 is the
+#             replay year, 2026 the live backlog. Older years are history only
+#             -- their OPEN/CLOSED is an export artefact, not a backlog, and
+#             most have no close dates -- so no agent query ever reads them
+#             (store.py's `agent_requests` view).
 #   min_rows  the install fails below this. The layers are republished weekly
 #             (2026 grows every Sunday), so a row floor is checked, not a hash.
 #   rows      the server's count on the day it was profiled, for reference.
@@ -23,23 +27,23 @@ license: Louisville Metro open data terms, https://louisville-metro-opendata-loj
 profiled: "2026-11-13"
 
 layers:
-  - {name: Louisville_Service_Requests_2010,                          year: 2010, era: A, enabled: false, min_rows: 100000, rows: 106380}
-  - {name: Louisville_311_Service_Requests_2011,                      year: 2011, era: A, enabled: false, min_rows: 100000, rows: 106296}
-  - {name: 311_Service_Requests,                                      year: 2012, era: A, enabled: false, min_rows: 100000, rows: 105503}
-  - {name: Louisville_311_Service_Requests_2013,                      year: 2013, era: A, enabled: false, min_rows: 90000,  rows: 96335}
-  - {name: Louisville_311_Service_Requests_2014,                      year: 2014, era: A, enabled: false, min_rows: 90000,  rows: 94605}
-  - {name: Louisville_311_Service_Requests_2015,                      year: 2015, era: A, enabled: false, min_rows: 100000, rows: 104145}
-  - {name: Louisville_311_Service_Requests_2016,                      year: 2016, era: A, enabled: false, min_rows: 100000, rows: 102039}
-  - {name: Louisville_311_Service_Requests_2017,                      year: 2017, era: A, enabled: false, min_rows: 100000, rows: 102135}
-  - {name: Louisville_311_Service_Requests_2018,                      year: 2018, era: B, enabled: false, min_rows: 120000, rows: 124741}
-  - {name: Louisville_311_Service_Requests_Jan_1st_2019_until_Jun_14_2019, year: 2019, era: B, enabled: false, min_rows: 55000, rows: 56917}
-  - {name: 311_Service_Requests_June_18th_2019_to_December_18th_2019, year: 2019, era: C, enabled: false, min_rows: 90000,  rows: 95786}
-  - {name: Louisville_311_Service_Requests_2020,                      year: 2020, era: D, enabled: false, min_rows: 220000, rows: 229875}
-  - {name: Louisville_Metro_KY_311_Service_Requests_2021,             year: 2021, era: D, enabled: false, min_rows: 210000, rows: 216399}
-  - {name: metro_311_2022,                                            year: 2022, era: E, enabled: false, min_rows: 170000, rows: 175152}
-  - {name: metro_call_311_service_requests_2023,                      year: 2023, era: E, enabled: false, min_rows: 170000, rows: 173246}
+  - {name: Louisville_Service_Requests_2010,                          year: 2010, era: A, enabled: true,  min_rows: 100000, rows: 106380}
+  - {name: Louisville_311_Service_Requests_2011,                      year: 2011, era: A, enabled: true,  min_rows: 100000, rows: 106296}
+  - {name: 311_Service_Requests,                                      year: 2012, era: A, enabled: true,  min_rows: 100000, rows: 105503}
+  - {name: Louisville_311_Service_Requests_2013,                      year: 2013, era: A, enabled: true,  min_rows: 90000,  rows: 96335}
+  - {name: Louisville_311_Service_Requests_2014,                      year: 2014, era: A, enabled: true,  min_rows: 90000,  rows: 94605}
+  - {name: Louisville_311_Service_Requests_2015,                      year: 2015, era: A, enabled: true,  min_rows: 100000, rows: 104145}
+  - {name: Louisville_311_Service_Requests_2016,                      year: 2016, era: A, enabled: true,  min_rows: 100000, rows: 102039}
+  - {name: Louisville_311_Service_Requests_2017,                      year: 2017, era: B, enabled: true,  min_rows: 100000, rows: 102135}
+  - {name: Louisville_311_Service_Requests_2018,                      year: 2018, era: B, enabled: true,  min_rows: 120000, rows: 124741}
+  - {name: Louisville_311_Service_Requests_Jan_1st_2019_until_Jun_14_2019, year: 2019, era: B, enabled: true,  min_rows: 55000, rows: 56917}
+  - {name: 311_Service_Requests_June_18th_2019_to_December_18th_2019, year: 2019, era: C, enabled: true,  min_rows: 90000,  rows: 95786}
+  - {name: Louisville_311_Service_Requests_2020,                      year: 2020, era: D, enabled: true,  min_rows: 220000, rows: 229875}
+  - {name: Louisville_Metro_KY_311_Service_Requests_2021,             year: 2021, era: D, enabled: true,  min_rows: 210000, rows: 216399}
+  - {name: metro_311_2022,                                            year: 2022, era: E, enabled: true,  min_rows: 170000, rows: 175152}
+  - {name: metro_call_311_service_requests_2023,                      year: 2023, era: E, enabled: true,  min_rows: 170000, rows: 173246}
   # Upstream spells it "Requets".
-  - {name: Louisville_Metro_KY_Metro_311_Service_Requets_2024,        year: 2024, era: E, enabled: false, min_rows: 165000, rows: 169600}
-  - {name: metro_311_2025,                                            year: 2025, era: E, enabled: true,  min_rows: 180000, rows: 182489}
+  - {name: Louisville_Metro_KY_Metro_311_Service_Requets_2024,        year: 2024, era: E, enabled: true,  min_rows: 165000, rows: 169600}
+  - {name: metro_311_2025,                                            year: 2025, era: E, enabled: true,  agents: true, min_rows: 180000, rows: 182489}
   # Weekly drop (Sundays): the current open backlog the planner schedules.
-  - {name: metro_311_2026,                                            year: 2026, era: E, enabled: true,  min_rows: 160000, rows: 167003}
+  - {name: metro_311_2026,                                            year: 2026, era: E, enabled: true,  agents: true, min_rows: 160000, rows: 167003}

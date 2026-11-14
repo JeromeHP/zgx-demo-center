@@ -12,6 +12,8 @@ const STARTERS = [
   "Median days to close a graffiti report, by council district",
   "Show recent requests that mention flooding",
   "Which weekdays get the most large-item pickup appointments?",
+  "Which years had the most illegal dumping reports?",
+  "At what hours of the day did requests come in, 2010–2018?",
 ];
 
 let asking = false;

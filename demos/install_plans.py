@@ -617,9 +617,10 @@ INSTALL_PLANS = {
             # Before the data steps: the fetch and the dataset build run inside this image.
             {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
             {"label": "Map glyphs and sprites", "cmd": "cd {dir} && bash scripts/fetch_data.sh assets"},
-            {"label": "Louisville 311 requests (ArcGIS → requests.parquet)",
+            # 18 yearly layers, 2.4M rows: 2.5-4 min to fetch (the server varies), ~1 min to build (2026-11-13).
+            {"label": "Louisville 311 requests 2010–2026 (18 ArcGIS layers → requests.parquet, ~5 min)",
              "cmd": "cd {dir} && bash scripts/fetch_data.sh requests",
-             "heartbeat": {"label": "311 records", "path": "{dir}/data/raw", "total_gb": 0.02}},
+             "heartbeat": {"label": "311 records", "path": "{dir}/data/raw", "total_gb": 0.13}},
             {"label": "Offline Louisville basemap (Protomaps extract, street detail)",
              "cmd": "cd {dir} && bash scripts/fetch_data.sh basemap",
              "heartbeat": {"label": "basemap", "path": "{dir}/data/tiles", "total_gb": 0.035}},

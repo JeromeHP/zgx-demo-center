@@ -400,3 +400,51 @@ def test_agent_client_raises_llmerror_on_a_4xx_and_after_retries():
 
     with pytest.raises(llm.LLMError, match="rejected"):
         asyncio.run(llm.OllamaChat(ledger=None, transport=httpx.MockTransport(reject))([{"role": "user", "content": "x"}]))
+
+
+# -- Phase 3: 2010-2026 ---------------------------------------------------------------
+
+def test_a_pre_phase3_build_still_loads_as_before(store):
+    """The fixture has no district_now/type_mapping columns: an older build keeps
+    working, every layer is an agent layer, and districts are the recorded ones."""
+    r = store.request("SR-TEST-25-000020")
+    assert r["era"] == "E" and r["district_now"] is None and r["type_mapping"] is None
+    s = store.summary()
+    assert s["district_lines"] == "as recorded" and [e["era"] for e in s["eras"]] == ["E"]
+    assert s["agent_layers"] == store.layers
+    assert store.run("SELECT count(*) FROM agent_requests")[1][0][0] == N
+
+
+def test_a_phase3_build_has_coverage_the_agents_view_todays_districts_and_unknown_status(tmp_path):
+    pytest.importorskip("h3")
+    pytest.importorskip("pyarrow")
+    from test_metro311_build import _multi_era
+    (build,) = load("backend.build.build_dataset")
+    cfg, raw, xw = _multi_era(tmp_path)
+    out = tmp_path / "requests.parquet"
+    build.build(cfg, raw, out, crosswalk=xw)
+    s = store_mod.Store(out, agent_layers=["e25"])
+    assert s.run("SELECT era, requests FROM coverage ORDER BY year")[1] == [("A", 5), ("D", 4), ("E", 41)]
+    assert s.run("SELECT DISTINCT layer FROM agent_requests")[1] == [("e25",)]
+    # The district filter spans every year: era D recorded no district, district_now has one.
+    assert s.summary()["district_lines"] == "today"
+    f = store_mod.Filters(districts=[4])
+    assert s.run(f"SELECT count(*) FROM requests WHERE {f.sql(district_col=s.district_col)[0]}", [4])[1][0][0] == 43   # 40 + three located 2020 rows
+    d = s.request("SR-D-3")
+    assert d["era"] == "D" and d["service_name_raw"] == "CRM" and d["type_mapping"] == "no_modern_type"
+    # An old export's OPEN is not an open request: NULL, with what the old system said kept.
+    a = s.request("0")
+    assert a["status"] == "CLOSED" and s.request("SR-D-0")["status"] == "CLOSED"
+    assert s.run("SELECT count(*) FROM requests WHERE era <> 'E' AND status = 'OPEN'")[1][0][0] == 0
+
+
+def test_research_knows_the_eras_and_cannot_reach_the_agents_view(store):
+    system = research.plan_messages("q?", store)[0]["content"]
+    for must in ("Table `coverage`", "year >= 2022", "service_name_raw", "district_now", "requested_hour",
+                 "frozen export", "Jun 15-17"):
+        assert must in system, must
+    summary = research.summary_messages("q?", "SELECT 1", ["a"], [[1]], store)[0]["content"]
+    assert "changed record systems" in summary
+    sqlguard.guard_select("SELECT year, has_closed_date FROM coverage ORDER BY year")
+    with pytest.raises(sqlguard.SQLRejected):
+        sqlguard.guard_select("SELECT * FROM agent_requests")

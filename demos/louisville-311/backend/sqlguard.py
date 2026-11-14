@@ -22,7 +22,7 @@ import sqlglot
 from sqlglot import exp
 
 TABLE = "requests"  # the table map filters (guard_where) are written against
-ALLOWED_TABLES = frozenset({TABLE})
+ALLOWED_TABLES = frozenset({TABLE, "coverage"})   # coverage: which fields each year has (Phase 3)
 MAX_ROWS = 500
 
 # Prefix/name denylist. Defence in depth only: with enable_external_access off
