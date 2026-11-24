@@ -2,8 +2,9 @@
 
 Ported from test_wildfire_backend.py. Runs against a small synthetic Parquet
 built in tmp_path, so it never needs the ArcGIS download or a model. Skips if
-DuckDB/sqlglot are not installed (they are listed in demos/requirements.txt);
-the demo image has both:
+DuckDB, sqlglot or h3 are not installed (all listed in demos/requirements.txt;
+backend.store imports h3, so without the guard a missing h3 was a collection
+error, not a skip); the demo image has all three:
 
     docker run --rm -v "$PWD:/demos" louisville-311-demo:latest sh -c \
       "pip install -q pytest && cd /demos && python -m pytest tests/test_metro311_backend.py -q"
@@ -21,6 +22,7 @@ import pytest
 
 duckdb = pytest.importorskip("duckdb")
 pytest.importorskip("sqlglot")
+pytest.importorskip("h3")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _metro311_import import load  # noqa: E402
