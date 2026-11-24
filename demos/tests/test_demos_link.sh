@@ -6,7 +6,7 @@
 # problems with that. It asserted something it had not checked -- a real
 # directory at ~/demos is the layout make_bundle.sh ships and Case A treats as
 # canonical. And the suggestion is expensive: the per-demo models live inside
-# that tree ({dir}/models -- maritime 11GB, pharmacy 28GB, pii 20GB), so moving
+# that tree ({dir}/models -- pharmacy 28GB, pii 20GB, medical 4GB), so moving
 # it aside orphans up to ~63GB that Phase 6 then re-downloads.
 #
 # Run: bash tests/test_demos_link.sh

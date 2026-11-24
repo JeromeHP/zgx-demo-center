@@ -136,8 +136,8 @@ ensure_demos_link() {
     # as "if it is an old install you no longer need". That framing asserted
     # something it had not checked, and the suggestion can be expensive: the
     # per-demo models live INSIDE this tree ({dir}/models, see install_plans.py
-    # -- maritime 11GB, pharmacy 28GB, pii 20GB, medical 4GB), so moving it
-    # aside orphans up to ~63GB of downloads that Phase 6 then re-fetches.
+    # -- pharmacy 28GB, pii 20GB, medical 4GB), so moving it
+    # aside orphans up to ~52GB of downloads that Phase 6 then re-fetches.
     #
     # A real directory at ~/demos is also a SUPPORTED layout, not a mistake:
     # make_bundle.sh ships a zip that unpacks in $HOME to exactly this, and

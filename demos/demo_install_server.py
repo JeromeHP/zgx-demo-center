@@ -101,7 +101,7 @@ async def demos():
     """The installable demos for THIS machine, in install order.
 
     The launcher's "Install All" hardcoded six ids and silently omitted five --
-    grant, vision, spectrum, pipeline and ballistics -- so pressing it produced
+    grant, vision, spectrum, pipeline and ballistics (now isr) -- so pressing it produced
     a Demo Center where those were never installed, with nothing saying so.
     That list was also blind to hardware, and on an AMD box would have tried the
     NVIDIA-only demos.
@@ -951,10 +951,9 @@ def _detect_versions() -> dict:
 # reboot. This one moves, so it has its own poller.
 #
 # It is served from HERE, on the host, because the browser is what reads it.
-# ballistics, pii, pharmacy and maritime's AMD stack are python:3.12-slim
-# containers with no nvidia-smi, no rocm-smi and no /dev/kfd; maritime's NVIDIA
-# stack is on bridge networking and cannot even reach this port. The browser can
-# always reach both the demo and the launcher, so every awkward case disappears.
+# isr, pii, pharmacy and vehicle are python:3.12-slim containers with no
+# nvidia-smi, no rocm-smi and no /dev/kfd. The browser can always reach both the
+# demo and the launcher, so every awkward case disappears.
 _TELEMETRY_POLLER = None
 
 

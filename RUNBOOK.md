@@ -120,14 +120,13 @@ and back-end ports ride whichever host you open the launcher on.
 | vehicle      | 8097         | /                       | Vehicle Inspection — Ollama mistral-small3.2 |
 | wildfire     | 8098         | /                       | Wildfire History Atlas — Ollama qwen3.6:35b + DuckDB |
 | mission      | 8099         | /                       | Mission Continues — deterministic sim + Ollama qwen3.6:35b advisor |
-| maritime     | 8000         | /                       | shares 8000                            |
 | pharmacy     | 8000         | /                       | shares 8000                            |
 | pii          | 8000         | /app/                   | shares 8000 — PII Redaction Agent, Ollama qwen3.6:35b |
-| ballistics   | 8093         | /                       | NAWSCL Aircraft Classification         |
+| isr          | 8093         | /                       | Multi-Domain ISR Analyst — Ollama qwen2.5vl:7b |
 | medical      | 8090         | /                       | **disabled** — needs Reachy robot      |
 
-> maritime / pharmacy / pii share **:8000** — only one of the three runs at a
-> time; the launcher stops one before starting another on that port.
+> pharmacy / pii share **:8000** — only one of the two runs at a time; the
+> launcher stops one before starting another on that port.
 
 ## Stop / teardown
 
@@ -154,8 +153,8 @@ It keeps the services binding `0.0.0.0` on purpose and filters at the network
 layer instead — the install API's readiness checks probe `127.0.0.1`, so a demo
 bound only to the tailnet IP would read as "never started". It sets ufw to deny
 inbound except loopback, `tailscale0`, and WireGuard's UDP 41641, and adds a
-`DOCKER-USER` rule because **ufw does not filter Docker's published ports** —
-Fed-Navy publishes `8000:8000` and would otherwise stay LAN-visible. That rule is
+`DOCKER-USER` rule because **ufw does not filter Docker's published ports**. No
+demo publishes one today (all use host networking), so it is a guard. That rule is
 re-applied on boot by a small `zgx-docker-lan-block.service`, since dockerd
 flushes the chain on every restart.
 

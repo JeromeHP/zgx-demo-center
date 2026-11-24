@@ -15,11 +15,11 @@
 # =============================================================================
 
 services:
-  ballistics-demo:
+  isr-analyst:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: ballistics-classification-demo
+    container_name: isr-analyst
     # Host network so the container reaches host Ollama at localhost:11434.
     # Serves API + frontend on :8093.
     network_mode: host

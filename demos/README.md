@@ -90,8 +90,8 @@ Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher
 | 8097 | Port-of-Entry Vehicle Inspection | `automotive-vehicle-inspection/` |
 | 8098 | Wildfire History Atlas | `wildfire-atlas/` |
 | 8099 | Mission Continues | `mission-continues/` |
-| 8000 | Maritime, Pharmacy, or PII (one at a time — they share the port by design) | their subdirs |
-| 8093 | NAWSCL Aircraft Classification | `ballistics-containerized-docker/` |
+| 8000 | Pharmacy or PII (one at a time — they share the port by design) | their subdirs |
+| 8093 | Multi-Domain ISR Analyst | `defense-isr/` |
 | 8090 | Robotic Medical Triage | `Robotic-medical-AI-assistant/` |
 
 Both port-8085 and port-8086 services are started by `run_demos.sh` and run in the background. Stop them with `pkill -f "demo_install_server\|http.server"`.
@@ -104,10 +104,9 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 | Spectrum Duel | Native FastAPI + WebSocket + TensorRT + Ollama | 8089 | AI jammer vs. AI radar over a synthetic X-band spectrum. 5-class jam classifier (TensorRT FP16, trained on-device at install), reactive counter-EW agents, llama3.1:70b EW briefs. |
 | AI Vision | Native FastAPI + WebSocket + TensorRT | 8094 | Real-time multi-camera object detection. YOLOv8s FP16 on GB10. LLM alert engine (llama3.1:70b). |
 | Grant Machine | Native FastAPI + SSE + Ollama | 8095 | Agentic grant work in four modes: **Discover** (searches the live federal catalogue for grants matching your uploaded documents), **Explore** (extracts requirements from any uploaded solicitation), **Story** (the built-in NSF 24-584 scenario), **Grade** (scores a proposal you already wrote and cross-checks its figures). Uploaded documents never leave the device; every outbound term is validated and audited. qwen3.6:35b. Optional SearXNG on 8096 for web search. |
-| Maritime Surveillance | Docker, vLLM | 8000 | Aerial-imagery vessel intel via Qwen3-VL 8B FP8. |
 | Clinical Drug Interaction | Docker, Ollama | 8000 | Mixtral-8x7B with RAG over a 302K-record DDI database (ChromaDB). |
 | PII Redaction Agent | Docker, Ollama | 8000 | One agent on qwen3.6:35b (shared with Grant Machine) plus a CPU-side GLiNER2 PII detector (~1.2GB): plans, detects, verifies, pauses for human review; PDF/Word/scanned pages in, redacted file + audit report out. |
-| NAWSCL Aircraft Classification | Docker, Ollama | 8093 | Aircraft classification (manned/unmanned) for range safety via qwen2.5vl:7b. |
+| Multi-Domain ISR Analyst | Docker, Ollama | 8093 | One vision model, four branch profiles (Navy maritime, Air range surveillance, Army ground vehicles, Coast Guard maritime law enforcement). On Auto the model decides whether the image shows a vessel, aircraft or ground vehicle and routes it to a profile, showing its reasoning. qwen2.5vl:7b. Replaces the separate Maritime and NAWSCL demos. |
 | Port-of-Entry Vehicle Inspection | Docker, Ollama | 8097 | A simulated RoRo vessel discharges Stellantis vehicles through a multi-camera portal: 2–4 views per vehicle, triaged live in one call and routed to Cleared / Needs inspection / Hold, with an inspector queue that shows which camera caught the damage, and a CSV report. Mistral Small 3.2 (24B). 20 vehicles in ~2:45 live, plus a labelled 57-vehicle replay. |
 | Wildfire History Atlas | Docker, Ollama + DuckDB | 8098 | 2.3M US wildfires (USFS FPA-FOD, 1992–2020) on an interactive map: H3 hex bins zoomed out, real burned-area circles zoomed in, year-by-year playback. Plain-English questions become DuckDB SQL via qwen3.6:35b; the briefing is written from the query result only. Offline basemap. |
 | Mission Continues | Docker, Ollama | 8099 | Storm-resupply decision demo on an animated town map: close a bridge, compare a detour against dispatching the reserve, set commander's intent, approve. A deterministic simulation owns every route, time and kit count; qwen3.6:35b (registered as `mission-advisor`) picks between the validated plans and explains the trade-off. |
@@ -115,15 +114,15 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 
 ## First-run notes
 
-- The first time you install a Docker-based demo, the launcher will pull the image and download the model weights. Maritime is ~9 GB, Pharmacy ~28 GB, Robotic ~4 GB. Plan accordingly.
+- The first time you install a Docker-based demo, the launcher will pull the image and download the model weights. Pharmacy is ~28 GB, Robotic ~4 GB. Plan accordingly.
 - Model files (`*.gguf`, `*.safetensors`, `*.onnx`, `*.engine`, `*.trt`, `models/` directories) are gitignored. They are not in this repo and never will be — they're downloaded at install time.
 - **The installer pulls the global Ollama models for you.** Ollama itself is installed by `setup-prereqs.sh` (the host-prereq step); then during the install run (Phase 3), `install.sh` pulls `llama3.1:70b` and `nomic-embed-text` automatically — you do not run `ollama pull` by hand. (If you're on the developer path and want them ahead of time, the equivalent manual commands are `ollama pull llama3.1:70b` and `ollama pull nomic-embed-text`.)
 - **Per-demo models are handled by each demo's install.** Container demos download their own weights when the launcher installs them (see sizes above). The `medical-mixtral` (Pharmacy) GGUF is downloaded and **registered automatically** by its install step via `ollama create -f Modelfile` (idempotent — skipped if already registered). The PII Redaction Agent pulls `qwen3.6:35b` from the Ollama library (shared with Grant Machine, skipped if present) and downloads its CPU-side GLiNER2 detector into its own `models/`. The global models, Ollama itself, and the conda env are all automated too — nothing model-related is done by hand.
 
 ## Constraints and known issues
 
-- **Port 8000 is shared.** Maritime, Pharmacy, and PII all listen on 8000. Only one can be running at a time. The launcher is aware of this and will warn if you try to start a second.
-- **GPU memory pressure.** llama3.1:70b alone occupies ~42 GB of unified memory. Before launching a vLLM-based demo (Maritime, Robotic), call `/ollama_release` from the launcher to evict resident Ollama models.
+- **Port 8000 is shared.** Pharmacy and PII both listen on 8000. Only one can be running at a time. The launcher is aware of this and will warn if you try to start a second.
+- **GPU memory pressure.** llama3.1:70b alone occupies ~42 GB of unified memory. Before launching the vLLM-based demo (Robotic), call `/ollama_release` from the launcher to evict resident Ollama models.
 - **INT8 inference is broken on SM 12.1.** The TensorRT calibration scales are silently discarded and the engine falls back to FP16/FP32. Use FP16 baselines only.
 - **TensorRT containers 24.12 and 25.02 fail on GB10.** Use `nvcr.io/nvidia/tensorrt:25.05-py3` for any engine builds. Native engines built with host TRT 10.15.1 are not version-compatible with engines built inside the container — pick one and stick with it per demo.
 
@@ -133,8 +132,8 @@ Curtis Burkhalter authored the original versions of Maritime, Pharmacy, PII, Bal
 
 - Pharmacy: ported from llama-cpp-python (broken on SM 12.1) to Ollama, with a 302K-row DDI ChromaDB
 - PII: ported from llama-cpp-python (broken on SM 12.1) to Ollama; later rebuilt as the PII Redaction Agent: one qwen3.6:35b tool-calling agent with GLiNER2, rules and OCR, policy presets, human review and an audit report, replacing the base-vs-fine-tuned comparison
-- Ballistics: vendored from `Fed-air-ballistics-identification-containerized`, ported to a thin Ollama client (same pattern as Pharmacy and PII)
-- Vehicle Inspection: vendored from `automotive-vehicle-inspection-demo` @ `61f7c46`, ported from in-container vLLM to a thin host-Ollama client (same pattern as Ballistics), port remapped from 8095 (Grant Machine's) to 8097, rebranded from Mercedes-Benz to Stellantis
+- Maritime + Ballistics: Ballistics was vendored from `Fed-air-ballistics-identification-containerized` and ported to a thin Ollama client (same pattern as Pharmacy and PII). Both were later merged into the Multi-Domain ISR Analyst (`defense-isr/`): Ballistics' aircraft report became the Air profile, Maritime's operating areas, threat rules and recommendations became the Navy profile, and Army and Coast Guard profiles were added
+- Vehicle Inspection: vendored from `automotive-vehicle-inspection-demo` @ `61f7c46`, ported from in-container vLLM to a thin host-Ollama client (same pattern as the ISR Analyst), port remapped from 8095 (Grant Machine's) to 8097, rebranded from Mercedes-Benz to Stellantis
 - All Docker demos: dynamic-IP detection so they bind to whichever interface the Nano is currently using
 
 Pipeline Pulse, AI Vision and Spectrum Duel are native (non-Docker) demos developed in this repo. Wildfire History Atlas and Mission Continues are Docker demos developed in this repo; data credits are in `wildfire-atlas/README.md`.

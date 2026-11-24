@@ -49,11 +49,10 @@ multi-vendor, which is why two were not.
 
 | Demo | AMD path | Notes |
 |---|---|---|
-| grant, pii, pharmacy, ballistics, vehicle, wildfire, mission | unchanged | host Ollama over HTTP; no GPU code at all (pii's GLiNER2 detector is CPU torch, same wheel on every profile) |
+| grant, pii, pharmacy, isr, vehicle, wildfire, mission | unchanged | host Ollama over HTTP; no GPU code at all (pii's GLiNER2 detector is CPU torch, same wheel on every profile) |
 | pipeline-pulse | rocm-smi telemetry | presenter narration rewritten at render time |
 | spectrum | numpy tier | `ew_infer.py` already tiered TRT → numpy → heuristic and labels the live tier |
 | vision | ONNX Runtime | same `~/yolov8s.onnx` the `.trt` engine is built from |
-| maritime | host Ollama | `docker-compose.amd.yml`; no vLLM, no GPU in the container |
 | **medical** | **none — out of scope** | nvcr vLLM + `awq_marlin` + CUDA whisper.cpp + a physical robot |
 
 ## Adding a demo

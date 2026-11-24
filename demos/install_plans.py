@@ -28,61 +28,6 @@ every existing consumer ignores them:
 
 # ── Install sequences per demo ─────────────────────────────────────────────
 INSTALL_PLANS = {
-    "maritime": {
-        "name": "Maritime Surveillance Intelligence",
-        "dir": "Fed-Navy-containerized-docker",
-        "steps": [
-            {"label": "Source vendored — no clone needed", "cmd": "echo 'Source vendored in monorepo — skipping upstream clone.'"},
-            {"label": "Downloading model (~9GB — Qwen3-VL-8B FP8)", "cmd": "cd {dir} && bash ./download_models.sh",
-             "heartbeat": {"label": "maritime model", "path": "{dir}/models/Qwen3-VL-8B-Instruct-FP8", "total_gb": 11}},
-            {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
-        ],
-        "launch_cmd": "cd {dir} && bash ./start.sh -d",
-        "port": 8000,
-        "health_url": "http://localhost:8000/api/health",
-        "teardown_strategy": {"type": "docker_compose"},
-        "discovery": {"type": "docker_container", "patterns": ["maritime", "navy"]},
-        # Explicit, because the fallback in /status is actively wrong here: it
-        # checks `any(models_dir.iterdir())`, and the compose bind mount
-        # (./models:/models:ro) makes Docker CREATE an empty models/ directory
-        # on first launch. On AMD -- where the FP8 checkpoint is deliberately
-        # never downloaded -- that empty directory pinned the card at
-        # "Needs Setup" permanently, no matter how many times it was installed.
-        "readiness_check": {
-            "files": [
-                "~/demos/Fed-Navy-containerized-docker/backend/main.py",
-                "~/demos/Fed-Navy-containerized-docker/models/Qwen3-VL-8B-Instruct-FP8",
-            ],
-            # vLLM serves the checkpoint in-container; nothing is pulled into Ollama.
-            "ollama_model": "",
-            "path": "~/demos/Fed-Navy-containerized-docker",
-        },
-        # Runs anywhere. The default stack is nvcr.io/nvidia/vllm serving an
-        # FP8 checkpoint, which is NVIDIA-only twice over (NGC image, and no
-        # FP8 path on gfx1151). On other profiles start.sh selects
-        # docker-compose.amd.yml, which builds a slim multi-arch image and
-        # points backend/main.py at host Ollama -- it already speaks plain
-        # OpenAI-compatible /chat/completions, so no application code changes
-        # and nothing in the container needs a GPU.
-        "profiles": {
-            "amd-rocm": {"steps": [
-                {"label": "Source vendored — no clone needed", "cmd": "echo 'Source vendored in monorepo — skipping upstream clone.'"},
-                # No FP8 download: that checkpoint cannot be served on ROCm.
-                {"label": "Pulling vision model (~6GB — qwen2.5vl:7b, shared with the ballistics demo)",
-                 "cmd": "ollama pull qwen2.5vl:7b"},
-                {"label": "Building Docker container (slim image, external endpoint)",
-                 "cmd": "cd {dir} && docker compose -f docker-compose.yml -f docker-compose.amd.yml build"},
-            ],
-            # No FP8 checkpoint on this path -- the vision model lives in host
-            # Ollama instead, so that is what readiness must actually check.
-            "readiness_check": {
-                "files": ["~/demos/Fed-Navy-containerized-docker/backend/main.py"],
-                "ollama_model": "qwen2.5vl:7b",
-                "path": "~/demos/Fed-Navy-containerized-docker",
-            },
-            },
-        },
-    },
     "medical": {
         "name": "Robotic Medical Triage Voice Agent",
         "dir": "Robotic-medical-AI-assistant",
@@ -155,9 +100,12 @@ INSTALL_PLANS = {
             "path": "~/demos/pii-demo-containerized-docker",
         },
     },
-    "ballistics": {
-        "name": "NAWSCL Aircraft Classification",
-        "dir": "ballistics-containerized-docker",
+    "isr": {
+        "name": "Multi-Domain ISR Analyst",
+        "dir": "defense-isr",
+        # Replaces two demos: Maritime (vLLM + Qwen3-VL-8B FP8 on :8000, a 3-5 min
+        # cold start) and NAWSCL aircraft classification (this thin Ollama
+        # client). One vision model, four branch profiles, auto-routing.
         "steps": [
             {"label": "Pulling vision model (~6GB — qwen2.5vl:7b)", "cmd": "ollama pull qwen2.5vl:7b"},
             {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
@@ -167,7 +115,12 @@ INSTALL_PLANS = {
         "port_path": "/",
         "health_url": "http://localhost:8093/api/health",
         "teardown_strategy": {"type": "docker_compose"},
-        "discovery": {"type": "docker_container", "patterns": ["ballistics"]},
+        "discovery": {"type": "docker_container", "patterns": ["isr-analyst"]},
+        "readiness_check": {
+            "files": ["~/demos/defense-isr/backend/main.py"],
+            "ollama_model": "qwen2.5vl:7b",
+            "path": "~/demos/defense-isr",
+        },
     },
     "spectrum": {
         "name": "Spectrum Duel — AI Electronic Warfare",

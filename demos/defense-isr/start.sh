@@ -9,9 +9,9 @@ set -e
 # ── Pre-flight checks ───────────────────────────────────────────────────────
 
 # Remove existing container if present
-if docker ps -a --format '{{.Names}}' | grep -q "^ballistics-classification-demo$"; then
+if docker ps -a --format '{{.Names}}' | grep -q "^isr-analyst$"; then
     echo "Removing existing container..."
-    docker rm -f ballistics-classification-demo
+    docker rm -f isr-analyst
 fi
 
 # Check Docker is running

@@ -304,7 +304,7 @@ def phase_preflight(flags: Flags) -> None:
             log_check("ROCm device access OK (/dev/kfd, /dev/dri, render+video groups)")
 
     else:
-        # Not a failure. The Ollama-backed demos (ballistics, pii, pharmacy,
+        # Not a failure. The Ollama-backed demos (isr, pii, pharmacy,
         # grant) still install and run;
         # only the accelerator-bound demos are unavailable. Saying so beats
         # refusing to install anything, which is what used to happen.
@@ -877,7 +877,7 @@ def phase_start_servers(flags: Flags) -> None:
 # Ollama over HTTP), so it goes last and its position is not load-bearing.
 # Every step is install-if-missing, so on a provisioned box these stream skips
 # and finish fast.
-WEB_INSTALL_IDS = ["maritime", "pharmacy", "pii", "ballistics", "medical", "vision", "spectrum", "pipeline", "grant", "vehicle", "wildfire", "mission"]
+WEB_INSTALL_IDS = ["pharmacy", "pii", "isr", "medical", "vision", "spectrum", "pipeline", "grant", "vehicle", "wildfire", "mission"]
 
 # ORDER IS LOAD-BEARING and must survive any profile filtering: "vision"
 # pip-installs tensorrt-cu13 into the shared zgx env, which "spectrum" and
@@ -889,8 +889,8 @@ def _installable_demos(flags) -> tuple[list, list]:
     """Split the demo list into what this box can install and what it cannot.
 
     A demo whose accelerator requirement is unmet is SKIPPED with a reason
-    rather than attempted and failed: on an AMD box the maritime and medical
-    demos pull nvcr.io NVIDIA containers that will not run, and reporting that
+    rather than attempted and failed: on an AMD box the medical
+    demo pulls nvcr.io NVIDIA containers that will not run, and reporting that
     as an install failure buries the ones that did work.
     """
     import install_plans

@@ -11,8 +11,8 @@ product on a stand.
 One element, anywhere in `<body>`:
 
 ```html
-<div id="zgx-chrome" data-title="NAWSCL Aircraft Classification"
-     data-subtitle="Defense / Navy"></div>
+<div id="zgx-chrome" data-title="Multi-Domain ISR Analyst"
+     data-subtitle="Defense / Multi-Domain ISR"></div>
 ```
 
 then the injected `<script>` block (added by `scripts/sync_ui.sh`) does the rest.
@@ -35,10 +35,9 @@ is the one rule it will not bend.
 ## Why the widget runs in the browser
 
 The hardware meters are fetched from the host's port 8086, by the browser, not by
-the demo's backend. That is deliberate: ballistics, pii, pharmacy and maritime's
-AMD stack are `python:3.12-slim` containers with no `nvidia-smi`, no `rocm-smi`
-and no `/dev/kfd` — they cannot read GPU telemetry at all, and maritime's NVIDIA
-stack is on bridge networking so it cannot even reach the host. The browser can
+the demo's backend. That is deliberate: isr, pii, pharmacy and vehicle are
+`python:3.12-slim` containers with no `nvidia-smi`, no `rocm-smi` and no
+`/dev/kfd` — they cannot read GPU telemetry at all. The browser can
 always reach both, so the awkward cases disappear.
 
 ## The logo

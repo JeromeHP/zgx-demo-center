@@ -63,8 +63,8 @@ fi
 #    ledger was modelled on, and on ballistics, which records in its client
 #    rather than its route module. Both were correct code. What matters is
 #    whether the numbers reach the chrome.
-LLM_DEMOS="ballistics-containerized-docker pii-demo-containerized-docker \
-healthcare-pharmacy-containerized-docker Fed-Navy-containerized-docker \
+LLM_DEMOS="defense-isr pii-demo-containerized-docker \
+healthcare-pharmacy-containerized-docker \
 ai-vision ew-spectrum-duel pipeline-pulse grant-machine \
 automotive-vehicle-inspection wildfire-atlas mission-continues"
 missing=""
@@ -89,7 +89,7 @@ fi
 #    `uvicorn backend.main:app` (which puts /app on sys.path, not /app/backend)
 #    while working fine under `python3 backend/main.py`. Neither said why.
 CONTAINERISED="pii-demo-containerized-docker healthcare-pharmacy-containerized-docker \
-ballistics-containerized-docker Fed-Navy-containerized-docker \
+defense-isr \
 automotive-vehicle-inspection wildfire-atlas mission-continues"
 prob=""
 for d in $CONTAINERISED; do
