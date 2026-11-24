@@ -35,7 +35,7 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5vl:7b")
 TIMEOUT = 120.0
 
 
-async def generate(prompt: str, image_b64: str | None = None) -> dict:
+async def generate(prompt: str, image_b64: str | None = None, options: dict | None = None) -> dict:
     """
     Send a prompt (and optional base64-encoded image) to Ollama.
     Returns the full Ollama response dict so callers can access token counts.
@@ -52,10 +52,11 @@ async def generate(prompt: str, image_b64: str | None = None) -> dict:
     }
     if image_b64:
         payload["images"] = [image_b64]
+    if options:
+        payload["options"] = options
 
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-        resp = client.post(f"{OLLAMA_HOST}/api/generate", json=payload)
-        resp = await resp
+        resp = await client.post(f"{OLLAMA_HOST}/api/generate", json=payload)
         resp.raise_for_status()
         data = resp.json()
         LEDGER.record(data, fallback_text=data.get("response", ""))

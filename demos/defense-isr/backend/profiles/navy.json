@@ -1,0 +1,332 @@
+{
+  "id": "navy",
+  "branch": "U.S. Navy",
+  "short": "Navy",
+  "name": "Maritime Surface Surveillance",
+  "domain": "maritime",
+  "summary": "Surface-contact report: vessel class, activity, nationality and a fleet threat assessment.",
+  "mission": "You are an imagery analyst supporting U.S. Navy maritime domain awareness. You classify surface contacts from aerial and surface imagery and assess them for the fleet.",
+  "area_label": "Operating area",
+  "report_prefix": "MARI",
+  "banner": "UNCLASSIFIED // FOR DEMONSTRATION PURPOSES ONLY",
+  "areas": [
+    {
+      "id": "western_pacific",
+      "name": "Western Pacific",
+      "designation": "7th Fleet AOR",
+      "lat_range": [
+        15.0,
+        35.0
+      ],
+      "lon_range": [
+        120.0,
+        145.0
+      ],
+      "landmarks": [
+        "Philippine Sea",
+        "East China Sea",
+        "Taiwan Strait"
+      ]
+    },
+    {
+      "id": "south_china_sea",
+      "name": "South China Sea",
+      "designation": "7th Fleet AOR",
+      "lat_range": [
+        5.0,
+        22.0
+      ],
+      "lon_range": [
+        105.0,
+        120.0
+      ],
+      "landmarks": [
+        "Spratly Islands",
+        "Paracel Islands",
+        "Gulf of Tonkin"
+      ]
+    },
+    {
+      "id": "arabian_gulf",
+      "name": "Arabian Gulf",
+      "designation": "5th Fleet AOR",
+      "lat_range": [
+        24.0,
+        30.0
+      ],
+      "lon_range": [
+        48.0,
+        56.0
+      ],
+      "landmarks": [
+        "Strait of Hormuz",
+        "Gulf of Oman",
+        "Bahrain"
+      ]
+    },
+    {
+      "id": "gulf_of_aden",
+      "name": "Gulf of Aden",
+      "designation": "5th Fleet AOR",
+      "lat_range": [
+        11.0,
+        15.0
+      ],
+      "lon_range": [
+        43.0,
+        51.0
+      ],
+      "landmarks": [
+        "Bab el-Mandeb Strait",
+        "Socotra Island",
+        "Djibouti"
+      ]
+    },
+    {
+      "id": "eastern_mediterranean",
+      "name": "Eastern Mediterranean",
+      "designation": "6th Fleet AOR",
+      "lat_range": [
+        32.0,
+        37.0
+      ],
+      "lon_range": [
+        28.0,
+        36.0
+      ],
+      "landmarks": [
+        "Cyprus",
+        "Crete",
+        "Suez Canal approaches"
+      ]
+    },
+    {
+      "id": "north_atlantic",
+      "name": "North Atlantic",
+      "designation": "2nd Fleet AOR",
+      "lat_range": [
+        35.0,
+        60.0
+      ],
+      "lon_range": [
+        -45.0,
+        -10.0
+      ],
+      "landmarks": [
+        "GIUK Gap",
+        "Azores",
+        "Bay of Biscay"
+      ]
+    },
+    {
+      "id": "southern_california",
+      "name": "Southern California (training)",
+      "designation": "3rd Fleet — SOCAL range",
+      "lat_range": [
+        32.5,
+        34.0
+      ],
+      "lon_range": [
+        -120.0,
+        -117.5
+      ],
+      "landmarks": [
+        "San Diego",
+        "Point Loma",
+        "San Clemente Island"
+      ]
+    }
+  ],
+  "known_platforms": {
+    "U.S. carriers and amphibious": [
+      "Nimitz-class aircraft carrier",
+      "Gerald R. Ford-class aircraft carrier",
+      "America-class amphibious assault ship",
+      "Wasp-class amphibious assault ship",
+      "San Antonio-class amphibious transport dock"
+    ],
+    "U.S. surface combatants": [
+      "Arleigh Burke-class destroyer",
+      "Ticonderoga-class cruiser",
+      "Littoral combat ship (Freedom or Independence class)"
+    ],
+    "Logistics": [
+      "Henry J. Kaiser-class replenishment oiler",
+      "Lewis and Clark-class dry cargo ship"
+    ],
+    "Commercial and other": [
+      "container ship",
+      "oil tanker",
+      "bulk carrier",
+      "fishing vessel",
+      "passenger or cruise ship",
+      "foreign surface combatant (class undetermined)"
+    ]
+  },
+  "fields": [
+    {
+      "key": "VESSEL_TYPE",
+      "label": "Vessel type",
+      "ask": "the kind of vessel, in a few words"
+    },
+    {
+      "key": "NATIONALITY",
+      "label": "Nationality indicators",
+      "ask": "any flag, hull number or markings you can read that show nationality, or NOT VISIBLE"
+    },
+    {
+      "key": "DECK",
+      "label": "Deck and armament",
+      "ask": "one sentence on what you can see on deck"
+    },
+    {
+      "key": "ACTIVITY",
+      "label": "Activity",
+      "ask": "one sentence: is it underway, anchored or moored, and what is it doing"
+    },
+    {
+      "key": "SIZE",
+      "label": "Size",
+      "ask": "small, medium or large"
+    },
+    {
+      "key": "HEADING",
+      "label": "Heading",
+      "ask": "its direction of travel if the wake or bow shows it, otherwise NOT VISIBLE"
+    }
+  ],
+  "threat_label": "Threat level",
+  "threat_levels": [
+    "NONE",
+    "LOW",
+    "MEDIUM",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "threat_guidance": "NONE for U.S. or allied vessels and routine commercial traffic; LOW for vessels to keep an eye on; MEDIUM for foreign government vessels; HIGH for foreign combatants; CRITICAL only for a submarine or weapons in use.",
+  "threat_rules": [
+    {
+      "keywords": [
+        "u.s. navy",
+        "us navy",
+        "uss ",
+        "united states",
+        "american flag",
+        "allied",
+        "friendly",
+        "arleigh burke",
+        "ticonderoga",
+        "nimitz",
+        "gerald r. ford",
+        "ford-class",
+        "america-class",
+        "wasp-class",
+        "san antonio",
+        "littoral combat",
+        "henry j. kaiser",
+        "lewis and clark",
+        "u.s."
+      ],
+      "level": "NONE",
+      "category": "FRIENDLY / ALLIED"
+    },
+    {
+      "keywords": [
+        "submarine",
+        "periscope"
+      ],
+      "level": "CRITICAL",
+      "category": "MILITARY - SUBSURFACE"
+    },
+    {
+      "keywords": [
+        "warship",
+        "destroyer",
+        "frigate",
+        "cruiser",
+        "corvette",
+        "aircraft carrier",
+        "military",
+        "navy",
+        "missile"
+      ],
+      "level": "HIGH",
+      "category": "MILITARY - SURFACE WARFARE"
+    },
+    {
+      "keywords": [
+        "patrol",
+        "coast guard",
+        "cutter"
+      ],
+      "level": "MEDIUM",
+      "category": "GOVERNMENT - LAW ENFORCEMENT"
+    },
+    {
+      "keywords": [
+        "tanker",
+        "oil",
+        "petroleum"
+      ],
+      "level": "LOW",
+      "category": "COMMERCIAL - BULK / TANKER"
+    },
+    {
+      "keywords": [
+        "fishing",
+        "trawler"
+      ],
+      "level": "LOW",
+      "category": "COMMERCIAL - FISHING"
+    },
+    {
+      "keywords": [
+        "cargo",
+        "container",
+        "freight",
+        "merchant",
+        "commercial"
+      ],
+      "level": "NONE",
+      "category": "COMMERCIAL - MERCHANT"
+    },
+    {
+      "keywords": [
+        "cruise",
+        "passenger",
+        "ferry"
+      ],
+      "level": "NONE",
+      "category": "COMMERCIAL - PASSENGER"
+    }
+  ],
+  "threat_default": {
+    "level": "LOW",
+    "category": "UNCLASSIFIED CONTACT"
+  },
+  "recommendations": {
+    "CRITICAL": [
+      "Alert fleet command immediately and request additional ISR assets",
+      "Initiate continuous tracking and maintain a safe standoff"
+    ],
+    "HIGH": [
+      "Alert regional command and raise surveillance priority",
+      "Attempt visual identification of hull number and flag state",
+      "Monitor for weapons-system activation or hostile manoeuvring"
+    ],
+    "MEDIUM": [
+      "Increase monitoring frequency and log all activity",
+      "Coordinate with allied assets for corroborating intelligence"
+    ],
+    "LOW": [
+      "Continue monitoring at routine priority"
+    ],
+    "NONE": [
+      "Continue routine monitoring"
+    ]
+  },
+  "standing_recommendations": [
+    "Cross-reference with AIS and maritime tracking data",
+    "Verify vessel registry and flag state"
+  ]
+}

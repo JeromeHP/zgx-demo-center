@@ -1,251 +1,220 @@
 """
-NAWSCL Range Surveillance — Aircraft Classification
-Slim backend: FastAPI → Ollama (host) → qwen2.5vl or compatible VL model
+Multi-Domain ISR Analyst
+FastAPI → host Ollama → qwen2.5vl:7b (or any vision model via OLLAMA_MODEL)
 
-Drops: vLLM server process, Qwen3-VL-FP8 weight mount, NVIDIA base image
-Keeps: all API endpoints, token counter display, structured report format
+One image, four branch profiles (Navy, Air range, Army, Coast Guard). On Auto
+the model first names the domain -- vessel, aircraft, ground vehicle, or none
+of those -- and the server routes the image to that domain's profile; the
+routing and its reason are part of the report. Replaces two demos: Maritime
+(vLLM + Qwen3-VL on :8000) and NAWSCL aircraft classification (this backend's
+ancestor).
+
+Profiles are data: backend/profiles/*.json, loaded by backend/profiles.py.
+Prompting and parsing: backend/analysis.py.
 """
+
+from __future__ import annotations
 
 import base64
 import io
+import json
 import os
-import random
-import uuid
-from datetime import datetime
+import time
+from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-import pillow_avif  # noqa: F401 — registers AVIF decode support with Pillow
+try:  # registers AVIF decode support with Pillow; installed in the image
+    import pillow_avif  # noqa: F401
+except ImportError:  # pragma: no cover - host test env; AVIF uploads then 400
+    pass
 from PIL import Image, UnidentifiedImageError
 
-# Shared Ollama adapter — same file across all slim demos
-from backend.ollama_client import generate, health as ollama_health
+from backend import analysis
+from backend import ollama_client
+from backend.profiles import DOMAIN_DEFAULT, ORDER, load_all, public
 
-app = FastAPI(title="NAWSCL Aircraft Classification — Slim")
+APP_DIR = Path(__file__).resolve().parents[1]
+FRONTEND = APP_DIR / "frontend"
+SAMPLES = APP_DIR / "sample-images"
+MAX_UPLOAD = 20 * 1024 * 1024
+MAX_EDGE = 1024  # qwen2.5vl tiles large images into many tokens; 1024 px is plenty
 
-# ── Static frontend ──────────────────────────────────────────────────────────
-app.mount("/static", StaticFiles(directory="frontend"), name="static")
+PROFILES = load_all()
+
+app = FastAPI(title="Multi-Domain ISR Analyst")
+app.mount("/static", StaticFiles(directory=str(FRONTEND)), name="static")
+if SAMPLES.is_dir():
+    app.mount("/samples", StaticFiles(directory=str(SAMPLES)), name="samples")
 
 
-def _normalize_image_to_jpeg_b64(image_bytes: bytes) -> str:
-    """
-    Uploads can be in any format the browser's file picker allows - including
-    ones Ollama's own image decoder rejects outright (AVIF and HEIC from
-    phone cameras being the most likely at a live demo; found this exact
-    failure via a sample image in the sibling navy demo mislabeled .png that
-    was actually AVIF). Normalizing to JPEG server-side means the model
-    always gets something it can decode instead of surfacing a 502.
-    """
+def _load_samples() -> list[dict]:
+    path = SAMPLES / "samples.json"
+    if not path.is_file():
+        return []
+    return json.loads(path.read_text(encoding="utf-8"))["samples"]
+
+
+def normalize_image(image_bytes: bytes) -> str:
+    """Any format the browser allows (AVIF and HEIC included -- Ollama's own
+    decoder rejects them) → RGB JPEG, long edge capped, base64."""
     try:
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     except UnidentifiedImageError:
         raise HTTPException(status_code=400, detail="Unrecognized image format — try a JPEG or PNG")
+    if max(img.size) > MAX_EDGE:
+        img.thumbnail((MAX_EDGE, MAX_EDGE), Image.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=90)
-    return base64.b64encode(buf.getvalue()).decode("utf-8")
+    return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 @app.get("/")
 async def root():
-    return FileResponse("frontend/index.html")
+    return FileResponse(str(FRONTEND / "index.html"))
 
 
-# ── Health ───────────────────────────────────────────────────────────────────
 @app.get("/api/metrics")
 async def api_metrics():
-    """Session token totals for the shared chrome.
-
-    The counts are recorded inside ollama_client, so this module only exposes
-    them. Caught by scripts/audit_ui_standard.sh: the client was counting and
-    nothing was serving the result, so the chrome's token panel stayed hidden.
-    """
-    try:
-        from ollama_client import LEDGER
-    except ImportError:
-        from backend.ollama_client import LEDGER
-    return LEDGER.snapshot()
+    """Session token totals for the shared chrome (recorded in ollama_client)."""
+    return ollama_client.LEDGER.snapshot()
 
 
 @app.get("/api/health")
 async def health():
-    ollama_status = await ollama_health()
+    status = await ollama_client.health()
     return {
-        "status":      "ok" if ollama_status["ollama_reachable"] else "degraded",
-        "backend":     "ollama-slim",
-        # frontend/index.html's status dot checks vllm_server === 'ready' —
-        # a holdover field name from the original (pre-Ollama) backend.
-        "vllm_server": "ready" if ollama_status.get("model_loaded") else "loading",
-        **ollama_status,
+        "service": "isr-analyst",
+        "status": "ok" if status["ollama_reachable"] else "degraded",
+        "backend": "ollama",
+        "profiles": ORDER,
+        **status,
     }
 
 
-# ── Range areas metadata ─────────────────────────────────────────────────────
-RANGES = {
-    "baker_range":     {"designation": "R-2508N", "landmarks": "Echo Range, George Range, Superior Valley"},
-    "charlie_range":   {"designation": "R-2508S", "landmarks": "Mojave B Range, Randsburg Wash, Searles Valley"},
-    "coso_complex":    {"designation": "—",       "landmarks": "Coso Hot Springs, Darwin Plateau, Haiwee Reservoir"},
-    "armitage":        {"designation": "NAF China Lake", "landmarks": "Main Runway 21/03, Ridgecrest"},
-    "superior_valley": {"designation": "—",       "landmarks": "Panamint Valley, Trona Pinnacles, Searles Lake"},
-    "north_range":     {"designation": "R-2502",  "landmarks": "Owens Valley, Darwin Hills, Centennial Flat"},
-}
+@app.get("/api/profiles")
+async def get_profiles():
+    return {"order": ORDER, "domain_default": DOMAIN_DEFAULT,
+            "profiles": [public(PROFILES[p]) for p in ORDER]}
 
 
-@app.get("/api/ranges")
-async def get_ranges():
-    return {"ranges": RANGES}
+@app.get("/api/samples")
+async def get_samples():
+    return {"samples": _load_samples()}
 
 
-# ── Known platforms ──────────────────────────────────────────────────────────
-KNOWN_PLATFORMS = {
-    "manned": ["F/A-18E/F Super Hornet", "F-35C Lightning II", "EA-18G Growler", "AV-8B Harrier"],
-    "unmanned": ["MQ-1 Predator", "MQ-8 Fire Scout", "MQ-9 Reaper", "MQ-25 Stingray", "BQM-74 Chukar"],
-}
-
-# Approximate real-world center points near NAWSCL China Lake, for flavor —
-# synthetic demo data only, not derived from the image.
-RANGE_CENTERS = {
-    "baker_range":     (35.62, -117.68),
-    "charlie_range":   (35.30, -117.55),
-    "coso_complex":    (36.03, -117.75),
-    "armitage":        (35.68, -117.69),
-    "superior_valley": (35.55, -117.35),
-    "north_range":     (36.20, -117.75),
-}
+async def _call(prompt: str, image_b64: str, usage: dict) -> str:
+    t0 = time.monotonic()
+    result = await ollama_client.generate(prompt, image_b64=image_b64, options={"temperature": 0})
+    usage["calls"] += 1
+    usage["prompt_tokens"] += result.get("prompt_eval_count", 0) or 0
+    usage["completion_tokens"] += result.get("eval_count", 0) or 0
+    usage["latency_ms"] += int((time.monotonic() - t0) * 1000)
+    usage["model"] = result.get("model") or ollama_client.OLLAMA_MODEL
+    return result.get("response", "") or ""
 
 
-def _dms(deg: float, is_lat: bool) -> str:
-    hemi = ("N" if deg >= 0 else "S") if is_lat else ("E" if deg >= 0 else "W")
-    deg = abs(deg)
-    d = int(deg)
-    m_full = (deg - d) * 60
-    m = int(m_full)
-    s = (m_full - m) * 60
-    return f"{d}°{m}'{s:.1f}\"{hemi}"
-
-
-def _synthetic_location(range_area: str) -> dict:
-    """
-    frontend/index.html's "Position Data [Synthetic]" section reads
-    report.location.* — the field was missing entirely before, which threw
-    inside displayReport() on every single request (caught by the same
-    handler that shows "Failed to classify aircraft").
-    """
-    lat0, lon0 = RANGE_CENTERS.get(range_area, RANGE_CENTERS["baker_range"])
-    lat = lat0 + random.uniform(-0.05, 0.05)
-    lon = lon0 + random.uniform(-0.05, 0.05)
-    return {
-        "coordinates_dms":     f"{_dms(lat, True)} {_dms(lon, False)}",
-        "coordinates_decimal": {"lat": round(lat, 4), "lon": round(lon, 4)},
-        "grid_reference":      f"{random.randint(10, 59)}S{random.randint(10000, 99999)}{random.randint(10000, 99999)}",
-        "relative_position":   f"{random.randint(2, 18)} NM {random.choice(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])} of range center",
-        "range_area":          RANGES.get(range_area, RANGES["baker_range"])["designation"],
-        "altitude_ft":         random.randint(500, 35000),
-    }
-
-
-# ── Primary analysis endpoint ─────────────────────────────────────────────────
 @app.post("/api/analyze")
 async def analyze(
-    image: UploadFile = File(...),
-    range_area: str = Form("baker_range"),
+    image: UploadFile | None = File(None),
+    sample_id: str = Form(""),
+    profile: str = Form("auto"),
+    area: str = Form(""),
     custom_instructions: str = Form(""),
 ):
-    # Read and encode image
-    image_bytes = await image.read()
-    image_b64 = _normalize_image_to_jpeg_b64(image_bytes)
+    # ── the image: an upload, or one of the bundled samples ──
+    if image is not None and image.filename:
+        data = await image.read()
+        if len(data) > MAX_UPLOAD:
+            raise HTTPException(status_code=400, detail="Image too large (max 20 MB)")
+        source = {"kind": "upload", "name": image.filename}
+    elif sample_id:
+        sample = next((s for s in _load_samples() if s["id"] == sample_id), None)
+        if sample is None:
+            raise HTTPException(status_code=404, detail=f"Unknown sample {sample_id!r}")
+        data = (SAMPLES / sample["file"]).read_bytes()
+        source = {"kind": "sample", "name": sample["title"], "id": sample_id}
+    else:
+        raise HTTPException(status_code=400, detail="Send an image or a sample_id")
 
-    range_info = RANGES.get(range_area, RANGES["baker_range"])
+    if profile != "auto" and profile not in PROFILES:
+        raise HTTPException(status_code=400, detail=f"Unknown profile {profile!r}")
 
-    manned_list   = ", ".join(KNOWN_PLATFORMS["manned"])
-    unmanned_list = ", ".join(KNOWN_PLATFORMS["unmanned"])
-
-    prompt = f"""You are an AI system supporting range surveillance operations at Naval Air Weapons Station China Lake (NAWSCL).
-Analyze the aircraft in this image and produce a structured report.
-
-RANGE AREA: {range_area.replace('_', ' ').title()} ({range_info['designation']})
-KEY LANDMARKS: {range_info['landmarks']}
-{f'ADDITIONAL INSTRUCTIONS: {custom_instructions}' if custom_instructions else ''}
-
-KNOWN MANNED PLATFORMS: {manned_list}
-KNOWN UNMANNED PLATFORMS: {unmanned_list}
-
-Respond ONLY with this exact structure:
-
-CLASSIFICATION: [MANNED or UNMANNED]
-PLATFORM: [specific aircraft designation, or UNKNOWN]
-PLATFORM CATEGORY: [e.g., UNMANNED - ISR/STRIKE UAS]
-
-PHYSICAL CHARACTERISTICS:
-[2-3 sentences describing visible airframe features]
-
-FLIGHT STATUS:
-[Altitude estimate, flight profile, heading if determinable]
-
-MISSION PROFILE ASSESSMENT:
-[Likely mission based on platform type and observable configuration]
-
-PAYLOAD IDENTIFICATION:
-[Visible stores, sensors, or pods; note if not determinable]
-
-CONFIDENCE LEVEL: [HIGH / MEDIUM / LOW]
-CONFIDENCE RATIONALE: [One sentence explaining confidence rating]
-
-RANGE SAFETY RECOMMENDATIONS:
-[1-2 actionable recommendations for range safety personnel]
-
-CLASSIFICATION BANNER: UNCLASSIFIED // FOR DEMONSTRATION PURPOSES ONLY // NAWSCL CHINA LAKE"""
+    image_b64 = normalize_image(data)
+    usage = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "latency_ms": 0, "model": None}
 
     try:
-        result = await generate(prompt, image_b64=image_b64)
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Ollama inference error: {str(e)}")
+        # ── 1. route ──
+        if profile == "auto":
+            raw_route = await _call(analysis.ROUTE_PROMPT, image_b64, usage)
+            route = analysis.parse_route(raw_route)
+            route.update(mode="auto", raw=raw_route)
+            if route["domain"] in (None, "none"):
+                return JSONResponse(_no_platform_report(route, source, usage))
+            route["profile"] = DOMAIN_DEFAULT[route["domain"]]
+        else:
+            route = {"mode": "manual", "domain": PROFILES[profile]["domain"], "reason": "",
+                     "parsed": True, "profile": profile, "raw": ""}
 
-    response_text = result.get("response", "")
+        prof = PROFILES[route["profile"]]
+        # An area id from another profile (the UI's last pick before Auto
+        # re-routed) falls back to this profile's first area.
+        the_area = analysis.area_of(prof, area)
 
-    # Parse MANNED/UNMANNED from response
-    classification = "UNKNOWN"
-    if "CLASSIFICATION: MANNED" in response_text.upper():
-        classification = "MANNED"
-    elif "CLASSIFICATION: UNMANNED" in response_text.upper():
-        classification = "UNMANNED"
+        # ── 2. report ──
+        raw = await _call(analysis.build_prompt(prof, the_area, custom_instructions), image_b64, usage)
+    except HTTPException:
+        raise
+    except Exception as e:  # Ollama down, model missing, timeout
+        raise HTTPException(status_code=502, detail=f"Ollama inference error: {e}")
 
-    # Extract platform line
-    platform_match = "UNKNOWN"
-    for line in response_text.splitlines():
-        if line.strip().upper().startswith("PLATFORM:") and "CATEGORY" not in line.upper():
-            platform_match = line.split(":", 1)[-1].strip()
-            break
-
-    platform_category = "UNKNOWN"
-    for line in response_text.splitlines():
-        if line.strip().upper().startswith("PLATFORM CATEGORY:"):
-            platform_category = line.split(":", 1)[-1].strip()
-            break
-
-    classification_banner = "UNCLASSIFIED // FOR DEMONSTRATION PURPOSES ONLY // NAWSCL CHINA LAKE"
-    for line in response_text.splitlines():
-        if line.strip().upper().startswith("CLASSIFICATION BANNER:"):
-            classification_banner = line.split(":", 1)[-1].strip()
-            break
-
-    # Token counts — Ollama returns these natively
-    token_usage = {
-        "prompt_tokens":     result.get("prompt_eval_count", 0),
-        "completion_tokens": result.get("eval_count", 0),
-        "total_tokens":      result.get("prompt_eval_count", 0) + result.get("eval_count", 0),
-    }
-
+    parsed = analysis.strip_parroted(prof, analysis.parse_fields(raw, analysis.report_keys(prof)))
+    threat = analysis.decide_threat(prof, parsed)
     return JSONResponse({
-        "report_id":          f"RANGE-{datetime.utcnow().strftime('%Y%m%d')}-{str(uuid.uuid4())[:4].upper()}",
-        "capture_time":       datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC"),
-        "classification":     classification_banner,
-        "manned_unmanned":    classification,
-        "platform_match":     platform_match,
-        "platform_category":  platform_category,
-        "location":           _synthetic_location(range_area),
-        "analysis":           response_text,
-        "token_usage":        token_usage,
-        "model":              result.get("model", os.getenv("OLLAMA_MODEL")),
-        "range_area":         range_area,
+        "report_id": analysis.report_id(prof),
+        "capture_time": datetime.now(timezone.utc).strftime("%d %b %Y %H%MZ").upper(),
+        "banner": prof["banner"],
+        "recognised": True,
+        "source": source,
+        "routing": route,
+        "profile": {k: prof[k] for k in ("id", "short", "branch", "name", "domain", "threat_label")},
+        "area": {"id": the_area["id"], "name": the_area["name"], "designation": the_area["designation"]},
+        "platform": analysis.platform_name(prof, parsed),
+        "category": threat["category"],
+        "fields": [{"key": f["key"], "label": f["label"], "value": parsed.get(f["key"], "") or "—"}
+                   for f in prof["fields"]],
+        "threat": threat,
+        "confidence": analysis.confidence(parsed),
+        "recommendations": analysis.recommendations(prof, threat["level"], parsed, custom_instructions),
+        "location": analysis.synthetic_location(prof, the_area),
+        "raw": raw,
+        "token_usage": _usage(usage),
     })
+
+
+def _usage(u: dict) -> dict:
+    return {"prompt_tokens": u["prompt_tokens"], "completion_tokens": u["completion_tokens"],
+            "total_tokens": u["prompt_tokens"] + u["completion_tokens"], "calls": u["calls"],
+            "latency_ms": u["latency_ms"], "model": u["model"]}
+
+
+def _no_platform_report(route: dict, source: dict, usage: dict) -> dict:
+    """Auto found no vessel, aircraft or ground vehicle -- or could not read the
+    model's answer. Say so rather than force a profile onto the image."""
+    unreadable = route["domain"] is None
+    return {
+        "report_id": analysis.report_id(None),
+        "capture_time": datetime.now(timezone.utc).strftime("%d %b %Y %H%MZ").upper(),
+        "banner": "UNCLASSIFIED // FOR DEMONSTRATION PURPOSES ONLY",
+        "recognised": False,
+        "source": source,
+        "routing": {**route, "profile": None},
+        "profile": None,
+        "message": ("The model's routing answer could not be read. Pick a profile to analyze "
+                    "this image directly." if unreadable else
+                    "No vessel, aircraft or ground vehicle recognised in this image, so no branch "
+                    "report was written. Pick a profile to analyze it anyway."),
+        "token_usage": _usage(usage),
+    }

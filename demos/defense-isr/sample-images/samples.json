@@ -1,0 +1,243 @@
+{
+  "_comment": "Bundled sample images. Every one is a public-domain U.S. government photo from Wikimedia Commons, resized to 1024 px on the long edge. expected_* fields are for scripts/eval_samples.py.",
+  "samples": [
+    {
+      "id": "navy-destroyer-spruance",
+      "file": "navy-destroyer-spruance.jpg",
+      "title": "Destroyer alongside the carrier group",
+      "suggested_profile": "navy",
+      "expected_domain": "maritime",
+      "expected_platform": [
+        "arleigh burke",
+        "destroyer"
+      ],
+      "blurb": "An Arleigh Burke-class destroyer underway in the Pacific, ensign flying. Try it as Navy, then re-run as Coast Guard.",
+      "credit": {
+        "author": "MC2 Jeffrey Yale",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:The_Arleigh_Burke-class_guided-missile_destroyer_USS_Spruance_(DDG_111).jpg",
+        "original": "The Arleigh Burke-class guided-missile destroyer USS Spruance (DDG 111).jpg"
+      }
+    },
+    {
+      "id": "navy-destroyer-aerial",
+      "file": "navy-destroyer-aerial.jpg",
+      "title": "Destroyer from the air",
+      "suggested_profile": "navy",
+      "expected_domain": "maritime",
+      "expected_platform": [
+        "arleigh burke",
+        "destroyer"
+      ],
+      "blurb": "Aerial view with a long wake — enough for the model to call a heading.",
+      "credit": {
+        "author": "U.S. Navy photo by Mass Communication Specialist 2nd Class Bryan Reckard",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:US_Navy_090816-N-2638R-004_The_Arleigh_Burke-class_guided-missile_destroyer_USS_Mustin_(DDG_89)_transits_the_western_Pacific_Ocean.jpg",
+        "original": "US Navy 090816-N-2638R-004 The Arleigh Burke-class guided-missile destroyer USS Mustin (DDG 89) transits the western Pacific Ocean.jpg"
+      }
+    },
+    {
+      "id": "navy-carrier-formation",
+      "file": "navy-carrier-formation.jpg",
+      "title": "Three carriers in formation",
+      "suggested_profile": "navy",
+      "expected_domain": "maritime",
+      "expected_platform": [
+        "aircraft carrier",
+        "nimitz",
+        "carrier"
+      ],
+      "blurb": "Three Nimitz-class carriers in the Western Pacific: one image, several contacts.",
+      "credit": {
+        "author": "U.S. Navy photo by Lt. j.g. James Griffin",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:USS_Nimitz_(CVN-68),_USS_Theodore_Roosevelt_(CVN-71)_and_USS_Ronald_Reagan_(CVN-76)_underway_in_the_Western_Pacific_on_12_November_2017_(171112-N-LB724-346).jpg",
+        "original": "USS Nimitz (CVN-68), USS Theodore Roosevelt (CVN-71) and USS Ronald Reagan (CVN-76) underway in the Western Pacific on 12 November 2017 (171112-N-LB724-346).jpg"
+      }
+    },
+    {
+      "id": "air-f35c-flight",
+      "file": "air-f35c-flight.jpg",
+      "title": "F-35C over the range",
+      "suggested_profile": "air",
+      "expected_domain": "air",
+      "expected_platform": [
+        "f-35"
+      ],
+      "blurb": "The Navy carrier variant of the F-35 on a test flight.",
+      "credit": {
+        "author": "Andy Wolfe, released by the U.S. Navy (110211-O-XX000-001)",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:CF-1_flight_test.jpg",
+        "original": "CF-1 flight test.jpg"
+      }
+    },
+    {
+      "id": "air-super-hornet",
+      "file": "air-super-hornet.jpg",
+      "title": "Super Hornet climb-out",
+      "suggested_profile": "air",
+      "expected_domain": "air",
+      "expected_platform": [
+        "super hornet",
+        "f/a-18",
+        "hornet",
+        "growler"
+      ],
+      "blurb": "An F/A-18F climbing away after launch, afterburners lit.",
+      "credit": {
+        "author": "U.S. Navy photo by Mass Communication Specialist 2nd Class James R. Evans",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:F-18F_after_launch_from_USS_Abraham_Lincoln_(CVN-72).jpg",
+        "original": "F-18F after launch from USS Abraham Lincoln (CVN-72).jpg"
+      }
+    },
+    {
+      "id": "air-mq9-flightline",
+      "file": "air-mq9-flightline.jpg",
+      "title": "MQ-9 on the flight line",
+      "suggested_profile": "air",
+      "expected_domain": "air",
+      "expected_platform": [
+        "mq-9",
+        "reaper"
+      ],
+      "blurb": "An MQ-9 Reaper after landing — an unmanned aircraft on the ground.",
+      "credit": {
+        "author": "U.S. Air Force 147ATKW by Airman 1st Class Eduardo Figueroa Varela",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:147th_Attack_Wing_Maintainers_Conduct_Post-Flight_Checks_on_MQ-9_Reaper_(8624865).jpg",
+        "original": "147th Attack Wing Maintainers Conduct Post-Flight Checks on MQ-9 Reaper (8624865).jpg"
+      }
+    },
+    {
+      "id": "army-abrams",
+      "file": "army-abrams.jpg",
+      "title": "Abrams on the move",
+      "suggested_profile": "army",
+      "expected_domain": "ground",
+      "expected_platform": [
+        "abrams",
+        "m1"
+      ],
+      "blurb": "An M1A2 Abrams maneuvering before gunnery.",
+      "credit": {
+        "author": "U.S. Army photo by Maj. Brian Sutherland",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:1st_ABCT,_1st_Infantry_Division,_M1A2_Table_IV_Gunnery_at_Novo_Selo_Training_Area_(9345551).jpg",
+        "original": "1st ABCT, 1st Infantry Division, M1A2 Table IV Gunnery at Novo Selo Training Area (9345551).jpg"
+      }
+    },
+    {
+      "id": "army-paladin",
+      "file": "army-paladin.jpg",
+      "title": "Paladin in the field",
+      "suggested_profile": "army",
+      "expected_domain": "ground",
+      "expected_platform": [
+        "paladin",
+        "m109",
+        "howitzer"
+      ],
+      "blurb": "An M109A7 Paladin self-propelled howitzer at a field position.",
+      "credit": {
+        "author": "U.S. Army National Guard photo by Sgt. Gavin Ching",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:Bull_Battery_M109A7_Paladin_Howitzers_take_to_the_field_(7510844).jpg",
+        "original": "Bull Battery M109A7 Paladin Howitzers take to the field (7510844).jpg"
+      }
+    },
+    {
+      "id": "army-convoy",
+      "file": "army-convoy.jpg",
+      "title": "Tactical vehicle convoy",
+      "suggested_profile": "army",
+      "expected_domain": "ground",
+      "expected_platform": [
+        "jltv",
+        "joint light",
+        "tactical vehicle",
+        "truck",
+        "mtvr",
+        "fmtv"
+      ],
+      "blurb": "A long-range logistics convoy: JLTVs and medium tactical trucks staged on a road.",
+      "credit": {
+        "author": "U.S. Marine Corps photo by Lance Cpl. Brady Hathaway",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:Combat_Logistics_Battalion_24_Completes_Multinational_Long-Range_Convoy_(9645042).jpg",
+        "original": "Combat Logistics Battalion 24 Completes Multinational Long-Range Convoy (9645042).jpg"
+      }
+    },
+    {
+      "id": "uscg-cutter-munro",
+      "file": "uscg-cutter-munro.jpg",
+      "title": "National Security Cutter",
+      "suggested_profile": "uscg",
+      "expected_domain": "maritime",
+      "expected_platform": [
+        "national security cutter",
+        "legend",
+        "cutter"
+      ],
+      "blurb": "The cutter Munro and its small boat. Coast Guard reads it as friendly; Navy reads it as a government vessel.",
+      "credit": {
+        "author": "Seaman Courtney Fussell, U.S. Coast Guard",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:Munro_underway_with_small_boat_170212-G-G0200-001.jpg",
+        "original": "Munro underway with small boat 170212-G-G0200-001.jpg"
+      }
+    },
+    {
+      "id": "uscg-go-fast",
+      "file": "uscg-go-fast.jpg",
+      "title": "Go-fast interdiction",
+      "suggested_profile": "uscg",
+      "expected_domain": "maritime",
+      "expected_platform": [
+        "go-fast",
+        "go fast"
+      ],
+      "blurb": "A go-fast vessel after interdiction in the Eastern Pacific — fuel drums and cargo on deck.",
+      "credit": {
+        "author": "U.S. Coast Guard photo by Chief Petty Officer Levi Read",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:Coast_Guard_Cutter_Waesche_interdicts_illegal_drugs_in_Eastern_Pacific_(8868999).jpg",
+        "original": "Coast Guard Cutter Waesche interdicts illegal drugs in Eastern Pacific (8868999).jpg"
+      }
+    },
+    {
+      "id": "uscg-fishing-boarding",
+      "file": "uscg-fishing-boarding.jpg",
+      "title": "Fishing vessel inspection",
+      "suggested_profile": "uscg",
+      "expected_domain": "maritime",
+      "expected_platform": [
+        "fishing"
+      ],
+      "blurb": "A Coast Guard boarding team aboard a commercial fishing vessel, checking its safety gear.",
+      "credit": {
+        "author": "U.S. Coast Guard photo (DVIDS 1121267)",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:Sea_otter_boarding_DVIDS1121267.jpg",
+        "original": "Sea otter boarding DVIDS1121267.jpg"
+      }
+    },
+    {
+      "id": "no-platform-dunes",
+      "file": "no-platform-dunes.jpg",
+      "title": "Desert dunes (no platform)",
+      "suggested_profile": "auto",
+      "expected_domain": "none",
+      "expected_platform": [],
+      "blurb": "No vessel, aircraft or vehicle at all. Auto should decline rather than invent one.",
+      "credit": {
+        "author": "Bob Wick of the Bureau of Land Management",
+        "licence": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:Mojave_Trails_National_Monument_dunes.jpg",
+        "original": "Mojave Trails National Monument dunes.jpg"
+      }
+    }
+  ]
+}

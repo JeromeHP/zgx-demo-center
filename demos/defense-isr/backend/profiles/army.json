@@ -1,0 +1,263 @@
+{
+  "id": "army",
+  "branch": "U.S. Army",
+  "short": "Army",
+  "name": "Ground Vehicle Identification",
+  "domain": "ground",
+  "summary": "Ground-vehicle report: class, armament, mobility, formation and a threat assessment for the maneuver force.",
+  "mission": "You are an imagery analyst supporting a U.S. Army maneuver unit. You identify ground vehicles and equipment from aerial and ground imagery and assess them for the commander.",
+  "area_label": "Area of operations",
+  "report_prefix": "GRND",
+  "banner": "UNCLASSIFIED // FOR DEMONSTRATION PURPOSES ONLY",
+  "areas": [
+    {
+      "id": "ntc",
+      "name": "National Training Center",
+      "designation": "Fort Irwin, CA",
+      "lat_range": [
+        35.2,
+        35.5
+      ],
+      "lon_range": [
+        -116.8,
+        -116.3
+      ],
+      "landmarks": [
+        "Painted Rocks",
+        "Brigade Hill",
+        "Bicycle Lake"
+      ]
+    },
+    {
+      "id": "grafenwoehr",
+      "name": "Grafenwoehr Training Area",
+      "designation": "7th Army Training Command",
+      "lat_range": [
+        49.65,
+        49.75
+      ],
+      "lon_range": [
+        11.85,
+        12.05
+      ],
+      "landmarks": [
+        "Grafenwoehr",
+        "Vilseck",
+        "Eschenbach"
+      ]
+    },
+    {
+      "id": "yakima",
+      "name": "Yakima Training Center",
+      "designation": "Washington",
+      "lat_range": [
+        46.6,
+        46.8
+      ],
+      "lon_range": [
+        -120.4,
+        -120.0
+      ],
+      "landmarks": [
+        "Selah",
+        "Umtanum Ridge",
+        "Columbia River"
+      ]
+    },
+    {
+      "id": "jrtc",
+      "name": "Joint Readiness Training Center",
+      "designation": "Fort Johnson, LA",
+      "lat_range": [
+        31.0,
+        31.2
+      ],
+      "lon_range": [
+        -93.3,
+        -93.0
+      ],
+      "landmarks": [
+        "Peason Ridge",
+        "Leesville",
+        "Kisatchie National Forest"
+      ]
+    }
+  ],
+  "known_platforms": {
+    "Armor and infantry": [
+      "M1 Abrams main battle tank",
+      "M2/M3 Bradley fighting vehicle",
+      "Stryker",
+      "Armored Multi-Purpose Vehicle (AMPV)"
+    ],
+    "Fires and air defense": [
+      "M109 Paladin self-propelled howitzer",
+      "M142 HIMARS",
+      "M270 MLRS",
+      "Patriot launcher"
+    ],
+    "Tactical wheeled": [
+      "HMMWV (Humvee)",
+      "Joint Light Tactical Vehicle (JLTV)",
+      "FMTV truck",
+      "HEMTT truck",
+      "M88 Hercules recovery vehicle"
+    ],
+    "Other": [
+      "civilian vehicle",
+      "foreign armored vehicle (type undetermined)"
+    ]
+  },
+  "fields": [
+    {
+      "key": "VEHICLE_CLASS",
+      "label": "Vehicle class",
+      "ask": "tracked or wheeled, and the kind of vehicle, in a few words"
+    },
+    {
+      "key": "ARMAMENT",
+      "label": "Armament",
+      "ask": "one sentence on the weapons you can see, or NONE VISIBLE"
+    },
+    {
+      "key": "NATIONALITY",
+      "label": "Nationality indicators",
+      "ask": "any markings, camouflage or flags you can see that show nationality, or NOT VISIBLE"
+    },
+    {
+      "key": "MOBILITY",
+      "label": "Mobility",
+      "ask": "one sentence: is it moving or stationary, and on what terrain"
+    },
+    {
+      "key": "FORMATION",
+      "label": "Formation",
+      "ask": "how many vehicles you can see and how they are arranged"
+    }
+  ],
+  "threat_label": "Threat level",
+  "threat_levels": [
+    "NONE",
+    "LOW",
+    "MEDIUM",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "threat_guidance": "NONE for U.S. or allied forces and civilian traffic; LOW for logistics vehicles; MEDIUM for armored personnel carriers; HIGH for tanks, artillery and rocket launchers; CRITICAL only for weapons visibly firing or massed armor.",
+  "threat_rules": [
+    {
+      "keywords": [
+        "u.s. army",
+        "us army",
+        "united states",
+        "american flag",
+        "allied",
+        "nato",
+        "friendly",
+        "abrams",
+        "bradley",
+        "stryker",
+        "ampv",
+        "paladin",
+        "himars",
+        "m270",
+        "patriot",
+        "hmmwv",
+        "humvee",
+        "jltv",
+        "joint light tactical",
+        "fmtv",
+        "hemtt",
+        "m88",
+        "u.s."
+      ],
+      "level": "NONE",
+      "category": "FRIENDLY / ALLIED"
+    },
+    {
+      "keywords": [
+        "firing",
+        "muzzle flash",
+        "launch plume"
+      ],
+      "level": "CRITICAL",
+      "category": "WEAPONS IN USE"
+    },
+    {
+      "keywords": [
+        "tank",
+        "main gun",
+        "howitzer",
+        "self-propelled",
+        "artillery",
+        "rocket launcher",
+        "missile launcher",
+        "himars",
+        "mlrs"
+      ],
+      "level": "HIGH",
+      "category": "ARMOR / FIRES"
+    },
+    {
+      "keywords": [
+        "infantry fighting",
+        "armored personnel",
+        "apc",
+        "ifv",
+        "armored",
+        "bradley",
+        "stryker"
+      ],
+      "level": "MEDIUM",
+      "category": "MECHANIZED INFANTRY"
+    },
+    {
+      "keywords": [
+        "truck",
+        "logistics",
+        "supply",
+        "fuel",
+        "recovery"
+      ],
+      "level": "LOW",
+      "category": "LOGISTICS / SUSTAINMENT"
+    },
+    {
+      "keywords": [
+        "civilian",
+        "pickup",
+        "sedan",
+        "car"
+      ],
+      "level": "LOW",
+      "category": "CIVILIAN VEHICLE - MONITOR"
+    }
+  ],
+  "threat_default": {
+    "level": "LOW",
+    "category": "GROUND VEHICLE - UNCONFIRMED"
+  },
+  "recommendations": {
+    "CRITICAL": [
+      "Report contact to higher immediately (SALUTE report)",
+      "Request fires or air support per the rules of engagement"
+    ],
+    "HIGH": [
+      "Send a SALUTE report to the battalion TOC",
+      "Task additional ISR to confirm unit size and direction of movement"
+    ],
+    "MEDIUM": [
+      "Track the vehicle and report its movement",
+      "Correlate with other sensors for unit identification"
+    ],
+    "LOW": [
+      "Note the vehicle in the intelligence log"
+    ],
+    "NONE": [
+      "No action required — confirm friendly identification through blue force tracking"
+    ]
+  },
+  "standing_recommendations": [
+    "Correlate with blue force tracking to rule out friendly units"
+  ]
+}
