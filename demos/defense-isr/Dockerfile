@@ -1,5 +1,5 @@
 # =============================================================================
-# NAWSCL Aircraft Classification - Ollama-client image
+# Multi-Domain ISR Analyst - Ollama-client image
 #
 # Inference runs in HOST Ollama (qwen2.5vl:7b). This container is just the
 # thin FastAPI client — no llama-cpp-python / vLLM / CUDA build here.

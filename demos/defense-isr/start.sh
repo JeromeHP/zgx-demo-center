@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# NAWSCL Aircraft Classification - Start Script
+# Multi-Domain ISR Analyst - Start Script
 # Detects host IP and launches the Docker container
 # =============================================================================
 
@@ -36,7 +36,7 @@ export HOST_IP
 
 echo ""
 echo "============================================================"
-echo "  NAWSCL Aircraft Classification"
+echo "  Multi-Domain ISR Analyst"
 echo "  qwen2.5vl:7b | HP ZGX Nano | Ollama"
 echo "============================================================"
 echo "  Host IP: $HOST_IP"

@@ -1,5 +1,5 @@
 # =============================================================================
-# NAWSCL Aircraft Classification - Docker Compose (Ollama backend)
+# Multi-Domain ISR Analyst - Docker Compose (Ollama backend)
 #
 # Inference via Ollama on host (GPU) — container is a thin FastAPI client that
 # runs backend/main.py and reaches host Ollama at localhost:11434. Modeled on
