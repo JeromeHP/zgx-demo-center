@@ -35,8 +35,8 @@ from backend.catalog import GROUP_NAMES
 SUMMARY_ROWS = 50
 
 SCHEMA = """Table `requests` -- Louisville Metro 311 service requests, one row per request.
-Loaded: {date_min} to {date_max} ({rows} requests). {last_year} is a partial year (through {date_max}); every
-earlier year is complete (2019 has two gaps, below). From five record systems ("eras"):
+Loaded: {date_min} to {date_max} ({rows} requests). {last_year} is the only partial year (through {date_max});
+{prior_year} and every earlier year are complete (2019 has two gaps, below). From five record systems ("eras"):
 'A' 2010-2016, 'B' 2017 to 2019-06-14, 'C' 2019-06-18 to 2019-12-18, 'D' 2020-2021, 'E' 2022 on.
   rid               VARCHAR  service request id, e.g. 'SR-STRT-25-012345' (plain numbers before mid 2019).
                              Before mid 2019 a repeat call about the same request added a row with the same
@@ -102,11 +102,14 @@ RULES = """- Only the tables `requests` and `coverage`. Plain SELECT. No semicol
   let the briefing say the old system's export does not record it.
 - Types across years: service_name is comparable across all years. For a kind of request that has no type
   today (snow removal, smoke detectors), match the old code: regexp_matches(service_name_raw, '(?i)snow').
+  A plain substring, no \\b: old codes run words together ('NSNOW REMOVAL' is snow removal too).
 - Free-text searches (description) only cover 2020 on.
 - "How many requests" across years before and after mid 2019: count(DISTINCT rid) is requests, count(*) is
   calls; before mid 2019 repeat calls share a rid. Say which one the answer counts.
-- Districts across years: group by district_now (today's lines) with `district_now IS NOT NULL`.
-  council_district is the district as recorded at the time, and missing for Jun 2019 - 2021.
+- Council districts: use district_now (today's lines, every year) with `district_now IS NOT NULL`.
+  council_district is the district as recorded at the time and is missing for Jun 2019 - 2021: use it
+  only when the question asks for the district as recorded. A query that does not group or compare by
+  district has no district filter: about a quarter of requests have no district, and its counts include them.
 - Hour of day: requested_hour, which exists only for 2010 to mid 2019; say so.
 - Limit years with `year` (year BETWEEN 2010 AND 2018), never with `era`: eras do not follow calendar years
   (2019 is split between B and C).
@@ -152,6 +155,7 @@ Fix it and reply with the corrected JSON object only."""
 # The caveats both research modes state when they apply (quick: the summary; deep: the writer).
 CAVEATS = """Caveats to state when they apply to THIS answer:
 - The data loaded covers requests made {date_min} to {date_max}; open/closed status is as of {as_of}.
+  {last_year} is the only partial year (through {date_max}); {prior_year} and every earlier year are complete.
 - The city changed record systems in 2017, mid 2019, 2020 and 2022. Before 2022 there are no close dates
   (except part of Jun-Dec 2019) and OPEN is a frozen export, not a backlog; types before mid 2019 are old
   codes mapped onto today's types; descriptions start in 2020; 2020-2021 locations come from the address.
@@ -182,8 +186,7 @@ or cannot answer the question, say so in one sentence.
 
 def _plan_schema(store) -> str:
     return SCHEMA.format(
-        date_min=store.date_range[0], date_max=store.date_range[1], rows=f"{store.rows:,}", as_of=store.as_of,
-        last_year=store.date_range[1].year if store.date_range[1] else "the latest year",
+        rows=f"{store.rows:,}", **date_args(store),
         as_of_detail=_as_of_detail(store),
         services="; ".join(f"'{s['name']}'" for s in store.services),
         groups="; ".join(f"'{g}'" for g in GROUP_NAMES),
@@ -257,5 +260,14 @@ def summary_messages(question: str, sql: str, columns: list[str], rows: list[lis
     shown = min(len(rows), SUMMARY_ROWS)
     return [{"role": "user", "content": SUMMARY_PROMPT.format(
         question=question.strip(), sql=sql, shown=shown, total=len(rows),
-        table=format_table(columns, rows), date_min=store.date_range[0], date_max=store.date_range[1],
-        as_of=store.as_of)}]
+        table=format_table(columns, rows), **date_args(store))}]
+
+
+def date_args(store) -> dict:
+    """The record's dates, for SCHEMA and CAVEATS in both modes. Both name the one partial year and
+    the complete year before it: told only "{last_year} is partial; every earlier year is complete",
+    the deep agent still called the top row of a by-year ranking (2025) "a partial year through
+    November" in about 4 answers of 9, and the writer repeated it."""
+    hi = store.date_range[1]
+    return {"date_min": store.date_range[0], "date_max": hi, "as_of": store.as_of,
+            "last_year": hi.year if hi else "the latest year", "prior_year": hi.year - 1 if hi else "the year before"}

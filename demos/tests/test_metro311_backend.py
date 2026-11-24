@@ -132,6 +132,35 @@ def test_map_filter_accepts_a_predicate():
     assert guard_where("") == ""
 
 
+@pytest.mark.parametrize("sql, stray", [
+    # The bench's deep-research miss: a district example's filter on a question not about districts.
+    ("SELECT year, count(*) FROM requests WHERE service_name = 'Illegal Dumping' AND district_now IS NOT NULL "
+     "GROUP BY year ORDER BY 2 DESC LIMIT 10", ["district_now"]),
+    ("SELECT year, count(*) FROM requests WHERE NOT (district_now IS NULL) GROUP BY 1", ["district_now"]),
+    ("SELECT year, count(*) FROM requests WHERE council_district IS NOT NULL GROUP BY 1", ["council_district"]),
+    ("WITH d AS (SELECT * FROM requests WHERE district_now IS NOT NULL) SELECT year, count(*) FROM d GROUP BY 1",
+     ["district_now"]),
+    # Queries about districts keep their filter.
+    ("SELECT district_now, count(*) FROM requests WHERE district_now IS NOT NULL GROUP BY 1", []),
+    ("SELECT year, count(*) FROM requests WHERE district_now = 4 AND district_now IS NOT NULL GROUP BY 1", []),
+    ("SELECT year, count(*) OVER (PARTITION BY district_now) FROM requests WHERE district_now IS NOT NULL", []),
+    ("WITH d AS (SELECT * FROM requests WHERE district_now IS NOT NULL) "
+     "SELECT district_now, count(*) FROM d GROUP BY 1", []),
+    # A share with a known district is computed with FILTER, not WHERE.
+    ("SELECT count(*) FILTER (WHERE district_now IS NOT NULL) AS located, count(*) AS n FROM requests", []),
+    ("SELECT year, count(*) FROM requests WHERE district_now IS NULL GROUP BY 1", []),
+    ("SELECT year, count(*) FROM requests GROUP BY 1", []),
+    ("SELEC nonsense", []),
+])
+def test_a_district_filter_on_a_query_not_about_districts_is_spotted(sql, stray):
+    assert sqlguard.stray_district_filter(sql) == stray
+
+
+def test_the_district_filter_note_names_the_filter_and_the_way_to_keep_it():
+    note = sqlguard.district_filter_note(["district_now"])
+    assert "`district_now IS NOT NULL`" in note and "about a quarter" in note and "send the same query again" in note
+
+
 def test_database_itself_cannot_read_files_even_past_the_guard(store):
     """The second fence: SQL that never went through sqlguard still cannot
     reach the filesystem or turn external access back on."""
@@ -242,6 +271,8 @@ def test_summary_sees_the_result_table_only_capped_and_clipped(store):
     assert "(50 of 80 rows)" in msg
     assert "x" * 200 not in msg  # long free text is clipped
     assert "2025-01-01 to 2025-12-31" in msg and f"status is as of {store.as_of}" in msg
+    # Told which year is partial, so the top row of a by-year ranking is not called partial.
+    assert "2025 is the only partial year (through 2025-12-31); 2024 and every earlier year are complete" in msg
 
 
 def test_status_date_defaults_to_the_latest_close_and_honours_the_manifest(store, tmp_path):
@@ -303,6 +334,25 @@ def test_ask_repairs_once_after_a_rejected_query(store):
     assert any(e == "status" and d["stage"] == "repair" for e, d in ev)
     assert next(d for e, d in ev if e == "result")["rows"] == [[N]]
     assert "only SELECT" in model.seen[1][-1]["content"]
+
+
+def test_ask_refuses_a_stray_district_filter_once(store):
+    model = FakeModel([
+        json.dumps({"title": "x", "sql": "SELECT count(*) AS n FROM requests WHERE council_district IS NOT NULL",
+                    "map_where": ""}),
+        json.dumps({"title": "x", "sql": "SELECT count(*) AS n FROM requests", "map_where": ""}),
+    ])
+    ev = _events(store, model)
+    assert any(e == "status" and d["stage"] == "repair" for e, d in ev)
+    assert next(d for e, d in ev if e == "result")["rows"] == [[N]]
+    assert "`council_district IS NOT NULL`" in model.seen[1][-1]["content"]
+
+
+def test_ask_runs_a_district_filter_the_model_sends_again(store):
+    same = json.dumps({"title": "x", "sql": "SELECT count(*) AS n FROM requests WHERE council_district IS NOT NULL",
+                       "map_where": ""})
+    ev = _events(store, FakeModel([same, same]))
+    assert next(d for e, d in ev if e == "result")["rows"] == [[N - len(range(0, N, 13))]]
 
 
 def test_ask_gives_up_after_two_bad_queries(store):

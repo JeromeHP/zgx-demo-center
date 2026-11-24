@@ -100,6 +100,51 @@ def guard_select(sql: str, max_rows: int = MAX_ROWS) -> str:
     return tree.sql(dialect="duckdb")
 
 
+_DISTRICT_GAPS = {
+    "district_now": "drops every request with no recorded location (about a quarter of all requests, half of 2020-2022)",
+    "council_district": "drops every request from mid 2019 to 2021, and about a third of all requests",
+}
+
+
+def stray_district_filter(sql: str) -> list[str]:
+    """The district columns whose ONLY use in `sql` is an `IS NOT NULL` test in a query's WHERE.
+
+    That is the district examples' filter copied onto a question that is not about districts:
+    the query neither groups, selects nor compares by district, so the filter silently drops the
+    requests with no district. A FILTER (WHERE ...) inside an aggregate is not flagged -- that
+    is how a "share with a known district" is computed. Advisory, unlike the rules above:
+    callers refuse it once, with district_filter_note(), and run it if it comes back."""
+    try:
+        tree = _parse_single(sql.strip().rstrip(";"))
+    except SQLRejected:
+        return []
+    out = []
+    for col in _DISTRICT_GAPS:
+        uses = [c for c in tree.find_all(exp.Column) if c.name.lower() == col]
+        if uses and all(_is_where_not_null(c) for c in uses):
+            out.append(col)
+    return out
+
+
+def _is_where_not_null(col: exp.Column) -> bool:
+    test = col.parent
+    if not (isinstance(test, exp.Is) and isinstance(test.expression, exp.Null)):
+        return False
+    up = test.parent
+    while isinstance(up, exp.Paren):
+        up = up.parent
+    if not isinstance(up, exp.Not):
+        return False
+    where = up.find_ancestor(exp.Where)
+    return where is not None and isinstance(where.parent, (exp.Select, exp.Union))
+
+
+def district_filter_note(cols: list[str]) -> str:
+    return ("; ".join(f"`{c} IS NOT NULL` {_DISTRICT_GAPS[c]}" for c in cols) + ". This query does not group, "
+            "select or compare by district, so its counts leave those requests out. Remove the filter unless the "
+            "question is about districts; if it is, send the same query again.")
+
+
 def guard_where(where: str) -> str:
     """Validate a bare boolean predicate over `requests` (the map filter the
     model proposes) and return it normalized, or raise SQLRejected.

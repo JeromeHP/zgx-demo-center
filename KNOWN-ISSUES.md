@@ -59,7 +59,10 @@ after some future change.
 - **Symptom:** a research or director's briefing shows "✓ All N numbers…" yet attaches a figure to the
   wrong scope, calls a type something it is not, or states a cause the data does not show ("due to a
   records problem" where the input said "partly"). About 3% of numbers in deep-research briefings are
-  the writer's own arithmetic; those ARE caught and underlined.
+  the writer's own arithmetic; those ARE caught and underlined. Deep research also calls 2025 "a
+  partial year" (only 2026 is) and names 2017 the leader "among complete years": 4 answers in 9 to
+  "which years had the most illegal dumping" before both prompts named the partial year (2026-11-24),
+  1 in 24 after. It starts in the agent's findings, which the writer repeats.
 - **Cause:** `deep.ground()` (`louisville-311/backend/deep.py`) checks numbers against tool results;
   nothing checks labels, scope or causal words. The prompts forbid them, and the model still slips.
 - **Workaround:** the briefing is labelled "AI-written from the figures above", and every figure has

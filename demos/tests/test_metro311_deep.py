@@ -156,6 +156,41 @@ def test_a_rejected_query_is_an_error_the_agent_can_recover_from(store):
     assert of(ev, "grounding")[0]["ungrounded"] == []
 
 
+STRAY = ("SELECT year, count(*) AS requests FROM requests WHERE service_name = 'Illegal Dumping' "
+         "AND district_now IS NOT NULL GROUP BY year ORDER BY 2 DESC")
+DUMPING = "SELECT year, count(*) AS requests FROM requests WHERE service_name = 'Illegal Dumping' GROUP BY year ORDER BY 2 DESC"
+
+
+def test_a_stray_district_filter_is_refused_and_the_agent_drops_it(store):
+    chat = Script([
+        [("run_sql", {"sql": STRAY, "title": "Dumping by year"})],
+        [("run_sql", {"sql": DUMPING, "title": "Dumping by year"})],
+        [("finish", {"findings": "T1: dumping by year"})],
+    ])
+    ev = run(store, chat, "Which years had the most illegal dumping reports?")
+    steps = of(ev, "step")
+    assert [s["ok"] for s in steps] == [False, True, True]
+    assert "district_filter" in steps[0]["summary"]
+    # The refused query made no table, so the writer can only cite the corrected one.
+    tables = of(ev, "table")
+    assert [t["id"] for t in tables] == ["T1"] and "district_now" not in tables[0]["sql"]
+    tool_msgs = [m for m in chat.calls[1]["messages"] if m["role"] == "tool"]
+    assert "`district_now IS NOT NULL`" in tool_msgs[0]["content"]
+
+
+def test_a_district_filter_sent_again_runs_and_is_only_refused_once_an_answer(store):
+    other = STRAY.replace("Illegal Dumping", "Graffiti")
+    chat = Script([
+        [("run_sql", {"sql": STRAY, "title": "Located dumping by year"})],
+        [("run_sql", {"sql": STRAY, "title": "Located dumping by year"})],
+        [("run_sql", {"sql": other, "title": "Located graffiti by year"})],
+        [("finish", {"findings": "T1, T2: located requests by year"})],
+    ])
+    ev = run(store, chat, "How many requests with a known district were there each year?")
+    assert [s["ok"] for s in of(ev, "step")] == [False, True, True, True]
+    assert all("district_now" in t["sql"] for t in of(ev, "table"))
+
+
 def test_search_text_counts_every_word_and_matches_a_direct_query(store):
     r = store.search_text("rats alley")
     _, ref, _ = store.run("SELECT count(*) FROM requests WHERE regexp_matches(description, '(?i)\\brats\\b') "
@@ -297,6 +332,16 @@ def test_the_writer_sees_at_most_25_rows_a_table(store):
     asyncio.run(a.call("run_sql", {"sql": "SELECT rid, requested_date FROM requests ORDER BY rid", "title": "Many"}))
     ev = a.evidence()
     assert "(25 of 500 rows)" in ev and ev.count("SR-TEST-25-") == 25
+
+
+def test_the_writer_is_told_which_year_is_partial(store):
+    a = deep.DeepResearch(store, None, "Which years had the most illegal dumping reports?")
+    hi = store.date_range[1]
+    prompt = a.write_messages()[0]["content"]
+    assert f"{hi.year} is the only partial year (through {hi}); {hi.year - 1} and every earlier year are complete" in prompt
+    # ...and so is the research agent, whose findings the writer repeats.
+    schema = deep.research._plan_schema(store)
+    assert f"{hi.year} is the only partial year (through {hi});\n{hi.year - 1} and every earlier year are complete" in schema
 
 
 def test_system_prompt_carries_the_schema_rules_and_turn_budget(store):

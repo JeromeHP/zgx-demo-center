@@ -52,7 +52,7 @@ from backend.lane import Lane, gated
 from backend.llm import LEDGER, MODEL_LABEL, OLLAMA_MODEL, OllamaChat, chat_with_retry, ollama_chat
 from backend.playbooks import PlaybookBook
 from backend.sources import HISTORICAL, LIVE_SOURCES
-from backend.sqlguard import SQLRejected, guard_select, guard_where
+from backend.sqlguard import SQLRejected, district_filter_note, guard_select, guard_where, stray_district_filter
 from backend.store import Filters, QueryTimeout, Store
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -326,6 +326,8 @@ async def answer(store: Store, question: str, chat) -> AsyncIterator[str]:
         try:
             plan = research.parse_plan(reply["text"])
             sql = guard_select(plan["sql"])
+            if attempt == 0 and (stray := stray_district_filter(sql)):
+                raise SQLRejected(district_filter_note(stray))   # the repair round runs whatever comes back
             map_where = guard_where(plan["map_where"]) if plan["map_where"] else ""
             cols, rows, ms = await asyncio.to_thread(store.run, sql)
             break

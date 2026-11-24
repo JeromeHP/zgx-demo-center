@@ -43,7 +43,7 @@ import jsonschema
 
 from backend import research
 from backend.llm import LLMError, MODEL_LABEL, ModelOutputError
-from backend.sqlguard import SQLRejected, guard_select, guard_where
+from backend.sqlguard import SQLRejected, district_filter_note, guard_select, guard_where, stray_district_filter
 from backend.store import DISTINCT_COLUMNS, QueryTimeout
 
 logger = logging.getLogger("louisville-311.deep")
@@ -236,6 +236,7 @@ class DeepResearch:
         self.findings = ""
         self.turns = 0
         self.end_reason = "turn_limit"
+        self.district_warned = False        # a stray district filter is refused once per answer
         # Facts about the record the writer may state without a query: its size, the district count.
         self.known: set[float] = {float(store.rows), float(len(getattr(store, "districts", []) or []))}
         self.out: list[str] = []            # SSE frames the tools queue for the stream
@@ -282,6 +283,10 @@ class DeepResearch:
 
     async def t_run_sql(self, sql: str, title: str) -> dict:
         safe = guard_select(sql)
+        stray = [] if self.district_warned else stray_district_filter(safe)
+        if stray:
+            self.district_warned = True
+            return {"error": "district_filter", "detail": district_filter_note(stray)}
         cols, rows, ms = await asyncio.to_thread(self.store.run, safe)
         data = research.jsonable_rows(rows)
         tid = self._table(title, cols, data, safe, "sql", ms)
@@ -458,7 +463,7 @@ class DeepResearch:
 
     def write_messages(self) -> list[dict]:
         s = self.store
-        caveats = research.CAVEATS.format(date_min=s.date_range[0], date_max=s.date_range[1], as_of=s.as_of)
+        caveats = research.CAVEATS.format(**research.date_args(s))
         return [{"role": "user", "content": WRITE_PROMPT.format(
             question=self.question, evidence=self.evidence(), findings=self.findings or "(none given)",
             caveats=caveats)}]
