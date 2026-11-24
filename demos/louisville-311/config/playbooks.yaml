@@ -1,0 +1,548 @@
+# How each 311 request type is handled -- DEMO DEFAULTS, not Louisville Metro policy.
+#
+# One playbook per request type (`service_name`). The triage agent reads `desc`
+# to classify, the rules read `cues` to set a priority floor, and the planner
+# reads `program`, `mode`, `service_min` and `sla_days` to schedule.
+# Supervisors edit SLAs, priorities and cues in the Playbooks tab; edits go to
+# runtime/playbook_overrides.json and every run pins the version it started with.
+#
+# Owners come from the agency the city recorded, where it recorded one (11% of
+# rows; e.g. Animal Issue -> Louisville Animal Services 100%, Parking Concern ->
+# LMPD 67% / Parking Authority River City 33%). Types with no recorded agency
+# name the obvious department and are marked `owner_source: inferred`.
+#
+# mode            how the work is scheduled
+#   route         a field crew visits; OR-Tools routes the day
+#   inspection    an inspector visits; a follow-up visit is booked follow_up_days later
+#   appointment   resident books a slot; zone-day slots are filled
+#   sweep         hotspots: nearby reports become one stop
+#   transfer      a partner agency does the work; we send a packet and track the SLA
+#   outreach      people, not property: always a human decision
+#   info          a question answered on the call; no work order
+# close           what "closed" means in the city's data
+#   handoff       SR closed the day it was passed to the department's work-order
+#                 system -- the real fix time is NOT in the data
+#   resolution    SR stays open until the case is resolved (real durations)
+#   appointment   closed when the appointment is done
+#   info          never closed
+# sla_days        working target per priority, days from the request
+# cues            phrases (not regex) in the description that set a priority floor
+
+version: 1
+priority_rubric:
+  P1: "Imminent danger to people or property, or a basic service down for many: act today."
+  P2: "A safety or health risk, or a service failure for one household: within 2-3 days."
+  P3: "Routine work of this type, at its normal pace."
+  P4: "Cosmetic, informational, or a long-running case with no new risk."
+
+# Any type: these phrases raise the floor.
+global_cues:
+  P1: [gas leak, smell of gas, downed power line, power line down, live wire, sparking, on fire, fire hazard,
+       unconscious, trapped, child in danger, sinkhole, collapsed, collapse]
+  P2: [injury, injured, risks serious injury, tripping hazard, trip hazard, elderly, disabled, wheelchair,
+       school, bus stop, blocking the road, blocking traffic, flooding, flooded, sewage, needles, mold]
+
+defaults:
+  mode_sla:
+    route:       {P1: 1, P2: 3, P3: 10, P4: 30}
+    inspection:  {P1: 1, P2: 5, P3: 14, P4: 30}
+    appointment: {P1: 3, P2: 7, P3: 10, P4: 21}
+    sweep:       {P1: 1, P2: 3, P3: 7,  P4: 21}
+    transfer:    {P1: 1, P2: 5, P3: 14, P4: 30}
+    outreach:    {P1: 1, P2: 2, P3: 3,  P4: 7}
+    info:        {P1: 0, P2: 0, P3: 0,  P4: 0}
+  dedupe: {radius_m: 150, window_days: 30}
+  review_always: false
+
+types:
+  # ---- Roads & sidewalks ---------------------------------------------------------
+  Streets:
+    desc: "Potholes, road-surface damage, ice or debris on a city street (not interstates or state routes)."
+    program: roads
+    mode: route
+    owner: [Public Works Traffic Engineering, Public Works Roads - Central, Public Works Roads - East]
+    close: handoff
+    default_priority: P3
+    service_min: 25
+    cues: {P1: [solid sheet of ice, large hole, car damage, blew a tire, road closed], P2: [deep, dangerous, ice, icy]}
+  Sidewalks/Curbs:
+    desc: "Broken, lifted or missing sidewalk, curb or ramp in the public right of way."
+    program: roads
+    mode: route
+    owner: [Public Works Engineering]
+    owner_source: inferred
+    close: handoff
+    default_priority: P3
+    service_min: 40
+    cues: {P1: [hole in the sidewalk], P2: [broken, lifted, uneven]}
+  Bike Lane/Path:
+    desc: "Damage, debris or blocked markings on a bike lane or shared-use path."
+    program: roads
+    mode: route
+    owner: [Public Works Engineering]
+    close: handoff
+    default_priority: P3
+    service_min: 30
+  # ---- Signs, signals & lights ------------------------------------------------------
+  Traffic Signals:
+    desc: "A traffic signal out, flashing, stuck, hanging, or timed wrong."
+    program: signs_signals
+    mode: route
+    owner: [Public Works Traffic Engineering]
+    owner_source: inferred
+    close: handoff
+    default_priority: P2
+    service_min: 40
+    sla_days: {P1: 0, P2: 1, P3: 7, P4: 30}
+    cues: {P1: [signal out, signals out, dark, hanging, knocked down, all red], P2: [flashing, stuck, timing]}
+  Street Signs:
+    desc: "A street-name or traffic sign missing, down, faded or turned (stop, yield, curve, speed)."
+    program: signs_signals
+    mode: route
+    owner: [Public Works Traffic Engineering]
+    close: handoff
+    default_priority: P3
+    service_min: 25
+    cues: {P1: [stop sign down, stop sign missing, stop sign knocked], P2: [yield sign, knocked over, missing]}
+  Street Lights:
+    desc: "A street light out, flickering, on in daytime, or a damaged pole."
+    program: signs_signals
+    mode: route
+    owner: [Public Works Electrical Maint]
+    close: handoff
+    default_priority: P3
+    service_min: 30
+    cues: {P1: [pole down, exposed wires], P2: [several lights out, whole street dark]}
+  # ---- Solid-waste collection ----------------------------------------------------------
+  Solid Waste Missed Services:
+    desc: "A scheduled garbage, recycling or yard-waste pickup that was missed."
+    program: collection
+    mode: route
+    owner: [Public Works Solid Waste]
+    owner_source: inferred
+    close: handoff
+    default_priority: P2
+    service_min: 6
+    sla_days: {P1: 1, P2: 2, P3: 3, P4: 7}
+    dedupe: {radius_m: 30, window_days: 7}
+  Solid Waste Container Request:
+    desc: "A household needs a cart: new, replacement or repaired garbage or recycling cart (broken lid, wheel, stolen)."
+    program: collection
+    mode: route
+    owner: [Public Works SWMS Admin]
+    close: handoff
+    default_priority: P4
+    service_min: 8
+    sla_days: {P1: 3, P2: 7, P3: 21, P4: 42}
+    dedupe: {radius_m: 30, window_days: 30}
+  # ---- Bulk pickup & dumping -------------------------------------------------------------
+  Large Item Appointment:
+    desc: "A booked curbside pickup of furniture, appliances or other large items (\"LIA\")."
+    program: bulk_dumping
+    mode: appointment
+    owner: [Public Works Bulk Waste]
+    owner_source: inferred
+    close: appointment
+    default_priority: P3
+    service_min: 12
+    dedupe: {radius_m: 30, window_days: 14}
+  Illegal Dumping:
+    desc: "Trash, tires, furniture or debris dumped on public property, an alley or a vacant lot."
+    program: bulk_dumping
+    mode: sweep
+    owner: [Public Works Bulk Waste]
+    owner_source: inferred
+    close: resolution
+    default_priority: P3
+    service_min: 30
+    dedupe: {radius_m: 100, window_days: 14}
+    cues: {P1: [blocking the road, chemicals, drums], P2: [tires, needles, broken glass, mattress]}
+  Litter Issue:
+    desc: "Loose litter or small dumped bags along a public right of way or road shoulder."
+    program: bulk_dumping
+    mode: sweep
+    owner: [Public Works SWMS Enforcement]
+    close: resolution
+    default_priority: P4
+    service_min: 20
+    dedupe: {radius_m: 150, window_days: 14}
+  # ---- Code enforcement -------------------------------------------------------------------
+  Exterior:
+    desc: "The condition of a PRIVATE property's outside: debris, junk, general neglect, overgrowth and vines, dead or dying trees on private land, damaged structures, dumpsters, outdoor A/C units."
+    program: code_enforcement
+    mode: inspection
+    owner: [C&R Property Maintenance Enforcement, MSD Flood Plain]
+    close: resolution
+    default_priority: P3
+    service_min: 30
+    follow_up_days: 14
+    cues: {P1: [structure collapsing, roof caving], P2: [rats, rodents, open to the public, vacant and open]}
+  Interior:
+    desc: "Housing-code problem inside a rental unit: no heat or A/C, mold, leaks, pests, unsafe stairs or wiring."
+    program: code_enforcement
+    mode: inspection
+    owner: [C&R Property Maintenance Enforcement]
+    owner_source: inferred
+    close: resolution
+    default_priority: P3
+    service_min: 45
+    follow_up_days: 14
+    cues: {P1: [no heat, no water, exposed wiring, ceiling falling], P2: [no a/c, a/c is not working, mold, leaking, children]}
+  High Weeds/Grass:
+    desc: "Grass or weeds over the legal height, usually a vacant lot or an unmowed yard (when the complaint is a property's general neglect, it is Exterior)."
+    program: code_enforcement
+    mode: inspection
+    owner: [C&R Vacant Lots Enforcement, C&R Property Maintenance Enforcement, Metro Parks]
+    close: resolution
+    default_priority: P4
+    service_min: 15
+    follow_up_days: 10
+  Trash:
+    desc: "Trash, bags or debris accumulating on private property or blowing from it."
+    program: code_enforcement
+    mode: inspection
+    owner: [C&R Property Maintenance Enforcement]
+    owner_source: inferred
+    close: resolution
+    default_priority: P3
+    service_min: 20
+    follow_up_days: 10
+  Solid Waste Violation:
+    desc: "Someone else's carts left out in the street or on the sidewalk, overflowing dumpsters, items set out against the rules."
+    program: code_enforcement
+    mode: inspection
+    owner: [C&R Property Maintenance Enforcement]
+    owner_source: inferred
+    close: resolution
+    default_priority: P4
+    service_min: 15
+    follow_up_days: 7
+  Vehicle on Private Property:
+    desc: "Inoperable, abandoned or improperly parked vehicles, trailers or boats on private property."
+    program: code_enforcement
+    mode: inspection
+    owner: [C&R Property Maintenance Enforcement]
+    owner_source: inferred
+    close: resolution
+    default_priority: P4
+    service_min: 15
+    follow_up_days: 14
+  Zoning Concern:
+    desc: "Land-use or zoning violations: business in a residence, short-term rental rules, commercial vehicles, fences, setbacks."
+    program: code_enforcement
+    mode: inspection
+    owner: [Planning and Zoning Enforcement]
+    close: resolution
+    default_priority: P4
+    service_min: 30
+    follow_up_days: 21
+  Building Permits:
+    desc: "Construction, demolition or fencing without a permit, or work outside its permit."
+    program: code_enforcement
+    mode: inspection
+    owner: [C&R Property Maintenance Enforcement]
+    close: resolution
+    default_priority: P3
+    service_min: 30
+    follow_up_days: 14
+    cues: {P2: [unsafe, excavation, trench]}
+  Illegal Sign:
+    desc: "Advertising or other signs placed illegally on private property or in the right of way."
+    program: code_enforcement
+    mode: inspection
+    owner: [Planning and Zoning Enforcement]
+    owner_source: inferred
+    close: resolution
+    default_priority: P4
+    service_min: 10
+  Pest Issue:
+    desc: "Rats, mice or other pests coming from a property, easement or drain."
+    program: code_enforcement
+    mode: inspection
+    owner: [C&R Property Maintenance Enforcement, Health Investigative]
+    close: resolution
+    default_priority: P3
+    service_min: 25
+    follow_up_days: 14
+    cues: {P2: [inside the home, in the apartment, children, bit]}
+  # ---- Parks & forestry --------------------------------------------------------------------
+  Trees:
+    desc: "A tree on PUBLIC land or the street right of way that is down, hanging, dead, blocking signs or needs trimming (a private tree is Exterior)."
+    program: parks_forestry
+    mode: route
+    owner: [Urban Forestry]
+    close: handoff
+    default_priority: P3
+    service_min: 60
+    cues: {P1: [tree down, fell on, blocking the road, on the house, on a car, on power lines], P2: [hanging, leaning, dead tree]}
+  Maintenance:
+    desc: "Park facility maintenance: playgrounds, shelters, restrooms, trash cans, lighting, fields."
+    program: parks_forestry
+    mode: route
+    owner: [Metro Parks]
+    close: resolution
+    default_priority: P3
+    service_min: 45
+    cues: {P2: [needles, broken glass, playground]}
+  Parks and Recreation Maintenance:
+    desc: "Maintenance at a recreation facility or community center grounds."
+    program: parks_forestry
+    mode: route
+    owner: [Metro Parks]
+    close: resolution
+    default_priority: P3
+    service_min: 45
+  Louisville Loop Issue:
+    desc: "Damage, debris or safety issues on the Louisville Loop trail."
+    program: parks_forestry
+    mode: route
+    owner: [Metro Parks]
+    close: resolution
+    default_priority: P3
+    service_min: 45
+  Graffiti:
+    desc: "Graffiti on public property or in view of the public; owners may request a removal waiver."
+    program: parks_forestry
+    mode: route
+    owner: [Metro Parks]
+    close: resolution
+    default_priority: P4
+    service_min: 40
+    cues: {P2: [hate, slur, threat, school]}
+  # ---- Health & air quality ---------------------------------------------------------------
+  Odor:
+    desc: "Persistent odors from a business, sewer, property or industry (air-quality complaint)."
+    program: health_apcd
+    mode: inspection
+    owner: [APCD Community Compliance]
+    close: resolution
+    default_priority: P3
+    service_min: 30
+    cues: {P1: [smell of gas, gas leak, chemical smell]}
+  Open Burn:
+    desc: "Illegal outdoor burning of trash, brush or other material."
+    program: health_apcd
+    mode: inspection
+    owner: [APCD Community Compliance]
+    close: resolution
+    default_priority: P2
+    service_min: 30
+    cues: {P1: [burning now, out of control, smoke into homes]}
+  Dust:
+    desc: "Dust from construction, demolition or industry blowing off site."
+    program: health_apcd
+    mode: inspection
+    owner: [APCD Community Compliance]
+    close: resolution
+    default_priority: P3
+    service_min: 30
+  Smoke Pollution:
+    desc: "Smoke from a business, vehicle or chimney affecting neighbors."
+    program: health_apcd
+    mode: inspection
+    owner: [APCD Community Compliance]
+    close: resolution
+    default_priority: P3
+    service_min: 30
+  Asbestos:
+    desc: "Possible asbestos disturbance during renovation or demolition."
+    program: health_apcd
+    mode: inspection
+    owner: [APCD Industrial Compliance]
+    close: resolution
+    default_priority: P2
+    service_min: 45
+  Lead Concern:
+    desc: "Possible lead hazard: peeling paint in older housing, lead in soil or water."
+    program: health_apcd
+    mode: inspection
+    owner: [Health Investigative]
+    owner_source: inferred
+    close: resolution
+    default_priority: P2
+    service_min: 45
+    cues: {P1: [child, children, pregnant]}
+  Business Concern:
+    desc: "Complaint about a business: health, licensing, alcohol or nuisance operations."
+    program: health_apcd
+    mode: inspection
+    owner: [Health Investigative, ABC Licensing, ABC Enforcement]
+    close: resolution
+    default_priority: P3
+    service_min: 40
+  Smoking Ordinance Violation:
+    desc: "Smoking inside a business or public place where it is prohibited."
+    program: health_apcd
+    mode: inspection
+    owner: [Health Investigative]
+    owner_source: inferred
+    close: resolution
+    default_priority: P4
+    service_min: 20
+  Tobacco Ordinance:
+    desc: "Tobacco sales or licensing violation."
+    program: health_apcd
+    mode: inspection
+    owner: [Health Investigative]
+    owner_source: inferred
+    close: resolution
+    default_priority: P4
+    service_min: 20
+  # ---- Animals and vectors ------------------------------------------------------------------
+  Animal Issue:
+    desc: "Strays, dead animals on public property, livestock or animal-welfare concerns."
+    program: animal
+    mode: route
+    owner: [Louisville Animal Services]
+    close: handoff
+    default_priority: P3
+    service_min: 30
+    cues: {P1: [bit, bite, attacking, aggressive dog, injured animal in road], P2: [dead, injured, no water, chained]}
+  Mosquito Issue:
+    desc: "Mosquitoes, standing water or a breeding site needing treatment."
+    program: vector
+    mode: sweep
+    owner: [Public Health Vector Control]
+    owner_source: inferred
+    close: handoff
+    default_priority: P4
+    service_min: 25
+    dedupe: {radius_m: 300, window_days: 21}
+  # ---- Partner agencies (transfer) ---------------------------------------------------------
+  KYTC:
+    desc: "Interstates, parkways and state routes (I-64, I-65, I-71, I-264, I-265, ramps): state responsibility."
+    program: partners
+    mode: transfer
+    owner: [Kentucky Transportation Cabinet]
+    owner_source: inferred
+    close: handoff
+    default_priority: P3
+    cues: {P1: [debris in the lane, crash, ramp closed], P2: [pothole, lighting out]}
+  Drainage and Sewer:
+    desc: "Clogged storm drains, sewer backups, drainage ditches and culverts (MSD)."
+    program: partners
+    mode: transfer
+    owner: [MSD Construction Plan Reviewers, MSD Flood Plain]
+    close: handoff
+    default_priority: P3
+    cues: {P1: [sewage in the house, manhole cover missing], P2: [flooding, backup, clogged]}
+  Utilities:
+    desc: "Utility-owned infrastructure: water main breaks, utility cuts and plates, panels, poles."
+    program: partners
+    mode: transfer
+    owner: [MSD Construction Plan Reviewers, Louisville Water, LG&E]
+    close: handoff
+    default_priority: P3
+    cues: {P1: [water main break, gas, exposed wires], P2: [plate, open panel]}
+  Parking Concern:
+    desc: "Vehicles parked illegally or for weeks on a public street, blocking driveways or corners."
+    program: partners
+    mode: transfer
+    owner: [LMPD, Parking Authority River City]
+    close: resolution
+    default_priority: P4
+    cues: {P2: [blocking driveway, blocking the fire hydrant, blocking access]}
+  Waiver Tow:
+    desc: "Request to tow an abandoned vehicle from private property with the owner's waiver."
+    program: partners
+    mode: transfer
+    owner: [LMPD]
+    close: resolution
+    default_priority: P4
+  Noise Concern:
+    desc: "Ongoing noise from a property, business or vehicle."
+    program: partners
+    mode: transfer
+    owner: [LMPD]
+    close: resolution
+    default_priority: P4
+  Scooter Complaints:
+    desc: "Shared e-scooters parked badly or blocking sidewalks."
+    program: partners
+    mode: transfer
+    owner: [Public Works Engineering]
+    close: resolution
+    default_priority: P4
+  Street Meter:
+    desc: "A broken or malfunctioning parking meter."
+    program: partners
+    mode: transfer
+    owner: [Parking Authority River City]
+    owner_source: inferred
+    close: resolution
+    default_priority: P4
+  Riverwalk Issue:
+    desc: "Damage or maintenance on the Waterfront Park riverwalk and Big Four Bridge area."
+    program: partners
+    mode: transfer
+    owner: [Waterfront Development Corporation]
+    close: resolution
+    default_priority: P3
+  Smoke Detector:
+    desc: "Request to check, install or replace a home smoke alarm (fire-department program)."
+    program: partners
+    mode: transfer
+    owner: [Fire Department]
+    owner_source: inferred
+    close: resolution
+    default_priority: P3
+    cues: {P2: [no working smoke, chirping, elderly, children]}
+  # ---- People (outreach) --------------------------------------------------------------------
+  Homeless Camp Concern:
+    desc: "People camping or living outdoors or in vehicles; referred to street outreach (SHOS)."
+    program: outreach
+    mode: outreach
+    owner: [RCS Homeless Services Division, Public Works Bulk Waste]
+    close: resolution
+    default_priority: P2
+    review_always: true
+  # ---- Info calls ----------------------------------------------------------------------------
+  NSR Metro Agencies:
+    desc: "A question about a Metro agency answered on the call (no work order)."
+    program: info
+    mode: info
+    owner: [Metro311]
+    close: info
+    default_priority: P4
+  NSR Social Services:
+    desc: "A social-services question or referral answered on the call."
+    program: info
+    mode: info
+    owner: [Metro311]
+    close: info
+    default_priority: P4
+  NSR Miscellaneous:
+    desc: "A miscellaneous question answered on the call."
+    program: info
+    mode: info
+    owner: [Metro311]
+    close: info
+    default_priority: P4
+  NSR Government:
+    desc: "A question about government services or elected offices."
+    program: info
+    mode: info
+    owner: [Metro311]
+    close: info
+    default_priority: P4
+  NSR Utility:
+    desc: "A question about a utility (water, gas, electric) answered or referred on the call."
+    program: info
+    mode: info
+    owner: [Metro311]
+    close: info
+    default_priority: P4
+  NSR Severe Weather:
+    desc: "A question during severe weather: closures, shelters, storm debris."
+    program: info
+    mode: info
+    owner: [Metro311]
+    close: info
+    default_priority: P4
+  NSR Events:
+    desc: "A question about a public event."
+    program: info
+    mode: info
+    owner: [Metro311]
+    close: info
+    default_priority: P4

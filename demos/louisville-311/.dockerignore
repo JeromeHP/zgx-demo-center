@@ -1,0 +1,9 @@
+# data/ is mounted at run time, never baked into the image.
+data/
+runtime/
+scripts/
+**/__pycache__/
+*.pyc
+*.md
+*.sh
+.git/

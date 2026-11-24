@@ -40,7 +40,7 @@ after some future change.
 
 ### Ollama crashes qwen3.6:35b on prompts of 1024+ tokens (affects Grant Machine too)
 - **Severity:** degrades-demo
-- **Area:** env, grant, wildfire, pii
+- **Area:** env, grant, wildfire, pii, metro311
 - **Found:** 2026-11-04
 - **Symptom:** a request to `qwen3.6:35b` (or a model built `FROM` it) returns HTTP 500
   `CUDA error: an illegal memory access was encountered`. It repeats on every retry while the
@@ -55,8 +55,18 @@ after some future change.
   a 500 on a long prompt, this is the first suspect. The PII Redaction Agent does not set
   `num_batch` either; its prompts are well past 1024 tokens and it ran clean on Ollama 0.34.0
   (the version on the ZGX Nano as of 2026-11-12), so re-test it before upgrading Ollama there.
+- **Measured 2026-11-13 on the Nano (Ollama 0.34.0):**
+  - A 1,889-token prompt on a fresh default-batch runner ran clean, so the crash does not
+    reproduce on this version.
+  - Mixing `num_batch` values against the shared `qwen3.6:35b` is expensive: alternating 256 and
+    the default reloaded the 22 GB model on every switch (`load_duration` 9–10 s).
+  - So Louisville 311, which shares the resident model with PII and Grant, sends **no**
+    `num_batch` by default. `OLLAMA_NUM_BATCH=256` restores the workaround if a newer Ollama
+    crashes again.
+  - Wildfire is unaffected either way: it runs its own `fire-analyst` copy.
 - **Fix:** not scheduled. Options: pass `num_batch` from Grant's client, add
-  `PARAMETER num_batch 256` to a Grant Modelfile, or re-test on a newer Ollama.
+  `PARAMETER num_batch 256` to a Grant Modelfile, or re-test on a newer Ollama. Whatever is
+  chosen, every demo sharing one model tag must send the same value, or each switch reloads it.
 
 ### Wildfire Atlas only knows fires through 2020
 - **Severity:** cosmetic

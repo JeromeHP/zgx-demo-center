@@ -120,6 +120,7 @@ and back-end ports ride whichever host you open the launcher on.
 | vehicle      | 8097         | /                       | Vehicle Inspection — Ollama mistral-small3.2 |
 | wildfire     | 8098         | /                       | Wildfire History Atlas — Ollama qwen3.6:35b + DuckDB |
 | mission      | 8099         | /                       | Mission Continues — deterministic sim + Ollama qwen3.6:35b advisor |
+| metro311     | 8100         | /                       | Louisville 311 Service Desk — Ollama qwen3.6:35b + DuckDB |
 | pharmacy     | 8000         | /                       | shares 8000                            |
 | pii          | 8000         | /app/                   | shares 8000 — PII Redaction Agent, Ollama qwen3.6:35b |
 | isr          | 8093         | /                       | Multi-Domain ISR Analyst — Ollama qwen2.5vl:7b |

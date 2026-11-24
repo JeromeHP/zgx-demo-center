@@ -1,0 +1,13 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+httpx==0.28.1
+duckdb==1.2.2
+sqlglot==26.16.4
+pyarrow==19.0.1
+h3==4.2.2
+PyYAML==6.0.2
+# python:3.12-slim has no system zoneinfo database; eras.py needs America/New_York.
+tzdata==2025.2
+# Crew routing (aarch64 + x86_64 wheels).
+ortools==9.15.6755
+jsonschema==4.23.0

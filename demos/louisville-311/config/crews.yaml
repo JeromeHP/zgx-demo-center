@@ -1,0 +1,86 @@
+# SIMULATED crews, depots and shifts -- the city publishes no crew or work-order
+# data, so these are plausible demo defaults, labelled SIMULATED wherever they
+# appear. The what-if controls change crew counts and shift length per program
+# on a copy; this file is never written by the app.
+#
+# A program is a pool of crews that share skills: every request type whose
+# playbook names the program can be routed to any of its crews. Crews are
+# generated round-robin over the program's depots (PW-1 at the first depot,
+# PW-2 at the second, ...). Times are minutes.
+
+simulated: true
+
+depots:
+  W: {name: "SIM West yard",    lat: 38.2460, lon: -85.8050, simulated: true}
+  C: {name: "SIM Central yard", lat: 38.2365, lon: -85.7420, simulated: true}
+  E: {name: "SIM East yard",    lat: 38.2350, lon: -85.6000, simulated: true}
+  S: {name: "SIM South yard",   lat: 38.1400, lon: -85.7550, simulated: true}
+
+shift:
+  start: "07:00"
+  minutes: 510         # 07:00-15:30
+  break_minutes: 30    # unpaid lunch, not available for work or travel
+  overtime_max: 120    # what the planner may add per crew, with a reason
+
+programs:
+  roads:
+    name: Roads & sidewalks
+    crew_label: pothole crew
+    crews: 5
+    depots: [C, W, E, S]
+  signs_signals:
+    name: Signs, signals & lights
+    crew_label: signal tech
+    crews: 3
+    depots: [C, E, S]
+  collection:
+    name: Solid-waste collection
+    crew_label: route truck
+    crews: 4
+    depots: [W, C, E, S]
+  bulk_dumping:
+    name: Bulk pickup & dumping
+    crew_label: bulk truck
+    crews: 4
+    depots: [W, C, E, S]
+    appointments:
+      slots_per_zone_day: 15   # Large Item Appointment slots per zone per day (60/day over 4 zones;
+                               # the city averaged ~75 a day in 2025-26)
+      lead_days: 2             # earliest slot after the request
+      days: [Mon, Tue, Wed, Thu, Fri]
+  code_enforcement:
+    name: Code enforcement inspectors
+    crew_label: inspector
+    crews: 8
+    depots: [C, W, E, S]
+  parks_forestry:
+    name: Parks & forestry
+    crew_label: parks crew
+    crews: 3
+    depots: [C, E, S]
+  health_apcd:
+    name: Health & air-quality inspectors
+    crew_label: inspector
+    crews: 2
+    depots: [C, E]
+  animal:
+    name: Animal services
+    crew_label: officer
+    crews: 3
+    depots: [W, C, S]
+  vector:
+    name: Vector control
+    crew_label: spray tech
+    crews: 1
+    depots: [S]
+
+# Work that leaves the city's crews: a packet and an SLA tracker, no routes.
+partners:
+  name: Partner agencies
+  members: [Kentucky Transportation Cabinet, MSD Construction Plan Reviewers, MSD Flood Plain, Louisville Water,
+            LG&E, LMPD, Parking Authority River City, Public Works Engineering, Waterfront Development Corporation,
+            Fire Department]
+outreach:
+  name: Street outreach (human decisions only)
+info:
+  name: Info calls (answered, no work)

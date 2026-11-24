@@ -382,6 +382,7 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
     <div class="card" style="--card-color:#1d6fa4;--icon-color:var(--ind-defense)" data-industry="government" data-demo="8"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="1" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="23" y2="12"/></svg></div><div class="card-tg"><div class="card-title">Multi-Domain ISR Analyst</div><div class="card-industry">Defense · Multi-Domain ISR</div></div><span class="ibadge ib-missing" id="cbadge-isr">Needs Setup</span></div><div class="card-desc">Drop in a photo of a ship, an aircraft or a ground vehicle. On <strong>Auto</strong> the model decides which it is, routes it to the right branch &mdash; Navy, Air, Army or Coast Guard &mdash; and writes that branch&#39;s report: identification, threat level, recommendations and a synthetic position. Flip a ship between Navy and Coast Guard to see one image read for two missions. qwen2.5vl:7b via Ollama.</div><div class="card-tags"><span class="tag" data-color="cyan">qwen2.5vl:7b</span><span class="tag" data-color="green">Ollama</span><span class="tag">Vision LM</span><span class="tag" data-color="violet">Auto-routing</span><span class="tag" data-color="amber">4 Branches</span><span class="tag" data-color="slate">Docker</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8093</strong>~6GB · Ollama<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~20–30 sec to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(8)">Details</button><button class="btn btn-primary" id="card-btn-isr" onclick="loadAndOpen('isr')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-isr"></div></div>
     <div class="card" style="--card-color:#0d7e6e;--icon-color:var(--ind-healthcare)" data-industry="healthcare" data-demo="9"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M10.5 1.5H8A6.5 6.5 0 0 0 1.5 8v0A6.5 6.5 0 0 0 8 14.5h2.5"/><path d="M13.5 22.5H16A6.5 6.5 0 0 0 22.5 16v0A6.5 6.5 0 0 0 16 9.5h-2.5"/><line x1="8" y1="12" x2="16" y2="12"/></svg></div><div class="card-tg"><div class="card-title">Clinical Drug Interaction Analysis</div><div class="card-industry">Healthcare · Clinical Decision Support</div></div><span class="ibadge ib-missing" id="cbadge-pharmacy">Needs Setup</span></div><div class="card-desc">Mixtral-8x7B (47B params) via Ollama with RAG-augmented clinical DDI database. Simple or complex polypharmacy analysis with severity classification and action items.</div><div class="card-tags"><span class="tag" data-color="cyan">Mixtral 8x7B Q4</span><span class="tag" data-color="green">Ollama</span><span class="tag" data-color="amber">RAG-Augmented</span><span class="tag" data-color="red">HIPAA</span><span class="tag" data-color="slate">Docker</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8000</strong>~28GB model<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~5–8 min to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(9)">Details</button><button class="btn btn-primary" id="card-btn-pharmacy" onclick="loadAndOpen('pharmacy')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-pharmacy"></div></div>
     <div class="card" style="--card-color:#0096d6;--icon-color:var(--ind-robotics)" data-industry="healthcare" data-demo="10"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg></div><div class="card-tg"><div class="card-title">Robotic Medical Triage Voice Agent</div><div class="card-industry">Healthcare · Robotics</div></div><span class="ibadge ib-missing" id="cbadge-medical">Needs Setup</span></div><div class="card-desc">Fully local voice triage agent running on HP ZGX Nano + Reachy Mini robot. Patient speaks to the robot — Whisper STT (GPU, &lt;0.2s), Llama 3.1 8B AWQ via vLLM, Piper TTS — total response under 2s. Live transcript dashboard with medical record export. HIPAA-ready, air-gapped capable.</div><div class="card-tags"><span class="tag" data-color="cyan">Whisper STT</span><span class="tag">Llama 3.1 8B AWQ</span><span class="tag" data-color="blue">vLLM</span><span class="tag" data-color="indigo">Piper TTS</span><span class="tag" data-color="slate">Docker</span><span class="tag" data-color="red">HIPAA-Ready</span><span class="tag" data-color="orange">Reachy Mini Required</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8090</strong>~6GB VRAM · vLLM<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~2–4 min to load</div><div id="robot-warn-medical" style="color:#d97706;font-size:10px;font-weight:600;">⚠ Requires Reachy Mini robot</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(10)">Details</button><button class="btn" id="card-btn-medical" style="background:var(--sur);color:var(--dim);box-shadow:inset 2px 2px 4px var(--shadow-dark),inset -2px -2px 4px var(--shadow-light);cursor:not-allowed;pointer-events:none;" disabled>Requires Reachy Mini</button></div></div><div class="status-ticker" id="status-ticker-medical"></div></div>
+    <div class="card" style="--card-color:#1d4e89;--icon-color:var(--ind-robotics)" data-industry="government" data-demo="11"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/><circle cx="12" cy="10.5" r="1.6"/></svg></div><div class="card-tg"><div class="card-title">Louisville 311 Service Desk</div><div class="card-industry">Public Sector · City Services</div></div><span class="ibadge ib-missing" id="cbadge-metro311">Needs Setup</span></div><div class="card-desc">Louisville Metro&#39;s real 311 record (350,000 requests, 2025&ndash;26) worked by local AI agents. <strong>Triage</strong>: replay a real day and an agent classifies each request blind to the city&#39;s label, sets a priority above the playbook&#39;s hazard floor, spots duplicates and routes it &mdash; anything that changes who does the work goes to a person. <strong>Plan</strong>: per-type playbooks drive a planner agent per crew program (routes, inspections with follow-ups, appointment slots, hotspot sweeps, partner hand-offs) on an OR-Tools draft, compared with first-come-first-served; a supervisor approves. <strong>Citizens</strong>: every request gets a status note from the plan (checked model rewrite, English or Spanish), and a visitor can report an issue that is triaged on the spot. <strong>Research</strong>: plain-English questions over the whole record. Booth loop runs it all hands-free. Crews are simulated and labelled; qwen3.6:35b via Ollama.</div><div class="card-tags"><span class="tag" data-color="cyan">qwen3.6:35b</span><span class="tag" data-color="green">Ollama</span><span class="tag" data-color="violet">Agentic · triage + planning</span><span class="tag" data-color="amber">Human-in-the-loop</span><span class="tag" data-color="orange">OR-Tools routing</span><span class="tag" data-color="slate">Docker</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8100</strong>~22GB · Ollama<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~10–20 sec to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(11)">Details</button><button class="btn btn-primary" id="card-btn-metro311" onclick="loadAndOpen('metro311')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-metro311"></div></div>
 
   </div></div>
 </div>
@@ -662,6 +663,29 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
       </div>
     </div>
 
+    <!-- LOUISVILLE 311 -->
+    <div class="install-row" id="row-metro311">
+      <div class="ir-header">
+        <div class="ir-icon" style="--icon-color:var(--ind-robotics)"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/><circle cx="12" cy="10.5" r="1.6"/></svg></div>
+        <div class="ir-info"><div class="ir-name">Louisville 311 Service Desk</div><div class="ir-meta">Public Sector · Port 8100 · ~22GB model + ~60MB data</div></div>
+        <span class="tag" style="--card-color:#1d4e89">Docker</span>
+        <span class="ibadge ib-missing" id="status-metro311">Needs Setup</span>
+        <div class="ir-actions">
+          <button class="btn btn-install" id="btn-metro311" onclick="startInstall('metro311')">⬇ Install</button>
+        </div>
+      </div>
+      <div class="ir-reqs">
+        <div class="rline met"><span class="ri">✓</span> <span class="hw-docker">—</span> · <span class="hw-runtime">—</span> · <span class="hw-mem">—</span></div>
+        <div class="rline unmet"><span class="ri">✗</span> qwen3.6:35b (~22GB, shared with Grant Machine and PII) · Louisville 311 records 2025–26 + offline street basemap (internet needed at install only)</div>
+      </div>
+      <div class="install-console" id="console-metro311">
+        <div class="ic-toolbar"><span class="ic-title" id="ict-metro311">Installing…</span><button class="ic-close" onclick="closeConsole('metro311')">✕</button></div>
+        <div class="step-bar" id="steps-metro311"></div>
+        <div class="step-label" id="steplbl-metro311">Preparing…</div>
+        <div class="ic-output" id="out-metro311"></div>
+      </div>
+    </div>
+
     <!-- ROBOTIC MEDICAL -->
     <div class="install-row" id="row-medical">
       <div class="ir-header">
@@ -729,8 +753,8 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
 <script>
 const API = `http://${window.location.hostname}:8086`;
 const nanoIP = window.location.hostname;
-const DEMO_IDS = ['pharmacy','pii','isr','medical','pipeline','vision','spectrum','grant','vehicle','wildfire','mission'];
-const STEP_COUNTS = {pharmacy:3,pii:3,isr:2,medical:3,pipeline:0,vision:0,spectrum:3,grant:4,vehicle:3,wildfire:6,mission:3};
+const DEMO_IDS = ['pharmacy','pii','isr','medical','pipeline','vision','spectrum','grant','vehicle','wildfire','mission','metro311'];
+const STEP_COUNTS = {pharmacy:3,pii:3,isr:2,medical:3,pipeline:0,vision:0,spectrum:3,grant:4,vehicle:3,wildfire:6,mission:3,metro311:5};
 
 // ── Phase 3 demo shell ────────────────────────────────────────────────────
 // Wraps each launched demo in an iframe overlay with a hot-zone Return panel
@@ -959,7 +983,7 @@ const PORT_CONFLICTS = {
   pharmacy: [8000], pii: [8000], isr: [8093],
   medical: [8090],
   pipeline: [8088], vision: [8094], spectrum: [8089], grant: [8095],
-  vehicle: [8097], wildfire: [8098], mission: [8099]
+  vehicle: [8097], wildfire: [8098], mission: [8099], metro311: [8100]
 };
 function portsOverlap(a, b) {
   for (const p of a) if (b.includes(p)) return true;
@@ -971,7 +995,7 @@ function portsOverlap(a, b) {
 // health_url in install_plans.py.
 const HEALTH_CHECK_DEMOS = ['pharmacy', 'pii', 'isr', 'medical',
                             'pipeline', 'vision', 'spectrum',
-                            'grant', 'vehicle', 'wildfire', 'mission'];
+                            'grant', 'vehicle', 'wildfire', 'mission', 'metro311'];
 const HEALTH_CHECK_PATHS = {
   'pharmacy': '/api/health',
   'pii': '/api/health',
@@ -988,17 +1012,19 @@ const HEALTH_CHECK_PATHS = {
   // Reports degraded (not an error) while the model is cold; 200 once data is loaded.
   'wildfire': '/api/health',
   // Pure-Python simulation: healthy as soon as uvicorn binds.
-  'mission': '/api/health'
+  'mission': '/api/health',
+  // Same shape as wildfire: degraded while the model is cold, 200 once data is loaded.
+  'metro311': '/api/health'
 };
 const PORT_PATHS = {
   pharmacy:'/', pii:'/app/', isr:'/',
   medical:'/',
-  pipeline:'/', vision:'/', spectrum:'/', grant:'/', vehicle:'/', wildfire:'/', mission:'/'
+  pipeline:'/', vision:'/', spectrum:'/', grant:'/', vehicle:'/', wildfire:'/', mission:'/', metro311:'/'
 };
 const MEM_GB = {
-  pharmacy:28, pii:20, isr:6, medical:6, pipeline:42, vision:44, spectrum:43, grant:24, vehicle:16, wildfire:23, mission:23
+  pharmacy:28, pii:20, isr:6, medical:6, pipeline:42, vision:44, spectrum:43, grant:24, vehicle:16, wildfire:23, mission:23, metro311:23
 };
-const DOCKER_DEMOS = ['pharmacy','pii','isr','medical','vehicle','wildfire','mission'];
+const DOCKER_DEMOS = ['pharmacy','pii','isr','medical','vehicle','wildfire','mission','metro311'];
 
 // Track what is currently running
 let runningDemos = new Set();
@@ -1184,7 +1210,7 @@ const LOAD_TIMES = {
   pharmacy:'5–8 min', pii:'20–30 sec',
   medical:'2–4 min',
   isr:'20–30 sec', pipeline:'60–90 sec', vision:'60–90 sec',
-  spectrum:'30–60 sec', grant:'~10 sec', vehicle:'20–30 sec', wildfire:'20–30 sec', mission:'~10 sec'
+  spectrum:'30–60 sec', grant:'~10 sec', vehicle:'20–30 sec', wildfire:'20–30 sec', mission:'~10 sec', metro311:'10–20 sec'
 };
 
 // How long to wait for a demo before declaring the launch failed, in seconds.
@@ -1204,7 +1230,9 @@ const LAUNCH_BUDGET_S = {
   // Loads 2.3M rows into DuckDB at startup (~5-10 s); the model loads on first question.
   wildfire: 120,
   // No data to load at startup; the model loads on the first recommendation.
-  mission: 90
+  mission: 90,
+  // Same thin client; 182k rows load into DuckDB in ~1 s, the model on first question.
+  metro311: 120
 };
 const DEFAULT_LAUNCH_BUDGET_S = 180;
 const POLL_INTERVAL_MS = 5000;
@@ -1399,7 +1427,7 @@ async function loadAndOpen(id) {
 
   // Release Ollama GPU memory before starting vLLM/Ollama demos
   const VLLM_DEMOS = ['medical', 'pharmacy'];
-  const OLLAMA_DEMOS = ['pipeline', 'pii', 'vision', 'spectrum', 'grant'];
+  const OLLAMA_DEMOS = ['pipeline', 'pii', 'vision', 'spectrum', 'grant', 'metro311'];
   if ((VLLM_DEMOS.includes(id) || OLLAMA_DEMOS.includes(id)) && !runningDemos.has(id)) {
     try {
       await fetch(API+'/ollama_release', {method:'POST'});
@@ -2029,11 +2057,16 @@ const DEMOS=[
    talk:'"All speech recognition, language understanding, and speech synthesis run on this HP ZGX Nano. Total response time is under two seconds. The patient\'s data never leaves this room."',
    pts:[{s:'Sub-2-second response',t:' — whisper.cpp CUDA for Blackwell (sm_121) is 50× faster than CPU.'},{s:'Fully air-gapped',t:' — works with zero internet. Critical for HIPAA, government, and defense.'},{s:'Expressive robot presence',t:' — antenna and head movements show listening, thinking, and speaking states.'},{s:'Live transcript dashboard',t:' — real-time display with token counter, export as medical record.'}],
    },
+  {id:11,icon:'🏙️',color:'#1d4e89',kicker:'Public Sector · City Services',title:'Louisville 311 Service Desk',port:8100,path:'/',
+   desc:'Louisville Metro publishes every 311 service request as open data; this demo loads 2025 and 2026 (about 350,000 requests, 55 request types) and puts local AI agents to work on them. Dispatch: replay a real day — requests arrive in the city\'s own order and a triage agent classifies each one from its description (blind to the type the city filed, then scored against it), sets a priority above the playbook\'s hazard-phrase floor, checks nearby open requests for duplicates and routes it by the playbook; anything that changes who does the work, every P1 and every sensitive case goes to a person, or to a fail-safe countdown in hands-free mode. Plan: every request type has an editable playbook (owner, mode, SLA, on-site time); a planner agent per crew program takes an OR-Tools draft and handles the exceptions — hotspot sweeps, P1 overtime or escalation, deferrals with reasons, follow-up inspections, appointment slots — then briefs each crew, and its plan is shown against first-come-first-served on the same crews before a supervisor approves, overrides or sends it back. Research: plain-English questions become checked SQL with a map. The city publishes no crew data, so crews and depots are simulated and labelled as such everywhere.',
+   talk:'"This is a real city\'s 311 queue. The agent reads each call the way a dispatcher would — without peeking at how the city filed it — and when it disagrees in a way that changes who does the work, it asks a person. Then a second agent turns the backlog into tomorrow\'s routes: it sweeps the dumping hotspots, makes sure every P1 is on a truck or in front of a supervisor, and shows you how much better that is than first-come-first-served. Nothing leaves this box."',
+   pts:[{s:'Blind triage, scored honestly',t:' — the agent never sees the filed type or the request id; agreement with the city\'s label is reported as agreement, not accuracy.'},{s:'Playbooks per request type',t:' — owner, mode, SLA and hazard phrases for all 55 types, editable by a supervisor; every run pins the version it used.'},{s:'Agent plans, solver routes',t:' — OR-Tools drafts; the planner agent handles sweeps, P1s, overtime and deferrals with reasons; a gate refuses an incomplete plan.'},{s:'People decide',t:' — review queue for triage, approve / override / send back for plans, and an audit log of every decision.'},{s:'Residents are told',t:' — a status note per request from the plan\'s facts; a model rewrite (or Spanish) is shown only if every date and agency survives and nothing is claimed as fixed.'}],
+   },
 ];
 
 // Maps a DEMOS entry's numeric id → the string demo key used by openDemo /
 // PORT_CONFLICTS / PORT_PATHS (which are string-keyed, e.g. 'vision').
-const DEMO_KEY_BY_ID=['mission','grant','pii','wildfire','vehicle','spectrum','pipeline','vision','isr','pharmacy','medical'];
+const DEMO_KEY_BY_ID=['mission','grant','pii','wildfire','vehicle','spectrum','pipeline','vision','isr','pharmacy','medical','metro311'];
 
 function openModal(idx){
   const d=DEMOS[idx];

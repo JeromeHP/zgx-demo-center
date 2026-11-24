@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+
+# Everything under data/ is generated at install (scripts/fetch_data.sh):
+# the raw ArcGIS pages, requests.parquet, the PMTiles extract, glyphs/sprites.
+data/*
+!data/.gitkeep
+*.parquet
+*.pmtiles
+*.log
+
+# Supervisor playbook edits and the audit log (docker-compose mounts it read-write).
+runtime/

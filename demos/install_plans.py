@@ -435,8 +435,11 @@ INSTALL_PLANS = {
         # Grace CPU inside a python:3.12-slim container -- no GPU in the
         # container, so no profile overrides and no `requires`.
         "steps": [
-            # Shared with Grant Machine: a no-op download when Grant is installed.
-            {"label": "Pulling analyst model (~22GB — qwen3.6:35b)", "cmd": "ollama pull qwen3.6:35b"},
+            # Shared with Grant Machine and PII. Guarded, the way PII's step is:
+            # a bare `ollama pull` on a box that already has the tag can swap
+            # the build under the demos sharing it (pii README, "pull" warning).
+            {"label": "Pulling analyst model (~22GB — qwen3.6:35b)",
+             "cmd": "ollama list | grep -q '^qwen3.6:35b' || ollama pull qwen3.6:35b"},
             # 8k-context registration (Modelfile.fire); same pattern as vehicle-inspector.
             {"label": "Registering Ollama model (fire-analyst, 8k context)",
              "cmd": "ollama list | grep -q '^fire-analyst' || (cd {dir} && ollama create fire-analyst -f Modelfile.fire)"},
@@ -501,6 +504,48 @@ INSTALL_PLANS = {
             ],
             "ollama_model": "mission-advisor",
             "path": "~/demos/mission-continues",
+        },
+    },
+    "metro311": {
+        "name": "Louisville 311 Service Desk",
+        "dir": "louisville-311",
+        # Ported from wildfire (same thin-client shape): DuckDB on the CPU in a
+        # python:3.12-slim container, host Ollama for the model. No GPU in the
+        # container, so no profile overrides and no `requires`.
+        "steps": [
+            # Guarded, unlike a bare pull: an `ollama pull` on a box that already
+            # has the tag can swap the build under PII and Grant Machine, which
+            # share this copy (pii-demo-containerized-docker/README.md).
+            {"label": "Pulling analyst model (~22GB — qwen3.6:35b, shared with PII and Grant)",
+             "cmd": "ollama list | grep -q '^qwen3.6:35b' || ollama pull qwen3.6:35b"},
+            # Before the data steps: the fetch and the dataset build run inside this image.
+            {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
+            {"label": "Map glyphs and sprites", "cmd": "cd {dir} && bash scripts/fetch_data.sh assets"},
+            {"label": "Louisville 311 requests (ArcGIS → requests.parquet)",
+             "cmd": "cd {dir} && bash scripts/fetch_data.sh requests",
+             "heartbeat": {"label": "311 records", "path": "{dir}/data/raw", "total_gb": 0.02}},
+            {"label": "Offline Louisville basemap (Protomaps extract, street detail)",
+             "cmd": "cd {dir} && bash scripts/fetch_data.sh basemap",
+             "heartbeat": {"label": "basemap", "path": "{dir}/data/tiles", "total_gb": 0.035}},
+        ],
+        "launch_cmd": "cd {dir} && bash ./start.sh -d",
+        # 8100: 8099 went to Mission Continues, registered the same day; this is the
+        # next free slot. One port only -- inference
+        # is host Ollama on 11434, so there are no extra_ports to free.
+        "port": 8100,
+        "port_path": "/",
+        "health_url": "http://localhost:8100/api/health",
+        "teardown_strategy": {"type": "docker_compose"},
+        "discovery": {"type": "docker_container", "patterns": ["louisville-311"]},
+        "readiness_check": {
+            "files": [
+                "~/demos/louisville-311/backend/main.py",
+                "~/demos/louisville-311/frontend/index.html",
+                "~/demos/louisville-311/data/requests.parquet",
+                "~/demos/louisville-311/data/tiles/basemap.pmtiles",
+            ],
+            "ollama_model": "qwen3.6:35b",
+            "path": "~/demos/louisville-311",
         },
     },
 }

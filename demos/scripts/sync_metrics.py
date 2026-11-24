@@ -29,6 +29,7 @@ TARGETS = [
     "automotive-vehicle-inspection/backend/zgx_metrics.py",
     "wildfire-atlas/backend/zgx_metrics.py",
     "mission-continues/backend/zgx_metrics.py",
+    "louisville-311/backend/zgx_metrics.py",
 ]
 
 HEADER = (
