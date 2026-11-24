@@ -52,7 +52,7 @@ Options:
   --skip-<demo>       Skip a specific demo by id (can be repeated)
                       e.g. --skip-pharmacy --skip-isr
                       ids: pharmacy pii isr medical vision spectrum pipeline
-                           grant vehicle wildfire mission metro311
+                           grant vehicle wildfire metro311
 
 Example:
   ./install.sh --dry-run

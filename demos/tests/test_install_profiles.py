@@ -68,7 +68,7 @@ def test_ollama_backed_demos_run_on_every_profile(as_profile):
     whole reason they are free to port."""
     for profile in ("nvidia-cuda", "amd-rocm", "cpu-only"):
         as_profile(profile)
-        for demo_id in ("grant", "pii", "pharmacy", "isr", "vehicle", "wildfire", "mission", "metro311"):
+        for demo_id in ("grant", "pii", "pharmacy", "isr", "vehicle", "wildfire", "metro311"):
             assert server.plan_is_supported(PLANS[demo_id]), f"{demo_id} blocked on {profile}"
 
 

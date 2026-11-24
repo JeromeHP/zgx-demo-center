@@ -89,7 +89,6 @@ Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher
 | 8095 | Grant Machine (native, no Docker) | `grant-machine/` |
 | 8097 | Port-of-Entry Vehicle Inspection | `automotive-vehicle-inspection/` |
 | 8098 | Wildfire History Atlas | `wildfire-atlas/` |
-| 8099 | Mission Continues | `mission-continues/` |
 | 8100 | Louisville 311 Service Desk | `louisville-311/` |
 | 8000 | Pharmacy or PII (one at a time — they share the port by design) | their subdirs |
 | 8093 | Multi-Domain ISR Analyst | `defense-isr/` |
@@ -110,7 +109,6 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 | Multi-Domain ISR Analyst | Docker, Ollama | 8093 | One vision model, four branch profiles (Navy maritime, Air range surveillance, Army ground vehicles, Coast Guard maritime law enforcement). On Auto the model decides whether the image shows a vessel, aircraft or ground vehicle and routes it to a profile, showing its reasoning. qwen2.5vl:7b. Replaces the separate Maritime and NAWSCL demos. |
 | Port-of-Entry Vehicle Inspection | Docker, Ollama | 8097 | A simulated RoRo vessel discharges Stellantis vehicles through a multi-camera portal: 2–4 views per vehicle, triaged live in one call and routed to Cleared / Needs inspection / Hold, with an inspector queue that shows which camera caught the damage, and a CSV report. Mistral Small 3.2 (24B). 20 vehicles in ~2:45 live, plus a labelled 57-vehicle replay. |
 | Wildfire History Atlas | Docker, Ollama + DuckDB | 8098 | 2.3M US wildfires (USFS FPA-FOD, 1992–2020) on an interactive map: H3 hex bins zoomed out, real burned-area circles zoomed in, year-by-year playback. Plain-English questions become DuckDB SQL via qwen3.6:35b; the briefing is written from the query result only. Offline basemap. |
-| Mission Continues | Docker, Ollama | 8099 | An AI dispatcher agent runs a delivery fleet on a city map: it watches the trucks, investigates disruptions with tools (reroute, re-order, reassign, spare truck, route optimizer), fixes small problems itself and brings costly decisions to the human. Visitors close bridges, jam traffic, break down trucks or add rush orders. A deterministic simulation computes every time and route; qwen3.6:35b (`mission-advisor`) decides. |
 | Louisville 311 Service Desk | Docker, Ollama + DuckDB + OR-Tools | 8100 | Louisville Metro's real 311 record (2025–26, ~350k requests) worked by local agents. A triage agent replays a real day blind to the city's labels (classify, prioritise, de-duplicate, route; a person reviews what changes who does the work). Per-type playbooks drive a planner agent per crew program on an OR-Tools draft (sweeps, inspections + follow-ups, appointment slots, partner hand-offs), compared with first-come-first-served; a supervisor approves. Plus a research chatbot over the record. Crews are simulated and labelled. qwen3.6:35b. |
 | Robotic Medical Triage | Docker, vLLM + Whisper + Piper | 8090 | Voice triage. Requires a Pollen Robotics Reachy Mini on the same network. |
 
@@ -138,7 +136,7 @@ Curtis Burkhalter authored the original versions of Maritime, Pharmacy, PII, Bal
 - Vehicle Inspection: vendored from `automotive-vehicle-inspection-demo` @ `61f7c46`, ported from in-container vLLM to a thin host-Ollama client (same pattern as the ISR Analyst), port remapped from 8095 (Grant Machine's) to 8097, rebranded from Mercedes-Benz to Stellantis
 - All Docker demos: dynamic-IP detection so they bind to whichever interface the Nano is currently using
 
-Pipeline Pulse, AI Vision and Spectrum Duel are native (non-Docker) demos developed in this repo. Wildfire History Atlas, Mission Continues and Louisville 311 Service Desk are Docker demos developed in this repo; data credits are in each demo's README.
+Pipeline Pulse, AI Vision and Spectrum Duel are native (non-Docker) demos developed in this repo. Wildfire History Atlas and Louisville 311 Service Desk are Docker demos developed in this repo; data credits are in each demo's README.
 
 ## Stability and updates
 
