@@ -17,7 +17,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 FAILED=0
 EXCLUDES=(--binary-files=without-match
           --exclude-dir=__pycache__ --exclude-dir=.git --exclude-dir=node_modules
-          --exclude-dir=models --exclude-dir=venv --exclude-dir=document-translate-env
+          --exclude-dir=models --exclude-dir=venv
           --exclude=*.pyc --exclude=*.log --exclude=*.json --exclude=*.md)
 
 # Vendor and product names that must not be asserted in presenter-visible markup.

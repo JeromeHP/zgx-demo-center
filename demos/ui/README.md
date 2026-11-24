@@ -3,7 +3,7 @@
 One chrome, every demo. The bar at the top, the meter strip and the footer are
 **fixed and identical** across the suite; everything between them is the demo's
 own. A demo author gets to design their demo — they do not get to redesign the
-frame it sits in, because the frame is what makes eleven demos read as one
+frame it sits in, because the frame is what makes a dozen demos read as one
 product on a stand.
 
 ## Opting in

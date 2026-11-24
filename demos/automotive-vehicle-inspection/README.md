@@ -262,7 +262,7 @@ take precedence over upstream's wherever they disagree:
 |---|---|---|
 | vLLM in an NGC container, FP8 checkpoint | Thin `python:3.12-slim` client over host Ollama | NGC vLLM is NVIDIA-only, and a second vLLM cannot share the GPU with Maritime's |
 | Host port 8095, container port 8000, internal vLLM on 8090 | **8097**, bound directly under `network_mode: host` | 8095 is Grant Machine, 8000 the shared Maritime/Pharmacy/PII port, 8090 Medical. Published ports would also bypass ufw (`tools/lockdown-tailnet.sh`) |
-| `start.sh` prompts if :8091 is busy | No prompt | 8091 is Construction here, and a prompt would hang the launcher's SSE stream |
+| `start.sh` prompts if :8091 is busy | No prompt | A prompt would hang the launcher's SSE stream |
 | Own header with HP chip, Google Fonts, "Powered by" a named device | Shared ZGX chrome, system fonts, device label from `/sysinfo` | `demos/ui/README.md`, air-gap, `scripts/audit_hardware_strings.sh` |
 | One photo at a time, 4 Mercedes samples | Multi-camera vessel lane with human review; 57 Stellantis vehicles, 125 open-licence views | Customer demo |
 | `restart: unless-stopped`, bare `curl -f` healthcheck | `restart: "no"`, healthcheck greps `vehicle-inspection` | A crash loop hides the error; a bare probe can be answered by another service |

@@ -59,7 +59,6 @@ assets/yolov8s-onnx.tar.gz
 *.bak*
 *-bak
 *venv*/
-document-translate-env/
 nohup.out
 zgx-demo-center-chrome/
 

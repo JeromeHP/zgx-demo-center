@@ -305,7 +305,7 @@ def phase_preflight(flags: Flags) -> None:
 
     else:
         # Not a failure. The Ollama-backed demos (ballistics, pii, pharmacy,
-        # grant) and the CPU-only ones (construction) still install and run;
+        # grant) still install and run;
         # only the accelerator-bound demos are unavailable. Saying so beats
         # refusing to install anything, which is what used to happen.
         log_warn(
@@ -877,7 +877,7 @@ def phase_start_servers(flags: Flags) -> None:
 # Ollama over HTTP), so it goes last and its position is not load-bearing.
 # Every step is install-if-missing, so on a provisioned box these stream skips
 # and finish fast.
-WEB_INSTALL_IDS = ["maritime", "pharmacy", "pii", "ballistics", "medical", "construction", "translation", "vision", "spectrum", "pipeline", "grant", "vehicle", "wildfire", "mission"]
+WEB_INSTALL_IDS = ["maritime", "pharmacy", "pii", "ballistics", "medical", "vision", "spectrum", "pipeline", "grant", "vehicle", "wildfire", "mission"]
 
 # ORDER IS LOAD-BEARING and must survive any profile filtering: "vision"
 # pip-installs tensorrt-cu13 into the shared zgx env, which "spectrum" and

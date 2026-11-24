@@ -93,8 +93,6 @@ Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher
 | 8000 | Maritime, Pharmacy, or PII (one at a time — they share the port by design) | their subdirs |
 | 8093 | NAWSCL Aircraft Classification | `ballistics-containerized-docker/` |
 | 8090 | Robotic Medical Triage | `Robotic-medical-AI-assistant/` |
-| 8091 | Construction Safety | `AEC-construction-safety/` |
-| 8092 | Document Translation | `document-translation/` |
 
 Both port-8085 and port-8086 services are started by `run_demos.sh` and run in the background. Stop them with `pkill -f "demo_install_server\|http.server"`.
 
@@ -113,8 +111,6 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 | Port-of-Entry Vehicle Inspection | Docker, Ollama | 8097 | A simulated RoRo vessel discharges Stellantis vehicles through a multi-camera portal: 2–4 views per vehicle, triaged live in one call and routed to Cleared / Needs inspection / Hold, with an inspector queue that shows which camera caught the damage, and a CSV report. Mistral Small 3.2 (24B). 20 vehicles in ~2:45 live, plus a labelled 57-vehicle replay. |
 | Wildfire History Atlas | Docker, Ollama + DuckDB | 8098 | 2.3M US wildfires (USFS FPA-FOD, 1992–2020) on an interactive map: H3 hex bins zoomed out, real burned-area circles zoomed in, year-by-year playback. Plain-English questions become DuckDB SQL via qwen3.6:35b; the briefing is written from the query result only. Offline basemap. |
 | Mission Continues | Docker, Ollama | 8099 | Storm-resupply decision demo on an animated town map: close a bridge, compare a detour against dispatching the reserve, set commander's intent, approve. A deterministic simulation owns every route, time and kit count; qwen3.6:35b (registered as `mission-advisor`) picks between the validated plans and explains the trade-off. |
-| Construction Safety | Docker, voice-enabled | 8091 | OSHA Q&A with offline fallback for job-site use. |
-| Document Translation | Python venv, NLLB-200 | 8092 | 54 language pairs, fully on-device. |
 | Robotic Medical Triage | Docker, vLLM + Whisper + Piper | 8090 | Voice triage. Requires a Pollen Robotics Reachy Mini on the same network. |
 
 ## First-run notes
@@ -133,13 +129,11 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 
 ## Credits
 
-Curtis Burkhalter authored the original versions of Maritime, Pharmacy, PII, Ballistics, Construction, Translation, Robotic Triage, and Vehicle Inspection. The versions vendored in this repo include modifications for ZGX Nano / GB10 compatibility:
+Curtis Burkhalter authored the original versions of Maritime, Pharmacy, PII, Ballistics, Robotic Triage, and Vehicle Inspection. The versions vendored in this repo include modifications for ZGX Nano / GB10 compatibility:
 
 - Pharmacy: ported from llama-cpp-python (broken on SM 12.1) to Ollama, with a 302K-row DDI ChromaDB
 - PII: ported from llama-cpp-python (broken on SM 12.1) to Ollama; later rebuilt as the PII Redaction Agent: one qwen3.6:35b tool-calling agent with GLiNER2, rules and OCR, policy presets, human review and an audit report, replacing the base-vs-fine-tuned comparison
 - Ballistics: vendored from `Fed-air-ballistics-identification-containerized`, ported to a thin Ollama client (same pattern as Pharmacy and PII)
-- Construction: port remapped from 8080 to 8091 to avoid launcher conflicts
-- Translation: port remapped from 8080 to 8092 for the same reason
 - Vehicle Inspection: vendored from `automotive-vehicle-inspection-demo` @ `61f7c46`, ported from in-container vLLM to a thin host-Ollama client (same pattern as Ballistics), port remapped from 8095 (Grant Machine's) to 8097, rebranded from Mercedes-Benz to Stellantis
 - All Docker demos: dynamic-IP detection so they bind to whichever interface the Nano is currently using
 

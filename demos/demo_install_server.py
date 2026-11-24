@@ -484,9 +484,6 @@ async def exit_kiosk():
         port = plan.get("port")
         if port:
             kill_ports.add(int(port))
-    # Native demos also bind a backend port (frontend+100) that isn't a separate
-    # registry entry: construction 8091→8191, translation 8092→8192.
-    kill_ports.update({8191, 8192})
     # process_pattern kills run FIRST (catch a still-loading proc that hasn't bound
     # its port yet — the Exit-during-load orphan), THEN port kills as fallthrough.
     proc_kill_cmds = _proc_pattern_kill(proc_patterns)
@@ -765,11 +762,10 @@ async def _teardown_plan(plan: dict):
     # merely hold an OUTBOUND connection to that port — e.g. THIS install server,
     # which probes demo ports via check_port_alive/_running/_port_check — and
     # `xargs kill -9` would then SIGKILL the install server itself (friendly fire).
-    # Every port the demo occupies, not just the user-facing one. construction and
-    # translation serve a static front end on 8091/8092 but run their real back end
-    # on 8191/8192; killing only the front end left the back end alive holding its
-    # model, invisible to /running (which probes the declared port) until the next
-    # launch happened to reclaim it.
+    # Every port the demo occupies, not just the user-facing one: a plan that runs
+    # a back end on a second port lists it in extra_ports, and killing only the
+    # front end would leave that back end alive holding its model, invisible to
+    # /running (which probes the declared port).
     ports = [plan.get("port"), *(plan.get("extra_ports") or [])]
     for port in [p for p in ports if p]:
         await asyncio.create_subprocess_shell(

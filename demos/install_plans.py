@@ -230,55 +230,6 @@ INSTALL_PLANS = {
             "path": "~/demos/ew-spectrum-duel",
         },
     },
-    "construction": {
-        "name": "Construction Safety Assistant",
-        "dir": "AEC-construction-safety",
-        "steps": [
-            {"label": "Source vendored — no clone needed", "cmd": "echo 'Source vendored in monorepo — skipping upstream clone.'"},
-            {"label": "Installing Python dependencies", "cmd": "cd {dir} && bash ./install.sh"},
-        ],
-        "launch_cmd": "bash $HOME/demos/AEC-construction-safety/start_demo_8091.sh",
-        "port": 8091,
-        # The back end on 8191, NOT the 8091 static file server: that one binds in
-        # about a second while the model is still loading, so checking it reported
-        # "ready" for a demo that could not yet answer a question.
-        "health_url": "http://localhost:8191/",
-        "log_file": None,
-        "extra_ports": [8191],   # back-end API; teardown must free it too
-        "teardown_strategy": {"type": "port_kill"},
-        "discovery": {"type": "port_probe"},
-    },
-    "translation": {
-        "name": "Private Document Translation",
-        "dir": "document-translation",
-        "steps": [
-            {"label": "Source vendored — no clone needed", "cmd": "echo 'Source vendored in monorepo — skipping upstream clone.'"},
-            {"label": "Creating Python virtual environment", "cmd": "cd {dir} && python3 -m venv document-translate-env"},
-            {"label": "Installing Python dependencies", "cmd": "cd {dir} && bash ./install.sh"},
-            # Fix 5: pre-fetch the translation model at INSTALL time so the demo has
-            # NO demo-time internet dependency (the old behavior downloaded ~1.2GB on
-            # the first 'Load Models' click — bad on a locked-down CWC network). The
-            # backend (backend/main.py) loads facebook/nllb-200-distilled-600M via
-            # transformers' from_pretrained() with NO cache_dir and the launcher sets
-            # no HF_HOME, so it reads the DEFAULT HuggingFace cache
-            # (~/.cache/huggingface/hub). We pre-fetch with the DEMO'S OWN venv python
-            # (same huggingface_hub + same default cache resolution as the backend), so
-            # the bytes land exactly where 'Load Models' later looks. snapshot_download
-            # is idempotent — a re-run is a no-op once cached.
-            {"label": "Pre-fetching translation model (~1.2GB — facebook/nllb-200-distilled-600M)",
-             "cmd": "cd {dir} && ./document-translate-env/bin/python -c \"from huggingface_hub import snapshot_download; snapshot_download('facebook/nllb-200-distilled-600M')\"",
-             "heartbeat": {"label": "translation model", "path": "~/.cache/huggingface/hub/models--facebook--nllb-200-distilled-600M", "total_gb": 1.2}},
-        ],
-        "launch_cmd": "bash $HOME/demos/document-translation/start_demo_8092.sh",
-        "port": 8092,
-        "note": "Model (facebook/nllb-200-distilled-600M, ~1.2GB) is pre-fetched into the HuggingFace cache at install time; the UI 'Load Models' button loads it from disk (no download).",
-        # Back end on 8192, not the 8092 static file server — see construction.
-        "health_url": "http://localhost:8192/",
-        "log_file": None,
-        "extra_ports": [8192],   # back-end API; teardown must free it too
-        "teardown_strategy": {"type": "port_kill"},
-        "discovery": {"type": "port_probe"},
-    },
     "pipeline": {
         "name": "Pipeline Pulse — O&G AI Monitoring",
         "dir": "pipeline-pulse",

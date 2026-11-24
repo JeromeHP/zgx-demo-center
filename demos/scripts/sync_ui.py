@@ -40,8 +40,6 @@ FRONTENDS = {
     "pii":          ("pii-demo-containerized-docker/frontend/index.html", "Security / Data Privacy"),
     "pharmacy":     ("healthcare-pharmacy-containerized-docker/frontend/index.html", "Healthcare / Clinical"),
     "maritime":     ("Fed-Navy-containerized-docker/frontend/index.html", "Defense / Navy"),
-    "construction": ("AEC-construction-safety/frontend/index.html", "AEC / Site Safety"),
-    "translation":  ("document-translation/frontend/index.html", "Enterprise / Localization"),
     "spectrum":     ("ew-spectrum-duel/ew_demo.html", "Defense / Electronic Warfare"),
     "pipeline":     ("pipeline-pulse/pipeline_pulse_v6.html", "Energy / Industrial Monitoring"),
     "grant":        ("grant-machine/web/index.html", "Public Sector / Research Funding"),

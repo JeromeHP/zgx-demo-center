@@ -5,7 +5,7 @@
 #
 # Non-interactive by design: the launcher runs this through an SSE stream, so
 # a prompt would hang the launch. (Upstream asked "Continue anyway? [y/N]" when
-# :8091 was busy -- on this box that is the Construction demo, not a vLLM.)
+# :8091 was busy.)
 # =============================================================================
 
 set -e
