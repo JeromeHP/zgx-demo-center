@@ -95,7 +95,7 @@ Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher
 | 8093 | Multi-Domain ISR Analyst | `defense-isr/` |
 | 8090 | Robotic Medical Triage | `Robotic-medical-AI-assistant/` |
 
-Both port-8085 and port-8086 services are started by `run_demos.sh` and run in the background. Stop them with `pkill -f "demo_install_server\|http.server"`.
+Both port-8085 and port-8086 services are started by `run_demos.sh` and run in the background. Stop them with `pkill -f "demo_install_server|http.server 8085"`.
 
 ## Included demos
 
