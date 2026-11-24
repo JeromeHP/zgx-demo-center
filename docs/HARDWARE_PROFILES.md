@@ -49,7 +49,7 @@ multi-vendor, which is why two were not.
 
 | Demo | AMD path | Notes |
 |---|---|---|
-| grant, pii, pharmacy, ballistics, vehicle, wildfire, mission, metro311 | unchanged | host Ollama over HTTP; no GPU code at all (pii's GLiNER2 detector is CPU torch, same wheel on every profile) |
+| grant, pii, pharmacy, ballistics, vehicle, wildfire, mission, metro311 | unchanged | host Ollama over HTTP; no GPU code at all (pii's GLiNER2 detector is CPU torch, same wheel on every profile). metro311: every pinned wheel exists for x86_64 (incl. OR-Tools, manylinux_2_28) and the image fetches DuckDB's `fts` extension for its own platform at build; `scripts/amd_check.sh` is the one-command check, `scripts/bench.py` the comparable report |
 | construction | CPU wheels | runs `device="cpu"` anyway — it was downloading a CUDA torch it never used |
 | translation | `rocm6.4` torch index | `bitsandbytes` dropped: declared, imported nowhere |
 | pipeline-pulse | rocm-smi telemetry | presenter narration rewritten at render time |
@@ -98,6 +98,10 @@ forcing. That exercises every branch, but it cannot prove:
 - **Whether Spectrum Duel's numpy tier is fast enough.** Its docstring claims
   ~1 ms against a 50 ms frame budget, but the tile is now two-channel, so the
   cost has roughly doubled. Measure before deciding it needs a real port.
+- **Louisville 311 on ROCm.** Only the GB10 baseline exists
+  (`demos/louisville-311/reports/metro311_bench_nvidia-cuda_*.json`). Run
+  `bash demos/louisville-311/scripts/amd_check.sh` on the AMD machine; if booth cycles run long, the
+  `BOOTH_*` knobs in its README tune it without a code change.
 - **Throughput generally.** `reports/baseline_zbook.json` in grant-machine is a
   Strix Halo baseline (gfx1151, Radeon 8060S) at **23.8 tok/s** against the
   Nano's **77.2**, and quick-scope E2E of **1313 s vs 189.9 s**. That came from

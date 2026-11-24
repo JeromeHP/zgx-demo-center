@@ -38,6 +38,90 @@ after some future change.
 
 ## Open
 
+### Louisville 311's speed on AMD (ROCm) is unmeasured
+- **Severity:** latent
+- **Area:** metro311
+- **Found:** 2026-11-14
+- **Symptom:** none yet. On a slower box, booth cycles run long (each is ~3 min on the GB10), plans
+  hit `BOOTH_PLAN_TIMEOUT_S`, or deep research answers take over a minute.
+- **Cause:** every Louisville 311 measurement so far is from the GB10. The demo has no GPU code (host
+  Ollama over HTTP), and every pinned wheel and the DuckDB `fts` extension exist for x86_64, but model
+  throughput on Strix Halo is unknown (`docs/HARDWARE_PROFILES.md`: 23.8 vs 77.2 tok/s for Grant
+  Machine on a laptop APU).
+- **Workaround:** run `bash demos/louisville-311/scripts/amd_check.sh` first; tune the `BOOTH_*` knobs
+  (README, "Running on AMD"). With the model unreachable, the booth plays a labelled recording.
+- **Fix:** the user's AMD run; then set per-profile defaults from its report.
+
+### Louisville 311 briefings: only the numbers are checked, not the words around them
+- **Severity:** degrades-demo
+- **Area:** metro311
+- **Found:** 2026-11-14
+- **Symptom:** a research or director's briefing shows "✓ All N numbers…" yet attaches a figure to the
+  wrong scope, calls a type something it is not, or states a cause the data does not show ("due to a
+  records problem" where the input said "partly"). About 3% of numbers in deep-research briefings are
+  the writer's own arithmetic; those ARE caught and underlined.
+- **Cause:** `deep.ground()` (`louisville-311/backend/deep.py`) checks numbers against tool results;
+  nothing checks labels, scope or causal words. The prompts forbid them, and the model still slips.
+- **Workaround:** the briefing is labelled "AI-written from the figures above", and every figure has
+  its SQL one click away. Read the table, not the sentence.
+- **Fix:** not scheduled (a second checking pass over claims is possible but doubles the latency).
+
+### Louisville 311's type crosswalk has 48 mappings no person has reviewed
+- **Severity:** latent
+- **Area:** metro311
+- **Found:** 2026-11-13
+- **Symptom:** a 2010–2019 trend for a type looks off, e.g. "High Weeds/Grass" includes the old
+  OVERGROWTH code (7k rows), which today's data files about evenly under Streets and High Weeds.
+- **Cause:** `louisville-311/config/service_crosswalk.csv` was drafted by the local model and checked
+  by Claude (56 changes); 48 rows are `confidence` medium/low and await a person.
+- **Workaround:** a legacy-only kind can always be matched by its old code (`service_name_raw`), which
+  Research does; the CSV's `note` column says why each mapping was made.
+- **Fix:** the user's review (listed in `louisville-311/PROGRESS.md`, Phase 3).
+
+### Louisville 311: 47,547 requests from 2022–24 are still OPEN in the city's records
+- **Severity:** cosmetic
+- **Area:** metro311
+- **Found:** 2026-11-14
+- **Symptom:** Insights shows a long tail of open requests over a year old (Street Lights: 99.4% of its
+  open requests), next to a live backlog of 33,253.
+- **Cause:** source data. Most are probably finished work never closed in the 311 system; hand-off
+  types close when passed on, so an old open one was never handed off in the record.
+- **Workaround:** the headline is the live backlog (2025–26, as Dispatch); the older tail is shown apart
+  and labelled as partly a records problem.
+- **Fix:** none on our side; it is the city's data.
+
+### Louisville 311 district comparisons use today's lines, inferred from location (95.6% agreement)
+- **Severity:** cosmetic
+- **Area:** metro311
+- **Found:** 2026-11-13
+- **Symptom:** a request near a district boundary is counted in the neighbouring district; about 1 in 23.
+- **Cause:** `district_now` is a majority vote over H3 cells of 2025–26 recorded districts
+  (`build_dataset.py`); on held-out rows it matches the recorded district 95.6% of the time.
+- **Workaround:** district rankings with small differences are labelled "about the same" (Insights
+  needs 2+ points and a significant interval).
+- **Fix:** not scheduled (council-district polygons would make it exact; none are installed offline).
+
+### Louisville 311 has no rows for 2019-06-15..17 and 2019-12-19..31
+- **Severity:** cosmetic
+- **Area:** metro311
+- **Found:** 2026-11-13
+- **Symptom:** the timeline dips in mid-June and late December 2019; monthly totals for those months are low.
+- **Cause:** the city's published layers stop and start on those dates (two record-system changes).
+- **Workaround:** Research's schema names the gaps, so answers mention them.
+- **Fix:** none on our side.
+
+### Louisville 311 "where requests are rising" cannot say who filed them
+- **Severity:** cosmetic
+- **Area:** metro311
+- **Found:** 2026-11-14
+- **Symptom:** a top area's rise is almost all requests with no recorded channel (97 → 198 at the top
+  one, while its call-center requests stayed at 100 → 101).
+- **Cause:** `channel` is "Call Center" or empty in the source; an empty one can be a resident on the
+  web or an inspector's own case. The data does not say which.
+- **Workaround:** each area shows both counts and the view says a no-channel rise may be an inspection
+  sweep.
+- **Fix:** none on our side.
+
 ### Ollama crashes qwen3.6:35b on prompts of 1024+ tokens (affects Grant Machine too)
 - **Severity:** degrades-demo
 - **Area:** env, grant, wildfire, pii, metro311

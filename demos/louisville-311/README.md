@@ -52,7 +52,12 @@ The citizen side:
   like any request, is checked against the real open requests nearby — "already reported:
   SR-LID-26-159436" — and gets its note.
 - **Booth loop.** Hands-free, unattended: replay a curated day, plan every program, approve on
-  countdowns, send partner packets, write notes, hold, next day. Every cycle is a real model run.
+  countdowns, send partner packets, write notes, hold, next day. A live cycle is a real model run, and
+  each one is recorded. In **Auto** (the default) the booth plays a recording of a real earlier cycle
+  only when the model does not answer a one-token probe, bannered over the map with the date, the
+  hardware and the model it was recorded with, and goes back to live as soon as the model answers.
+  **Live** and **Recorded** force either. Nothing in a recording can be changed (the API refuses).
+  Three recordings, one per curated day, ship in `config/recordings/`.
 
 The city publishes no crew, shift or work-order data: crews and depots are simulated and say so
 everywhere. Everything else is the city's record. Measured numbers are in `PROGRESS.md`.
@@ -198,6 +203,11 @@ config/service_crosswalk.csv old type names -> today's types (checked; the build
 scripts/draft_crosswalk.py   drafted the crosswalk once with the local model (never run at install)
 frontend/index.html + js/    app, map, timeline, research, insights, chart, state, sse, util (no build step)
 scripts/fetch_data.sh        install-time data: assets | requests | basemap
+scripts/bench.py             one comparable report per machine (research, triage, planning, insights)
+scripts/amd_check.sh         build + install + tests + bench on a new box (the AMD run)
+backend/agent/recording.py   booth cycles recorded and played back (the model-unreachable fallback)
+config/recordings/           shipped booth recordings, one per curated day
+reports/                     bench reports: the GB10 baseline, and each new box's
 ```
 
 ## Install and run
@@ -211,6 +221,34 @@ bash scripts/fetch_data.sh          # assets, 311 requests 2010-2026, basemap (~
 ```
 
 Re-running `fetch_data.sh requests` after the city's weekly republish picks up status changes.
+
+## Running on AMD
+
+The demo has no GPU code: the model is host Ollama over HTTP, so the AMD path is the same code on
+x86_64. Every pinned wheel exists for x86_64 (checked with `pip download --platform`), and the image
+fetches DuckDB's `fts` extension for its own platform at build time. What is unknown is speed. On the
+AMD machine, after `git pull`:
+
+```bash
+bash demos/louisville-311/scripts/amd_check.sh     # --dry-run prints the steps
+```
+
+It prints the box (arch, ROCm, Ollama), pulls `qwen3.6:35b` if missing (guarded), builds the image,
+installs the data if absent, starts the demo, runs the test suite in the image, and runs
+`scripts/bench.py`. Send back `reports/amd_check_<stamp>.log` and `reports/metro311_bench_amd-rocm_<date>.json`;
+compare with `reports/metro311_bench_nvidia-cuda_*.json`.
+
+If booth cycles run long on the slower model, these knobs (compose `environment:`) change the booth
+without a code change:
+
+| Knob | Default | What it does |
+|---|---|---|
+| `BOOTH_SAMPLE` | 60 | requests replayed per cycle (fewer = shorter triage) |
+| `BOOTH_TRIAGE_TIMEOUT_S` | 900 | a cycle's triage is abandoned after this |
+| `BOOTH_PLAN_TIMEOUT_S` | 900 | ...and its planning |
+| `BOOTH_HOLD_S` | 25 | the finished day stays on screen this long |
+| `DEEP_MAX_TURNS` | 8 | deep research's turn budget |
+| `AGENT_LLM_DEADLINE_S` | 180 | wall-clock bound per agent model call |
 
 ## Tests
 

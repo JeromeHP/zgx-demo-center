@@ -42,6 +42,7 @@ from fastapi.staticfiles import StaticFiles
 from backend import deep, llm, research
 from backend.agent.world import World
 from backend.agent.booth import Booth
+from backend.agent.recording import RecordingStore
 from backend.agent.sessions import SessionManager
 from backend.api_agents import router as agents_router
 from backend.audit import Audit
@@ -69,6 +70,8 @@ CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", "/app/config"))
 # read-only, the demo still runs; playbook edits and the audit log are off.
 RUNTIME_DIR = Path(os.environ.get("RUNTIME_DIR", "/app/runtime"))
 PARQUET = DATA_DIR / "requests.parquet"
+# The Demo Center's install API: its /sysinfo names the hardware a booth recording ran on.
+INSTALL_API = os.environ.get("INSTALL_API_URL", "http://localhost:8086").rstrip("/")
 SERVICE_MARKER = "louisville-311"
 
 
@@ -106,6 +109,16 @@ def _load_store() -> Store | None:
     return store
 
 
+async def _hardware(http: httpx.AsyncClient) -> dict:
+    """What this box is, as the Demo Center reports it -- never guessed (HARDWARE_PROFILES.md)."""
+    try:
+        r = await http.get(f"{INSTALL_API}/sysinfo", timeout=3.0)
+        d = r.json()
+        return {k: d.get(k) or "unknown" for k in ("device_label", "accelerator", "profile", "arch")}
+    except Exception:  # noqa: BLE001
+        return {"device_label": "unknown", "accelerator": "unknown", "profile": "unknown", "arch": "unknown"}
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     host_ip = os.environ.get("HOST_IP", "")
@@ -129,7 +142,10 @@ async def lifespan(app: FastAPI):
     app.state.sessions = SessionManager(
         world=app.state.world, playbooks=app.state.playbooks, crews=app.state.crews, lane=app.state.lane,
         chat=OllamaChat(ledger=LEDGER), audit=app.state.audit, history=app.state.history) if app.state.world else None
-    app.state.booth = Booth(app.state.sessions) if app.state.sessions else None
+    app.state.booth = Booth(
+        app.state.sessions,
+        recordings=RecordingStore(RUNTIME_DIR / "recordings" if writable else None, CONFIG_DIR / "recordings"),
+        hardware=lambda: _hardware(app.state.http)) if app.state.sessions else None
     try:
         yield
     finally:

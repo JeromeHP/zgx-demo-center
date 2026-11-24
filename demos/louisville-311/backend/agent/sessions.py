@@ -100,16 +100,26 @@ class SessionManager:
         if mode == "replay" and day is None:
             raise ValueError("a replay needs a day")
         s = Session(mode=mode, pins=self.playbooks.pin(), day=day, sample=sample, hands_free=hands_free)
-        self.sessions[s.id] = s
-        while len(self.sessions) > MAX_SESSIONS:
-            old_id, old = next(iter(self.sessions.items()))
-            if old.status in ("done", "cancelled", "failed"):
-                self.sessions.pop(old_id)
-            else:
-                break
+        self.admit(s)
         runner = self._run_replay if mode == "replay" else self._run_live
         self.tasks[s.id] = asyncio.create_task(self._guard(s, runner))
         return s
+
+    def admit(self, s: Session) -> None:
+        """Hold a session (a new run, or a recorded run being played back), evicting the
+        oldest finished ones past MAX_SESSIONS -- and their tasks. Without the second part
+        every booth cycle left its session's and plans' finished tasks in `self.tasks`,
+        and with them (via results and tracebacks) whatever they referenced."""
+        self.sessions[s.id] = s
+        while len(self.sessions) > MAX_SESSIONS:
+            old_id, old = next(iter(self.sessions.items()))
+            if old.status not in ("done", "cancelled", "failed"):
+                break
+            self.sessions.pop(old_id)
+            for key in [old_id, "all-" + old_id, *getattr(old, "plans", {}).keys()]:
+                task = self.tasks.pop(key, None)
+                if task is not None and not task.done():
+                    task.cancel()
 
     async def _guard(self, s: Session, runner) -> None:
         s.started = time.time()

@@ -12,8 +12,11 @@ sessions live in memory; only supervisor decisions go to runtime/audit.jsonl.
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
-from typing import AsyncIterator
+from typing import AsyncIterator, Callable
+
+logger = logging.getLogger("louisville-311.events")
 
 KEEPALIVE_S = 15.0
 TERMINAL = "session_finished"
@@ -25,6 +28,9 @@ class EventLog:
         self.seq = 0
         self.closed = False
         self._subs: set[asyncio.Queue] = set()
+        # Synchronous observers (the booth's recorder). A failing listener is logged and
+        # dropped: recording must never break the session it records.
+        self.listeners: list[Callable[[dict], None]] = []
 
     def emit(self, type_: str, **data) -> dict:
         self.seq += 1
@@ -32,6 +38,12 @@ class EventLog:
         self.history.append(ev)
         for q in list(self._subs):
             q.put_nowait(ev)
+        for fn in list(self.listeners):
+            try:
+                fn(ev)
+            except Exception:  # noqa: BLE001
+                logger.exception("event listener failed; detaching it")
+                self.listeners.remove(fn)
         if type_ == TERMINAL:
             self.closed = True
         return ev

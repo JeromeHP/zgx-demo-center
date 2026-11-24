@@ -101,11 +101,26 @@ def _mgr(request: Request) -> sessions_mod.SessionManager:
     return mgr
 
 
-def _session(request: Request, sid: str):
+RECORDED = "this is a recorded run being played back: nothing in it can be changed"
+
+
+def _session(request: Request, sid: str, *, act: bool = False):
+    """The session; `act=True` for anything that would change it, which a recorded run
+    (agent/recording.py) refuses."""
     s = _mgr(request).get(sid)
     if s is None:
         raise HTTPException(404, "no such session")
+    if act and getattr(s, "recorded", False):
+        raise HTTPException(409, RECORDED)
     return s
+
+
+def _snap(s, key: str, missing: str):
+    """A recorded run's snapshot of `key` at its current position."""
+    v = s.snap(key)
+    if v is None:
+        raise HTTPException(404, missing)
+    return v
 
 
 @router.get("/replay_days")
@@ -176,7 +191,7 @@ async def session_events(request: Request, sid: str, after: int = 0):
 @router.post("/sessions/{sid}/control")
 async def session_control(request: Request, sid: str):
     body = await request.json()
-    s, mgr = _session(request, sid), _mgr(request)
+    s, mgr = _session(request, sid, act=body.get("action") != "end"), _mgr(request)
     action = body.get("action")
     if action in ("pause", "resume"):
         mgr.pause(s, action == "pause")
@@ -192,7 +207,7 @@ async def session_control(request: Request, sid: str):
 @router.post("/sessions/{sid}/review")
 async def session_review(request: Request, sid: str):
     body = await request.json()
-    s = _session(request, sid)
+    s = _session(request, sid, act=True)
     decisions = body.get("decisions") or []
     if not isinstance(decisions, list) or not decisions:
         raise HTTPException(400, "decisions: a non-empty list of {ref, action, type?, priority?, duplicate?}")
@@ -201,20 +216,26 @@ async def session_review(request: Request, sid: str):
 
 @router.get("/sessions/{sid}/score")
 async def session_score(request: Request, sid: str):
-    return _session(request, sid).score
+    s = _session(request, sid)
+    if getattr(s, "recorded", False):
+        return s.snap("score") or {}
+    return s.score
 
 
 # -- planning ---------------------------------------------------------------------------
 
 @router.get("/sessions/{sid}/programs")
 async def session_programs(request: Request, sid: str):
-    return _mgr(request).programs(_session(request, sid))
+    s = _session(request, sid)
+    if getattr(s, "recorded", False):
+        return _snap(s, "programs", "the recorded run has not reached planning yet")
+    return _mgr(request).programs(s)
 
 
 @router.post("/sessions/{sid}/plans")
 async def start_plan(request: Request, sid: str):
     body = await request.json()
-    s, mgr = _session(request, sid), _mgr(request)
+    s, mgr = _session(request, sid, act=True), _mgr(request)
     try:
         if body.get("program") == "all":
             return {"plans": mgr.plan_all(s)}
@@ -227,7 +248,10 @@ async def start_plan(request: Request, sid: str):
 
 @router.get("/sessions/{sid}/plans/{pid}")
 async def plan_detail(request: Request, sid: str, pid: str):
-    plan = _session(request, sid).plans.get(pid)
+    s = _session(request, sid)
+    if getattr(s, "recorded", False):
+        return _snap(s, f"plan:{pid}", "no such plan at this point of the recorded run")
+    plan = s.plans.get(pid)
     if plan is None:
         raise HTTPException(404, "no such plan")
     return plan.detail()
@@ -237,7 +261,7 @@ async def plan_detail(request: Request, sid: str, pid: str):
 async def plan_decision(request: Request, sid: str, pid: str):
     body = await request.json()
     try:
-        return _mgr(request).decide_plan(_session(request, sid), pid, body)
+        return _mgr(request).decide_plan(_session(request, sid, act=True), pid, body)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -248,14 +272,14 @@ async def plan_whatif(request: Request, sid: str, pid: str):
     try:
         extra_crews = max(-10, min(10, int(body.get("extra_crews", 0))))
         extra_minutes = max(-240, min(240, int(body.get("extra_minutes", 0))))
-        return _mgr(request).whatif(_session(request, sid), pid, extra_crews, extra_minutes)
+        return _mgr(request).whatif(_session(request, sid, act=True), pid, extra_crews, extra_minutes)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
 
 @router.post("/sessions/{sid}/partners/send")
 async def partners_send(request: Request, sid: str):
-    return _mgr(request).send_partners(_session(request, sid))
+    return _mgr(request).send_partners(_session(request, sid, act=True))
 
 
 # -- citizen side (2D) ----------------------------------------------------------------
@@ -271,7 +295,7 @@ async def addresses(request: Request, q: str = ""):
 @router.post("/sessions/{sid}/complaints")
 async def complaint(request: Request, sid: str):
     body = await request.json()
-    s = _session(request, sid)
+    s = _session(request, sid, act=True)
     if s.status in ("done", "cancelled", "failed"):
         raise HTTPException(400, "this session has ended; start a new one")
     try:
@@ -287,7 +311,7 @@ async def complaint(request: Request, sid: str):
 async def notes(request: Request, sid: str):
     """Citizen notes for some requests: templates, or (polish/lang) a checked model rewrite."""
     body = await request.json()
-    s, mgr = _session(request, sid), _mgr(request)
+    s, mgr = _session(request, sid, act=True), _mgr(request)
     refs = [str(r) for r in (body.get("refs") or [])][:20]
     lang = body.get("lang", "en")
     if body.get("polish") or lang != "en":
@@ -300,6 +324,9 @@ async def notes(request: Request, sid: str):
 
 @router.get("/sessions/{sid}/plans/{pid}/notes")
 async def plan_notes(request: Request, sid: str, pid: str, limit: int = 8):
+    s = _session(request, sid)
+    if getattr(s, "recorded", False):
+        return {"notes": (s.snap(f"notes:{pid}") or [])[:min(max(limit, 1), 20)]}
     try:
         return {"notes": _mgr(request).plan_notes(_session(request, sid), pid, min(max(limit, 1), 20))}
     except ValueError as e:
@@ -318,10 +345,15 @@ async def booth_control(request: Request):
     b = getattr(request.app.state, "booth", None)
     if b is None:
         raise HTTPException(503, "311 data not installed")
-    if body.get("action") == "start":
-        b.start(int(body.get("sample", 60)))
-    elif body.get("action") == "stop":
-        b.stop()
-    else:
-        raise HTTPException(400, "action must be start or stop")
+    try:
+        if body.get("action") == "start":
+            b.start(int(body["sample"]) if body.get("sample") else None, body.get("source"))
+        elif body.get("action") == "stop":
+            b.stop()
+        elif body.get("action") == "source":
+            b.set_source(str(body.get("source", "")))
+        else:
+            raise HTTPException(400, "action must be start, stop or source")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     return b.status()

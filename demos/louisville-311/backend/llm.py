@@ -124,6 +124,26 @@ async def model_registered(http: httpx.AsyncClient) -> tuple[bool, str | None]:
         return False, f"Ollama unreachable: {e}"
 
 
+async def probe_model(timeout_s: float = 45.0) -> tuple[bool, str]:
+    """Can the model answer right now? (ok, reason). The booth asks this before each cycle
+    in `auto`: the tag must be pulled AND a one-token chat must come back -- a pulled model
+    whose runner cannot load is as unusable as a stopped Ollama. Outside the lane (it is
+    one token), and not on the token meters. No num_ctx: it would reload the shared model."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s, connect=5.0)) as http:
+            ok, err = await model_registered(http)
+            if not ok:
+                return False, err or "model not available"
+            r = await http.post(f"{OLLAMA_URL}/api/chat", json={
+                "model": OLLAMA_MODEL, "messages": [{"role": "user", "content": "Reply OK."}], "stream": False,
+                "think": False, "keep_alive": KEEP_ALIVE, "options": _options({"num_predict": 1})})
+            if r.status_code >= 400:
+                return False, f"Ollama returned {r.status_code}"
+            return True, "ok"
+    except Exception as e:  # noqa: BLE001 -- any failure means "not now"
+        return False, f"{type(e).__name__}: {e}"[:200]
+
+
 # -- agent path (PII port) -------------------------------------------------------------
 
 Callback = Callable[[str], Any] | None

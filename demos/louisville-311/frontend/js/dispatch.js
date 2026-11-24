@@ -133,6 +133,20 @@ function upsert(it) {
 
 function reset() {
   es?.close(); es = null; items = new Map(); order = []; score = null; countdowns.clear(); hl = null; firstFit = false;
+  setRecorded(null);
+}
+
+// A recorded booth cycle (agent/recording.py): banner over the map, every action off.
+// Everything in the banner comes from the recording itself -- including the hardware.
+function setRecorded(info) {
+  document.body.classList.toggle("recorded", !!info);
+  const b = $("rec-banner");
+  b.hidden = !info;
+  if (!info) return;
+  const hw = info.hardware || {};
+  const where = [hw.device_label, hw.accelerator].filter((x) => x && x !== "unknown").join(" · ") || "hardware not recorded";
+  b.innerHTML = `<b>⏺ RECORDED RUN</b> A real booth cycle recorded ${esc((info.recorded_at || "").slice(0, 10))} on ${esc(where)}` +
+    `${info.model ? ` with ${esc(info.model)}` : ""}, replayed at its original speed. No model is working on this replay, so nothing here can be changed.`;
 }
 
 function attach(id) {
@@ -150,6 +164,7 @@ function attach(id) {
   });
   on("session_started", (d) => {
     mode = d.mode;
+    setRecorded(d.recording || null);
     plannedTabSwitch = false;
     if (booth.on) activate("dispatch");
     $("d-status").textContent = d.mode === "replay"
@@ -257,7 +272,9 @@ async function boothStatus() {
   try {
     booth = await (await fetch("/api/booth")).json();
     $("d-booth").checked = booth.on;
-    if (booth.on) $("d-booth-status").textContent = `Booth loop: ${booth.stage} · ${booth.day} · ${booth.cycles} cycle(s) done${booth.error_count ? ` · ${booth.error_count} error(s)` : ""}${booth.last_cycle_s ? ` · last cycle ${booth.last_cycle_s}s` : ""}`;
+    if (document.activeElement !== $("d-booth-src")) $("d-booth-src").value = booth.source || "auto";
+    const src = booth.playing === "recorded" ? "playing a recording" : booth.playing === "live" ? "live" : booth.source;
+    if (booth.on) $("d-booth-status").textContent = `Booth loop (${booth.source}: ${src}): ${booth.stage} · ${booth.day} · ${booth.cycles} cycle(s) done${booth.error_count ? ` · ${booth.error_count} error(s)` : ""}${booth.last_cycle_s ? ` · last cycle ${booth.last_cycle_s}s` : ""}${booth.probe && booth.playing === "recorded" ? ` · ${booth.probe}` : ""}`;
     else if (!$("d-booth-status").textContent.startsWith("Booth loop: day")) $("d-booth-status").textContent = "";
   } catch (_) { /* status only */ }
 }
@@ -321,9 +338,14 @@ export function setupDispatch() {
   $("r-send").onclick = sendReport;
   $("d-booth").onchange = async () => {
     await fetch("/api/booth", {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({action: $("d-booth").checked ? "start" : "stop", sample: +$("d-sample").value || 60})});
+      body: JSON.stringify({action: $("d-booth").checked ? "start" : "stop", sample: +$("d-sample").value || 60, source: $("d-booth-src").value})});
     boothStatus();
     if ($("d-booth").checked) setTimeout(() => fetch("/api/sessions/active").then((r) => r.json()).then((d) => d.id && d.id !== sid && attach(d.id)), 1500);
+  };
+  $("d-booth-src").onchange = async () => {   // takes effect at the next cycle
+    await fetch("/api/booth", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action: "source", source: $("d-booth-src").value})});
+    boothStatus();
   };
   boothStatus(); setInterval(boothStatus, 5000);
 }
