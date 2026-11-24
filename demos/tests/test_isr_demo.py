@@ -176,6 +176,24 @@ def test_negation_does_not_leak_across_fields():
     assert t["level"] == "CRITICAL"
 
 
+def test_a_rule_reads_only_the_fields_it_names():
+    """Seen live: LE_INDICATORS 'Overcrowded deck ... suggesting smuggling'
+    tripped the life-at-risk rule while SAR_INDICATORS said no one was in danger."""
+    parsed = {"THREAT_LEVEL": "MEDIUM", "VESSEL_TYPE": "fishing trawler",
+              "LE_INDICATORS": "Overcrowded deck, suggesting potential smuggling",
+              "SAR_INDICATORS": "No visible signs of people in distress"}
+    t = analysis.decide_threat(PROFILES["uscg"], parsed)
+    assert t["level"] != "CRITICAL"
+    parsed["SAR_INDICATORS"] = "The vessel is overcrowded and listing"
+    assert analysis.decide_threat(PROFILES["uscg"], parsed)["level"] == "CRITICAL"
+
+
+def test_validate_catches_a_rule_reading_an_unknown_field():
+    bad = json.loads(json.dumps(PROFILES["uscg"]))
+    bad["threat_rules"][1]["fields"] = ["NO_SUCH_FIELD"]
+    assert any("unknown field" in e for e in profiles_mod.validate(bad))
+
+
 def test_recommendations_are_labelled_by_source():
     recs = analysis.recommendations(PROFILES["army"], "HIGH", {"RECOMMENDATION": "Report it"}, "Check fuel")
     assert {r["source"] for r in recs} == {"profile", "model", "operator"}

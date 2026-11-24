@@ -1,177 +1,132 @@
-# NAWSCL Range Surveillance — Aircraft Classification - Containerized
+# Multi-Domain ISR Analyst
 
-**Powered by HP ZGX Nano AI Station**
+One vision-language model reads an image the way each service would. Drop in a photo of a ship, an
+aircraft or a ground vehicle; on **Auto** the model decides which it is and hands the image to that
+branch's profile, which sets the operating areas, the platforms an analyst there expects, the report
+sections, the threat scale and the recommended actions. Everything runs on the device: **qwen2.5vl:7b**
+in host Ollama, a thin FastAPI container on **:8093**.
 
-Vision Language Model (VLM) demonstration for range-safety aircraft classification. Upload an image of an aircraft and the system identifies whether it's manned or unmanned, matches it against known platforms, and produces a structured range-safety report. Runs entirely on-premises with no cloud dependency.
+This demo replaces two older ones: **Maritime Surveillance** (vLLM + Qwen3-VL-8B FP8 on :8000, a
+3–5 minute cold start) and **NAWSCL aircraft classification** (this directory's ancestor). Maritime's
+operating areas, threat rules and recommendations became the Navy profile; NAWSCL's ranges and
+platforms became the Air profile.
 
-> **⚠ Known branding issue (open item):** this demo's frontend and copy use Navy/NAWSCL China Lake framing (`Navy-Emblem.png`, "NAWSCL", "NAF China Lake") inherited from its original source, but the sample aircraft (F-35C Lightning II, MQ-1 Predator) are Air Force platforms. Correct Air Force range-safety designations/branding are a follow-up, not yet applied — see the migration plan's open items.
+## The profiles
 
----
+| Profile | Domain | Report reads like | Scale |
+|---|---|---|---|
+| **Navy** — Maritime Surface Surveillance | maritime | surface-contact report: vessel type, nationality, deck, activity, heading | Threat level NONE → CRITICAL |
+| **Air** — Range Surveillance, NAWS China Lake | air | range-safety report: manned/unmanned, airframe, flight status, payload | Range-safety risk NONE → HIGH |
+| **Army** — Ground Vehicle Identification | ground | vehicle class, armament, mobility, formation | Threat level NONE → CRITICAL |
+| **Coast Guard** — Maritime Law Enforcement & SAR | maritime | smuggling and fisheries indicators, search-and-rescue cues | Enforcement priority NONE → CRITICAL |
 
-## What This Demo Is
+Navy and Coast Guard share the maritime domain on purpose. Auto sends a vessel to Navy; one click on
+**Re-run as → Coast Guard** reads the same photo for a different mission. It's the clearest way to show
+that the profile, not the model, carries the mission context.
 
-An aircraft classification tool for range-safety operations. Upload an image of an aircraft over a designated range area and the system generates a structured report: manned/unmanned classification, platform identification against known airframes, flight status estimate, mission profile assessment, payload identification, and range-safety recommendations — plus synthetic geolocation data for the selected range area.
+The Air profile is framed as a **joint** test range (China Lake hosts Navy, Marine Corps and Air Force
+aircraft), which resolves the old demo's open item about Navy branding on Air Force platforms.
 
-The application runs **qwen2.5vl:7b**, a vision-language model served via **Ollama** on the host. A single model handles both image understanding and structured report generation.
+## How a run works
 
-Each analysis displays **token consumption metrics** (prompt, completion, and total tokens) — demonstrating exactly what the inference cost would be on a cloud API, and why on-premises inference eliminates those costs entirely.
+1. **Route (Auto only).** One short call: `DOMAIN: MARITIME | AIR | GROUND | NONE` and a one-line reason.
+   The reply is parsed strictly. Two domains at once, or no `DOMAIN:` line, counts as *unreadable*,
+   which is distinct from the model saying `NONE`. Either way no branch report is written, and the page
+   says so and offers the profiles. The desert-dunes control sample exists to show this.
+2. **Report.** The chosen profile's prompt asks for its fields plus `THREAT_LEVEL`, `CONFIDENCE` and one
+   `RECOMMENDATION`. The descriptions of each line are kept separate from the answer template; with
+   `KEY: <description>` lines the 7B model copied the descriptions back as answers.
+3. **Check.** The server does not take the model's threat level on trust:
+   - The level must be exactly one of the profile's levels. Off the scale, missing, or two at once → the
+     profile's keyword rules decide.
+   - The rules are a **floor**. If the model's own observations trigger a higher level than it gave
+     (seen live: PAYLOAD "bombs", reason "unarmed", level LOW), the level is raised and the report says
+     why. Rules never lower the model's level.
+   - Each profile's first rule is its *friendly* rule and lists the branch's own platforms, so a U.S.
+     destroyer the model rated NONE is not raised to HIGH on the word "destroyer".
+   - Matching is negation-aware per clause ("no signs of distress" does not match *distress*), fields are
+     clause-separated, and a rule can name the fields it reads. The Coast Guard life-at-risk rule only
+     reads the SAR and activity fields.
+   - An answer that is mostly its own description echoed back is blanked before any rule sees it.
 
-### Two Example Scenarios
+   The report's threat block shows which one decided: **Model** or **Profile rules**.
+4. **Position.** A random point inside the selected area, with bearing and distance from the area's
+   centre. It is always labelled **synthetic**. Nothing about position is inferred from the image.
 
-**Manned** — Upload `F-35C_Lightning_II.png` to demonstrate manned-platform classification.
+## Measured accuracy
 
-**Unmanned** — Upload `MQ-1_Predator.png` to demonstrate unmanned-platform (UAS) classification.
+`scripts/eval_samples.py` runs every bundled sample through Auto and through its suggested profile
+against a live server, and writes `reports/eval_<UTC>.json`. Latest run, `reports/eval_20261124T170524Z.json`
+(qwen2.5vl:7b, Ollama 0.40.16, temperature 0; two consecutive runs gave identical results):
 
----
+| | Result |
+|---|---|
+| Domain routing (Auto) | **13 / 13**, including the no-platform control |
+| Platform named correctly (suggested profile) | **10 / 12** |
+| Threat level raised by the profile rules | 1 / 12 (MQ-9: its report mentions possible stores) |
+| Time per Auto run, warm | 3.4–4.4 s (two calls); one-call manual runs 2.7–3.8 s |
 
-## What It Proves to Customers
+The two misses are honest model limits, and the expected answers were not loosened to hide them:
+- **Army convoy:** JLTVs and medium tactical trucks, named "Armored Multi-Purpose Vehicle (AMPV)".
+- **Go-fast:** an aerial view of a seized go-fast, named "Small motorized boat". The law-enforcement
+  read still flags it for smuggling, and the level is HIGH.
 
-1. **Imagery never leaves the platform.** Range-surveillance data stays within the secure environment — no cloud APIs, no network round-trips.
+Other things a presenter should know:
+- The model mixes up closely related airframes (MQ-1 vs MQ-9, F-35A vs F-35C) when markings are not
+  visible.
+- It rated the Coast Guard's own cutter MEDIUM under the Coast Guard profile. The friendly rule only
+  stops the rules raising a level; it never lowers what the model said.
+- Results are stable run to run at temperature 0, but not bit-identical in every server state.
 
-2. **Real-time analysis without connectivity.** Functions in disconnected range environments with zero dependency on uplink.
+Re-run the eval after changing the model, a profile or a prompt, and update this table.
 
-3. **Vision AI runs locally on HP hardware.** A multimodal model analyzing images in seconds, on hardware the customer owns and controls.
+## Adding a profile
 
-4. **No per-query costs.** The token counter shows exactly how many tokens each analysis consumes. On a cloud API, that's a billable event. On HP hardware, it's free.
+Add `backend/profiles/<id>.json` (copy the closest existing one) and its id to `ORDER` in
+`backend/profiles.py`. `profiles.validate()` runs at startup and in `tests/test_isr_demo.py`. It rejects
+a rule level that is not on the profile's scale, a rule reading a field that does not exist, a missing
+recommendation for a level, and so on. If the new profile is a new domain, add it to `DOMAIN_DEFAULT` and
+to the routing prompt in `backend/analysis.py`. Add a sample or two to `sample-images/samples.json` and
+re-run the eval.
 
----
+## Run it
 
-## Quick Start
-
-```bash
-# 1. Pull the model (~6GB)
-ollama pull qwen2.5vl:7b
-
-# 2. Start the demo
-./start.sh --build
-```
-
-The terminal will print a clickable URL with the host IP (e.g., `http://192.168.x.x:8093`).
-
----
-
-## Prerequisites
-
-| Requirement | Details |
-|-------------|---------|
-| GPU | HP ZGX Nano with NVIDIA GB10 Grace Blackwell, or any NVIDIA GPU with enough VRAM to hold qwen2.5vl:7b alongside whatever else is loaded |
-| System Memory | 32GB+ recommended |
-| Storage | ~6GB free (model, pulled into Ollama — not part of this image) |
-| OS | Ubuntu 22.04 or 24.04 LTS |
-| Docker | Docker Engine + Docker Compose |
-| Ollama | Running on the host, reachable at `localhost:11434` |
-
----
-
-## Architecture
-
-```
-┌───────────────────┐     ┌───────────────────┐     ┌───────────────────┐
-│                   │     │                   │     │                   │
-│   HTML Frontend   │────▶│  FastAPI Backend   │────▶│  Host Ollama      │
-│   (index.html)    │     │  (main.py :8093)   │     │  (qwen2.5vl:7b)   │
-│                   │     │                   │     │                   │
-└───────────────────┘     └───────────────────┘     └───────────────────┘
-        Both inside one thin Docker container            On the host (GPU)
-```
-
-**Frontend** — HTML/CSS/JavaScript interface with image upload, range-area selection, structured report display, and per-analysis token consumption metrics.
-
-**Backend** — FastAPI server that receives image uploads, normalizes them to JPEG (guards against browser-uploaded formats Ollama's decoder rejects, e.g. AVIF/HEIC), base64-encodes them, and sends multimodal prompts to Ollama's `/api/generate` endpoint. Handles classification parsing, synthetic geolocation, report assembly, and token usage tracking.
-
-**Inference** — Ollama serving `qwen2.5vl:7b` on the host GPU, reached over `network_mode: host` at `localhost:11434`. No model weights are baked into this image — the container is a thin FastAPI client only.
-
----
-
-## Directory Structure
-
-```
-ballistics-containerized-docker/
-├── backend/
-│   ├── main.py                  # FastAPI application
-│   ├── ollama_client.py         # Shared Ollama HTTP adapter
-│   ├── __init__.py
-│   └── requirements-slim.txt    # Runtime dependencies
-├── frontend/
-│   ├── index.html               # Web interface
-│   ├── hp_logo.png              # HP branding
-│   └── Navy-Emblem.png          # (see branding note above)
-├── sample-images/
-│   ├── F-35C_Lightning_II.png   # Manned-platform demo
-│   └── MQ-1_Predator.png        # Unmanned-platform demo
-├── Dockerfile                    # Thin Ollama-client image
-├── docker-compose.yml            # One-command startup, host networking
-├── start.sh                      # Launch script with IP detection
-├── .dockerignore
-├── .gitignore
-└── README.md
-```
-
----
-
-## API Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/` | GET | Web UI |
-| `/api/analyze` | POST | Analyze image and generate classification report |
-| `/api/health` | GET | Health check (includes Ollama reachability/model status) |
-| `/api/ranges` | GET | List available range areas |
-
-### POST /api/analyze
+From the launcher: **Multi-Domain ISR Analyst → Load Demo**. By hand:
 
 ```bash
-curl -X POST http://localhost:8093/api/analyze \
-  -F "image=@sample-images/F-35C_Lightning_II.png" \
-  -F "range_area=baker_range" \
-  -F "custom_instructions=Focus on visible payload"
+ollama pull qwen2.5vl:7b          # ~6 GB, once
+cd ~/demos/defense-isr
+./start.sh --build -d             # first time / after backend changes (backend is baked into the image)
+./start.sh -d                     # otherwise; frontend/ and sample-images/ are mounted read-only
+docker compose down               # stop
+python3 scripts/eval_samples.py   # score the samples against the running demo
 ```
 
-The response includes a `token_usage` object and a synthetic `location` object (see the branding note — geolocation data is entirely synthetic, not derived from the image).
+API: `GET /api/health`, `GET /api/profiles`, `GET /api/samples`, `GET /api/metrics`, and
+`POST /api/analyze` (multipart: `image` **or** `sample_id`; `profile` = `auto` | `navy` | `air` | `army` |
+`uscg`; optional `area`, `custom_instructions`).
 
----
+## Files
 
-## Stopping
-
-```bash
-docker compose down
+```
+backend/main.py          API, routing flow, report assembly
+backend/analysis.py      prompts, parsing, threat decision, synthetic position (no I/O)
+backend/profiles.py      profile loader and validator
+backend/profiles/*.json  navy, air, army, uscg
+backend/ollama_client.py shared Ollama adapter + token ledger for the chrome
+frontend/                index.html, app.js, app.css (shared ZGX chrome injected by scripts/sync_ui.py)
+sample-images/           13 public-domain photos, samples.json, CREDITS.md
+scripts/eval_samples.py  live accuracy check
+reports/                 eval results
 ```
 
----
+## Credits and notices
 
-## Troubleshooting
-
-**Docker daemon not running**
-```bash
-sudo systemctl start docker
-```
-
-**Permission denied on Docker commands**
-```bash
-sudo usermod -aG docker $USER && newgrp docker
-```
-
-**`Ollama inference error` on analyze** — Confirm `ollama pull qwen2.5vl:7b` has completed and Ollama is reachable at `localhost:11434` on the host.
-
-**Cannot connect from another machine** — Verify the firewall allows port 8093:
-```bash
-sudo ufw allow 8093
-```
-
----
-
-## Credits
-
-Vendored from Curtis Burkhalter's `Fed-air-ballistics-identification-containerized`, migrated from a separate `zgx-demos` repo into this kit with the vLLM/llama-cpp backend replaced by a thin Ollama client (same pattern as Pharmacy and PII in this repo).
-
----
-
-## Security Notice
-
-This demonstration generates **synthetic geolocation data** for illustration purposes. No actual operational coordinates are used or inferred from imagery. The classification banner displays `UNCLASSIFIED // FOR DEMONSTRATION PURPOSES ONLY` to clearly indicate the demo nature of the application.
-
----
-
-## License
-
-Internal HP demo. Contact the HP ZGX Nano product team for access and distribution questions.
+- Built on Curtis Burkhalter's `Fed-air-ballistics-identification-containerized` (the NAWSCL demo) and
+  his Maritime Surveillance demo, both vendored into this kit and ported from vLLM to a thin Ollama
+  client.
+- Sample images: public-domain U.S. government photos from Wikimedia Commons; see
+  `sample-images/CREDITS.md`. That status does not imply endorsement of this demo by any service or
+  agency.
+- All positions are synthetic, and every report carries an `UNCLASSIFIED // FOR DEMONSTRATION PURPOSES
+  ONLY` banner. The demo is a capability illustration, not a targeting or intelligence tool.

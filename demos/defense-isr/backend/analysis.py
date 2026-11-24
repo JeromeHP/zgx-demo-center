@@ -18,6 +18,7 @@ a reading.
 
 from __future__ import annotations
 
+import math
 import random
 import re
 import string
@@ -197,15 +198,24 @@ def _negated(text: str, pos: int) -> bool:
     return bool(_NEGATION.search(text[start + 1:pos]))
 
 
-def apply_rules(profile: dict, text: str) -> dict:
+def apply_rules(profile: dict, text: str | dict) -> dict:
     """First matching rule wins: rules are ordered by precedence. Each profile's
     first rule is its friendly rule, and it lists the branch's own platform
     names: without them "Arleigh Burke-class destroyer" matched the combatant
     rule and a U.S. destroyer the model had rightly rated NONE was raised to
     HIGH. A friendly match only stops the floor from raising the level; it
     never lowers what the model said."""
-    low = text.lower()
     for rule in profile["threat_rules"]:
+        # A rule may name the observations it reads: the Coast Guard life-at-risk
+        # rule reads SAR_INDICATORS, so "overcrowded deck ... suggesting
+        # smuggling" in LE_INDICATORS no longer makes a boarding a rescue.
+        if isinstance(text, dict):
+            keys = rule.get("fields") or [k for k in text if k not in REPORT_KEYS_TAIL]
+            # " | " is a clause boundary for _negated: one field's "NOT VISIBLE"
+            # must not negate a keyword in the next field.
+            low = " | ".join(text.get(k, "") for k in keys).lower()
+        else:
+            low = text.lower()
         for kw in rule["keywords"]:
             pat = r"(?<![a-z])" + re.escape(kw.strip().lower()) + r"(?:e?s)?(?![a-z])"
             if any(not _negated(low, m.start()) for m in re.finditer(pat, low)):
@@ -223,10 +233,7 @@ def decide_threat(profile: dict, parsed: dict) -> dict:
     - Otherwise the model's level stands; rules never lower it.
     """
     levels = profile["threat_levels"]
-    # " | " is a clause boundary for _negated: one field's "NOT VISIBLE" must
-    # not negate a keyword in the next field.
-    evidence = " | ".join(v for k, v in parsed.items() if k not in REPORT_KEYS_TAIL)
-    rule = apply_rules(profile, evidence)
+    rule = apply_rules(profile, parsed)
     said = parsed.get("THREAT_LEVEL", "")
     level = pick_level(said, levels)
     base = {"levels": levels, "label": profile["threat_label"], "model_said": said,
@@ -273,6 +280,22 @@ def _dms(deg: float, is_lat: bool) -> str:
     return f"{d}°{m:02d}'{s:04.1f}\"{hemi}"
 
 
+def _relative_to_centre(area: dict, lat: float, lon: float) -> str:
+    """Bearing and distance from the area's centre, computed from the point
+    itself. (It used to name a random landmark at a random range, which put a
+    point near 17°N 140°E "34 nm SW of Taiwan Strait".)"""
+    lat0 = sum(area["lat_range"]) / 2
+    lon0 = sum(area["lon_range"]) / 2
+    dy = (lat - lat0) * 60.0
+    dx = (lon - lon0) * 60.0 * math.cos(math.radians((lat + lat0) / 2))
+    dist = math.hypot(dx, dy)
+    if dist < 1:
+        return f"at the centre of {area['name']}"
+    brg = (math.degrees(math.atan2(dx, dy)) + 360) % 360
+    point = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int((brg + 22.5) // 45) % 8]
+    return f"{dist:.0f} nm {point} ({brg:03.0f}°) of {area['name']} centre"
+
+
 def synthetic_location(profile: dict, area: dict, rng: random.Random | None = None) -> dict:
     """A random point inside the area. Never derived from the image, and labelled so."""
     rng = rng or random.Random()
@@ -286,8 +309,7 @@ def synthetic_location(profile: dict, area: dict, rng: random.Random | None = No
         "coordinates_dms": f"{_dms(lat, True)} {_dms(lon, False)}",
         "coordinates_decimal": {"lat": round(lat, 4), "lon": round(lon, 4)},
         "grid_reference": f"{zone:02d}{band} {square} {rng.randint(1000, 9999)} {rng.randint(1000, 9999)}",
-        "relative_position": f"{rng.randint(2, 60)} nm {rng.choice(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])} "
-                             f"of {rng.choice(area['landmarks'])}",
+        "relative_position": _relative_to_centre(area, lat, lon),
         "area": f"{area['name']} ({area['designation']})",
     }
     if profile["domain"] == "air":

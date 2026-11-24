@@ -71,6 +71,9 @@ def validate(p: dict) -> list[str]:
             errs.append(f"threat rule level {r.get('level')!r} not in threat_levels")
         if not r.get("keywords") or not r.get("category"):
             errs.append("threat rule needs keywords and category")
+        for k in r.get("fields", []):
+            if k not in set(keys) | {"PLATFORM", "CATEGORY"}:
+                errs.append(f"threat rule reads unknown field {k!r}")
     if p["threat_default"].get("level") not in levels:
         errs.append("threat_default level not in threat_levels")
     for lvl in levels:
