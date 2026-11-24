@@ -54,6 +54,7 @@ demo_dashcam.mp4
 # is unaffected.
 assets/zgx-videos.tar.gz
 assets/yolov8s-onnx.tar.gz
+assets/yolo26s-seg-onnx.tar.gz
 
 # Kelsey clean-install sprint — explicit artifact guards
 *.bak*

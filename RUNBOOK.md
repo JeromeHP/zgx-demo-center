@@ -45,7 +45,7 @@ stacks.
 
 One-time heavy install (already done): miniforge/conda env `zgx`, Python deps,
 Ollama models (`llama3.1:70b`, `nomic-embed-text`), native asset staging
-(`~/yolov8s.onnx`, `~/zgx_videos`), TRT engine build (`~/yolov8s.trt`), and all
+(`~/yolo26s-seg.onnx`, `~/zgx_videos`), TRT engine build (`~/yolo26s-seg.trt`), and all
 demo Docker images. Re-run with `bash demos/install.sh` (~10 min when warm).
 
 > **Do not rename or move the `zgx` conda env.** Every native demo (Pipeline Pulse,
@@ -114,7 +114,7 @@ and back-end ports ride whichever host you open the launcher on.
 | Install API  | 8086         | /health                 | FastAPI/uvicorn, SSE                   |
 | pipeline     | 8088         | /                       | Pipeline Pulse                         |
 | spectrum     | 8089         | /                       | TRT jam classifier + 70B briefs        |
-| vision       | 8094         | /                       | YOLOv8s TRT                            |
+| vision       | 8094         | /                       | YOLO26s-seg TRT                        |
 | grant        | 8095         | /                       | Grant Machine — Ollama qwen3.6:35b     |
 | searxng      | 8096         | /search                 | loopback only; optional, Discover web search |
 | vehicle      | 8097         | /                       | Vehicle Inspection — Ollama mistral-small3.2 |

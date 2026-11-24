@@ -1,6 +1,9 @@
 """TRT inference engine for AI Vision Demo.
 
-Ports the YOLOv8s FP16 pipeline from bench_inference.py.
+Runs YOLO26s-seg (FP16 under TensorRT) -- detection plus instance masks -- and
+renders one of three overlays, switchable live: boxes, outlines (mask contours)
+or shaded (translucent mask fill). Falls back to the legacy detection-only
+YOLOv8s files, in which case every overlay renders as boxes.
 Key differences vs the Performance Lab:
   - 6 active streams per scenario (not 12), but 12 TRT contexts pre-allocated
   - Dynamic scenario switching: stop, swap VideoReaders, restart
@@ -8,6 +11,16 @@ Key differences vs the Performance Lab:
   - No benchmark/throttle/measurement code — this is a demo, not a benchmark
 """
 import os
+
+# One OpenBLAS thread per caller -- set before numpy is first imported (also
+# done in vision_demo.py, which may import numpy first via its dependencies). The
+# mask matmuls run on 12 postproc threads at once; with OpenBLAS's default
+# thread team per call they oversubscribed all 20 cores (4.4 -> 19+ cores
+# busy), slowed TensorRT inference itself, and cut traffic-scene throughput
+# from 144 to ~100 QPS in the outline/shaded overlays. Pinned: 144 QPS, ~4.6
+# cores, in every mode (measured 2026-11-24).
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 import threading
 import time
 from collections import defaultdict, deque
@@ -28,6 +41,9 @@ IOU_THRESH = 0.45
 MAX_STREAMS = 12
 ACTIVE_STREAMS = 6
 PREPROC_QUEUE_DEPTH = 16
+MASK_THRESH = 0.5
+SHADE_ALPHA = 0.45
+OVERLAY_MODES = ("boxes", "outline", "shaded")
 
 from vision_backends import ENGINE_PATHS, TIER_NONE, select_backend  # noqa: E402
 
@@ -113,35 +129,152 @@ def hex_bgr(h):
     return (int(h[4:6], 16), int(h[2:4], 16), int(h[0:2], 16))
 
 
-def postprocess(h_out, out_shape, orig_h, orig_w):
-    out = h_out.reshape(out_shape[1:]).T
-    scores = out[:, 4:]
-    sc = scores.max(axis=1)
-    ci = scores.argmax(axis=1).astype(np.int32)
-    mask = sc > CONF_THRESH
-    if not mask.any():
-        return []
-    bx = out[mask, :4]; sc = sc[mask]; ci = ci[mask]
+def postprocess(outs, out_shapes, orig_h, orig_w):
+    """Decode the detection output into dets in ORIGINAL-frame pixels.
+
+    Two layouts are understood:
+      * classic   (1, 4 + 80 [+ 32], N) -- cx,cy,w,h, class scores, mask coefs;
+                  needs NMS. This is what Ultralytics exports for both YOLOv8s
+                  and YOLO26s-seg by default.
+      * end2end   (1, K, 6 [+ 32]) -- x1,y1,x2,y2, score, class, mask coefs;
+                  already NMS-free (YOLO26 exported with end2end=True).
+    Each det also carries `ib` (its box in model-input pixels) and, when the
+    model has masks, `coef` (32 floats) -- consumed by render_overlay and
+    stripped before the det is stored on the StreamState.
+    """
+    shape = out_shapes[0]
+    raw = np.asarray(outs[0], dtype=np.float32).reshape(shape[1:])
     sx, sy = orig_w / INPUT_W, orig_h / INPUT_H
-    x1 = (bx[:,0] - bx[:,2]/2) * sx; y1 = (bx[:,1] - bx[:,3]/2) * sy
-    x2 = (bx[:,0] + bx[:,2]/2) * sx; y2 = (bx[:,1] + bx[:,3]/2) * sy
-    rects = np.stack([x1, y1, x2-x1, y2-y1], axis=1).tolist()
-    idxs = cv2.dnn.NMSBoxes(rects, sc.tolist(), CONF_THRESH, IOU_THRESH)
-    if len(idxs) == 0:
-        return []
-    idxs = idxs.flatten()
-    return [{"x1": int(x1[k]), "y1": int(y1[k]), "x2": int(x2[k]), "y2": int(y2[k]),
-             "score": float(sc[k]), "cls": int(ci[k])} for k in idxs]
+    # Classic layouts have exactly 4 + 80 (+ 32 mask) channels on axis 1;
+    # anything else is end2end (axis 1 = K detections, axis 2 = 6 [+ 32]).
+    if shape[1] - 4 - len(COCO) not in (0, 32):  # end2end: rows are detections
+        sc = raw[:, 4]
+        keep = np.nonzero(sc > CONF_THRESH)[0]
+        if keep.size == 0:
+            return []
+        ib = raw[keep, :4]
+        sc = sc[keep]; ci = raw[keep, 5].astype(np.int32)
+        coefs = raw[keep, 6:] if raw.shape[1] > 6 else None
+    else:                                        # classic: columns are anchors
+        out = raw.T
+        nm = out.shape[1] - 4 - len(COCO)
+        scores = out[:, 4:4 + len(COCO)]
+        sc = scores.max(axis=1)
+        mask = sc > CONF_THRESH
+        if not mask.any():
+            return []
+        bx = out[mask, :4]; sc = sc[mask]
+        ci = scores[mask].argmax(axis=1).astype(np.int32)
+        coefs = out[mask, 4 + len(COCO):] if nm > 0 else None
+        ib = np.stack([bx[:, 0] - bx[:, 2] / 2, bx[:, 1] - bx[:, 3] / 2,
+                       bx[:, 0] + bx[:, 2] / 2, bx[:, 1] + bx[:, 3] / 2], axis=1)
+        rects = np.stack([ib[:, 0] * sx, ib[:, 1] * sy,
+                          (ib[:, 2] - ib[:, 0]) * sx, (ib[:, 3] - ib[:, 1]) * sy], axis=1).tolist()
+        idxs = cv2.dnn.NMSBoxes(rects, sc.tolist(), CONF_THRESH, IOU_THRESH)
+        if len(idxs) == 0:
+            return []
+        keep = np.asarray(idxs).flatten()
+        ib = ib[keep]; sc = sc[keep]; ci = ci[keep]
+        coefs = coefs[keep] if coefs is not None else None
+    dets = []
+    for k in range(len(sc)):
+        if not 0 <= ci[k] < len(COCO):
+            continue
+        d = {"x1": int(ib[k, 0] * sx), "y1": int(ib[k, 1] * sy),
+             "x2": int(ib[k, 2] * sx), "y2": int(ib[k, 3] * sy),
+             "score": float(sc[k]), "cls": int(ci[k]), "ib": ib[k].tolist()}
+        if coefs is not None:
+            d["coef"] = coefs[k]
+        dets.append(d)
+    return dets
+
+
+def det_mask(det, protos, disp_w, disp_h):
+    """Binary mask for one det in display pixels, as (mask, x0, y0) where mask
+    covers the det's display box starting at (x0, y0); None if empty.
+
+    Only the prototype window under the box is evaluated -- (32 x box area/16)
+    instead of the full 272x272 grid, measured ~25x cheaper than one matmul over
+    the whole grid for all dets. The logit is thresholded at 0 (== sigmoid 0.5)
+    after upsampling, so no exp is computed.
+    """
+    coef = det.get("coef")
+    if coef is None or protos is None:
+        return None
+    _, ph, pw = protos.shape
+    rx, ry = pw / INPUT_W, ph / INPUT_H
+    bx1, by1, bx2, by2 = det["ib"]
+    px1 = int(np.clip(np.floor(bx1 * rx), 0, pw - 1)); px2 = int(np.clip(np.ceil(bx2 * rx), px1 + 1, pw))
+    py1 = int(np.clip(np.floor(by1 * ry), 0, ph - 1)); py2 = int(np.clip(np.ceil(by2 * ry), py1 + 1, ph))
+    win = protos[:, py1:py2, px1:px2]
+    logit = (np.asarray(coef, np.float32) @ win.reshape(win.shape[0], -1)).reshape(win.shape[1:])
+    # The prototype window, in display pixels.
+    dx, dy = disp_w / pw, disp_h / ph
+    wx1, wy1 = int(round(px1 * dx)), int(round(py1 * dy))
+    wx2, wy2 = max(int(round(px2 * dx)), wx1 + 1), max(int(round(py2 * dy)), wy1 + 1)
+    m = cv2.resize(logit, (wx2 - wx1, wy2 - wy1), interpolation=cv2.INTER_LINEAR) > 0
+    # Clip to the det's display box (the window is rounded outward to proto cells).
+    x1, y1 = max(det["x1"], wx1, 0), max(det["y1"], wy1, 0)
+    x2, y2 = min(det["x2"], wx2, disp_w), min(det["y2"], wy2, disp_h)
+    if x2 <= x1 or y2 <= y1:
+        return None
+    m = m[y1 - wy1:y2 - wy1, x1 - wx1:x2 - wx1]
+    if not m.any():
+        return None
+    return m.astype(np.uint8), x1, y1
+
+
+def _draw_label(frame, d, color_bgr):
+    lbl = f"{COCO[d['cls']]} {d['score']:.2f}"
+    (tw, th), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, 0.4, 1)
+    yy = max(d["y1"], th + 4)
+    cv2.rectangle(frame, (d["x1"], yy - th - 3), (d["x1"] + tw + 2, yy), color_bgr, -1)
+    cv2.putText(frame, lbl, (d["x1"] + 1, yy - 1), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 0), 1)
 
 
 def draw_boxes(frame, dets, color_bgr):
     for d in dets:
         cv2.rectangle(frame, (d["x1"], d["y1"]), (d["x2"], d["y2"]), color_bgr, 1)
-        lbl = f"{COCO[d['cls']]} {d['score']:.2f}"
-        (tw, th), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, 0.4, 1)
-        yy = max(d["y1"], th + 4)
-        cv2.rectangle(frame, (d["x1"], yy - th - 3), (d["x1"] + tw + 2, yy), color_bgr, -1)
-        cv2.putText(frame, lbl, (d["x1"] + 1, yy - 1), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 0), 1)
+        _draw_label(frame, d, color_bgr)
+
+
+def render_overlay(frame, dets, protos, color_bgr, mode):
+    """Draw dets onto `frame` (display-sized, in place) in the given overlay mode.
+
+    Dets are in display pixels. A det whose mask is unavailable or empty -- or
+    any det when the model has no prototypes -- is drawn as a box, so every
+    object stays marked in every mode.
+    """
+    if mode not in ("outline", "shaded") or protos is None:
+        draw_boxes(frame, dets, color_bgr)
+        return
+    h, w = frame.shape[:2]
+    masks = []
+    for d in dets:
+        mm = det_mask(d, protos, w, h)
+        if mm is None:
+            cv2.rectangle(frame, (d["x1"], d["y1"]), (d["x2"], d["y2"]), color_bgr, 1)
+        masks.append(mm)
+    if mode == "shaded":
+        union = np.zeros((h, w), np.uint8)
+        for mm in masks:
+            if mm is not None:
+                m, x0, y0 = mm
+                union[y0:y0 + m.shape[0], x0:x0 + m.shape[1]] |= m
+        if cv2.countNonZero(union):
+            # Blend + masked copy in OpenCV rather than numpy boolean indexing.
+            tint = np.empty_like(frame); tint[:] = color_bgr
+            blended = cv2.addWeighted(frame, 1.0 - SHADE_ALPHA, tint, SHADE_ALPHA, 0)
+            cv2.copyTo(blended, union, frame)
+    thickness = 1 if mode == "shaded" else 2
+    for mm in masks:
+        if mm is not None:
+            m, x0, y0 = mm
+            contours, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            cv2.drawContours(frame, contours, -1, color_bgr, thickness, lineType=cv2.LINE_AA,
+                             offset=(x0, y0))
+    for d in dets:
+        _draw_label(frame, d, color_bgr)
 
 
 def _preproc(raw, in_dtype):
@@ -353,7 +486,7 @@ class InferenceWorker(threading.Thread):
     The TensorRT/pycuda calls used to be inline here. They now live behind
     vision_backends.Backend so the same loop drives TensorRT on NVIDIA and ONNX
     Runtime on AMD -- see vision_backends.py for why both tiers run identical
-    weights (the .trt engine is built from the same ~/yolov8s.onnx).
+    weights (the .trt engine is built from the same .onnx).
     """
 
     def __init__(self, backend, engine_ref):
@@ -377,10 +510,13 @@ class InferenceWorker(threading.Thread):
 
     def _loop(self):
         backend = self.backend
-        out_shape = backend.out_shape
+        out_shapes = backend.out_shapes
+        has_masks = backend.has_masks
+        proto_shape = out_shapes[1][1:] if has_masks else None
 
         # tell the engine the dtype so it can spin up preprocs whenever scenarios swap
         self._engine.in_dtype = backend.in_dtype
+        self._engine.masks_available = has_masks
         self._engine.backend_status = backend.detail
         self._engine.backend_tier = backend.tier
         self._engine.backend_provider = backend.provider
@@ -389,16 +525,22 @@ class InferenceWorker(threading.Thread):
 
         postproc_pool = ThreadPoolExecutor(max_workers=12, thread_name_prefix="postproc")
 
-        def _post_task(state, raw, hoc, oh, ow, gms):
+        def _post_task(state, raw, outs, oh, ow, gms):
             try:
-                dets = postprocess(hoc, out_shape, oh, ow)
+                dets = postprocess(outs, out_shapes, oh, ow)
                 disp = np.ascontiguousarray(cv2.resize(raw, (DISPLAY_W, DISPLAY_H)))
                 sx, sy = DISPLAY_W / ow, DISPLAY_H / oh
                 dd = [{**d,
                        "x1": int(d["x1"] * sx), "y1": int(d["y1"] * sy),
                        "x2": int(d["x2"] * sx), "y2": int(d["y2"] * sy)} for d in dets]
-                draw_boxes(disp, dd, hex_bgr(state.color))
+                mode = self._engine.overlay_mode
+                protos = None
+                if has_masks and mode != "boxes":
+                    protos = np.asarray(outs[1], dtype=np.float32).reshape(proto_shape)
+                render_overlay(disp, dd, protos, hex_bgr(state.color), mode)
                 _, buf = cv2.imencode(".jpg", disp, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
+                # Mask coefficients and input-space boxes are render-only.
+                dd = [{k: v for k, v in d.items() if k not in ("coef", "ib")} for d in dd]
                 state.update(buf.tobytes(), dd, gms)
             except Exception as e:
                 print(f"  [postproc] err: {e}", flush=True)
@@ -420,11 +562,11 @@ class InferenceWorker(threading.Thread):
                 except Empty:
                     continue
                 try:
-                    h_out_copy, gpu_ms = backend.infer(i, arr)
+                    outs, gpu_ms = backend.infer(i, arr)
                 except Exception as e:
                     print(f"  [GPU] inference error on slot {i}: {e}", flush=True)
                     continue
-                postproc_pool.submit(_post_task, state, raw, h_out_copy, orig_h, orig_w, gpu_ms)
+                postproc_pool.submit(_post_task, state, raw, outs, orig_h, orig_w, gpu_ms)
 
 
 # ── AlertEngine ──────────────────────────────────────────────────────────────
@@ -490,7 +632,7 @@ class VisionEngine:
     def __init__(self, on_alert=None):
         # Pick a detection backend instead of demanding a TensorRT engine.
         #
-        # This used to raise FileNotFoundError when yolov8s.trt was missing,
+        # This used to raise FileNotFoundError when the .trt engine was missing,
         # taking the whole demo down at launch -- on an AMD box, every time,
         # since TensorRT cannot be installed there at all. Spectrum Duel's
         # ew_infer.py docstring calls this out by name as the thing not to do.
@@ -501,6 +643,12 @@ class VisionEngine:
         self.backend_tier = self.backend.tier
         self.backend_provider = self.backend.provider
         self.backend_status = self.backend.detail
+        self.model_name = self.backend.model_name
+        # Overlay style, read per frame by the postproc tasks -- switching it is
+        # instant and needs no scenario restart. masks_available is set by the
+        # InferenceWorker once the backend has opened and its outputs are known.
+        self.overlay_mode = "boxes"
+        self.masks_available = False
         for note in self.backend_notes:
             print(f"  [GPU] {note}", flush=True)
         if self.backend.tier == TIER_NONE:
@@ -535,6 +683,15 @@ class VisionEngine:
     def _handle_alert(self, sid, label, rule_name, message, counts):
         if self._on_alert:
             self._on_alert(sid, label, rule_name, message, counts)
+
+    def set_overlay_mode(self, mode):
+        """Select boxes / outline / shaded. Mask modes need a seg model."""
+        if mode not in OVERLAY_MODES:
+            raise ValueError(f"unknown overlay mode: {mode}")
+        if mode != "boxes" and not self.masks_available:
+            raise RuntimeError(f"{mode} needs a segmentation model; {self.model_name} has no masks")
+        self.overlay_mode = mode
+        print(f"  [engine] overlay mode → {mode}", flush=True)
 
     def is_switching(self):
         return self._switching.is_set()

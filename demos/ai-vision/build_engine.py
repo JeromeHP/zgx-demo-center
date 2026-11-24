@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the YOLOv8s FP16 TensorRT engine with the zgx env's TensorRT.
+"""Build the YOLO26s-seg FP16 TensorRT engine with the zgx env's TensorRT.
 
 WHY THIS EXISTS (the v239/v240 clean-box failure): TensorRT engines are NOT
 portable across TRT builds. The Demo Center runtime (ai-vision/vision_engine.py)
@@ -10,8 +10,9 @@ produced a serialized engine the runtime wheel REFUSED to deserialize
 clean box. The fix is to build with the SAME TensorRT the runtime uses, i.e.
 run THIS script with the zgx env python so build TRT == runtime TRT.
 
-  Input : ~/yolov8s.onnx   (1088x1088, FP16, opset 20 — staged by install Phase 4)
-  Output: ~/yolov8s.trt    (== ENGINE_PATHS[0] in vision_engine.py)
+  Input : ~/yolo26s-seg.onnx   (1088x1088, FP32, opset 20 — staged by install Phase 4;
+                                 made by tools/export_model.sh)
+  Output: ~/yolo26s-seg.trt    (== ENGINE_PATHS[0] in vision_backends.py)
 
 Run via the orchestrator (install.py phase_build_engine) or by hand:
     ~/miniforge3/envs/zgx/bin/python3 ~/demos/ai-vision/build_engine.py
@@ -26,8 +27,8 @@ from pathlib import Path
 
 import tensorrt as trt
 
-ONNX = Path.home() / "yolov8s.onnx"
-ENGINE = Path.home() / "yolov8s.trt"
+ONNX = Path.home() / "yolo26s-seg.onnx"
+ENGINE = Path.home() / "yolo26s-seg.trt"
 INPUT_HW = 1088  # vision_engine.py: INPUT_W == INPUT_H == 1088
 WORKSPACE_BYTES = 4 << 30  # 4 GiB build workspace (plenty on 128GB unified)
 HEARTBEAT_SECONDS = 30  # Fix 3: progress ping during the long, output-less build

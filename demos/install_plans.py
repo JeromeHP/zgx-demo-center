@@ -231,10 +231,23 @@ INSTALL_PLANS = {
         # validated set; tensorrt-cu13 comes from NVIDIA's index. opencv is the HEADLESS
         # build only (no GUI/X deps). pycuda compiles from source on aarch64 — SLOW is
         # NORMAL, hence --timeout 60 --retries 10. The engine itself is built AFTER this
-        # step (install.py Phase 4b) using THIS env's tensorrt so build==runtime TRT.
+        # step using THIS env's tensorrt so build==runtime TRT.
+        #
+        # Steps 3-4 stage the model and build its engine HERE as well as in
+        # install.py Phases 4/4b, so the launcher's Install button alone can bring
+        # a box onto a new model (the readiness check names the engine). Both are
+        # idempotent: the ONNX is extracted only if missing, and build_engine.py
+        # skips when the on-disk engine already deserializes -- so the CLI path
+        # pays nothing twice.
         "steps": [
             {"label": "Installing vision deps into zgx env (opencv-headless, numpy, pycuda, tensorrt — pycuda compiles from source on aarch64; slow is normal)", "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 --extra-index-url https://pypi.nvidia.com opencv-python-headless==4.13.0.92 numpy==2.4.6 pycuda==2026.1 tensorrt-cu13==10.15.1.29 pynvml"},
             {"label": "Verifying vision imports (cv2, numpy, pycuda, tensorrt, pynvml)", "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import cv2, numpy, pycuda.driver, tensorrt, pynvml; print(\"vision imports OK — cv2\", cv2.__version__, \"| numpy\", numpy.__version__, \"| tensorrt\", tensorrt.__version__)'"},
+            {"label": "Staging the YOLO26s-seg model (~/yolo26s-seg.onnx, from assets/)",
+             "cmd": "test -f $HOME/yolo26s-seg.onnx || tar xzf {dir}/../assets/yolo26s-seg-onnx.tar.gz -C $HOME"},
+            {"label": "Building the YOLO26s-seg FP16 TensorRT engine (~15–20 min the first time; skipped when already built)",
+             "cmd": "cd {dir} && $HOME/miniforge3/envs/zgx/bin/python3 build_engine.py"},
+            {"label": "Pulling alert-brief model (~22GB — qwen3.6:35b, shared with Wildfire, Grant and PII)",
+             "cmd": "ollama list | grep -q '^qwen3.6:35b' || ollama pull qwen3.6:35b"},
         ],
         "launch_cmd": "bash $HOME/demos/ai-vision/start_demo_8094.sh",
         "port": 8094,
@@ -250,7 +263,7 @@ INSTALL_PLANS = {
         "discovery": {"type": "port_probe"},
         # Runs anywhere: vision_backends.py picks TensorRT when an engine and a
         # CUDA context are available, else ONNX Runtime against the same
-        # ~/yolov8s.onnx the engine is built from. The UI names the live tier.
+        # ~/yolo26s-seg.onnx the engine is built from. The UI names the live tier.
         "profiles": {
             "amd-rocm": {
                 "steps": [
@@ -277,29 +290,33 @@ INSTALL_PLANS = {
                      "cmd": "bash {dir}/../scripts/install_onnxruntime_rocm.sh"},
                     {"label": "Verifying vision imports + ONNX Runtime providers",
                      "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import cv2, numpy, onnxruntime as ort; print(\"vision imports OK — cv2\", cv2.__version__, \"| providers\", ort.get_available_providers())'"},
+                    {"label": "Staging the YOLO26s-seg model (~/yolo26s-seg.onnx, from assets/)",
+                     "cmd": "test -f $HOME/yolo26s-seg.onnx || tar xzf {dir}/../assets/yolo26s-seg-onnx.tar.gz -C $HOME"},
+                {"label": "Pulling alert-brief model (~22GB — qwen3.6:35b, shared with Wildfire, Grant and PII)",
+                 "cmd": "ollama list | grep -q '^qwen3.6:35b' || ollama pull qwen3.6:35b"},
                 ],
-                # ~/yolov8s.trt is never built on ROCm (install.py Phase 4b skips
+                # The .trt engine is never built on ROCm (install.py Phase 4b skips
                 # it deliberately); the ONNX it would have been built from is what
                 # actually runs. Requiring the .trt here pinned the card at
                 # "Needs Setup" no matter how many times it was installed.
                 "readiness_check": {
                     "files": [
-                        "~/yolov8s.onnx",
+                        "~/yolo26s-seg.onnx",
                         "~/zgx_videos/video1.mp4",
                         "~/demos/ai-vision/vision_demo.py",
                     ],
-                    "ollama_model": "llama3.1:70b",
+                    "ollama_model": "qwen3.6:35b",
                     "path": "~/demos/ai-vision",
                 },
             },
         },
         "readiness_check": {
             "files": [
-                "~/yolov8s.trt",
+                "~/yolo26s-seg.trt",
                 "~/zgx_videos/video1.mp4",
                 "~/demos/ai-vision/vision_demo.py",
             ],
-            "ollama_model": "llama3.1:70b",
+            "ollama_model": "qwen3.6:35b",
             "path": "~/demos/ai-vision",
         },
     },

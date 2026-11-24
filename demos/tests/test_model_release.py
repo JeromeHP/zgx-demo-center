@@ -29,8 +29,8 @@ def test_stopping_pharmacy_releases_both_models():
 
 
 def test_a_model_another_running_demo_shares_is_kept():
-    # pipeline and vision both use llama3.1:70b
-    assert server.models_to_release("pipeline", running=["vision"]) == []
+    # pipeline and spectrum both use llama3.1:70b
+    assert server.models_to_release("pipeline", running=["spectrum"]) == []
     assert server.models_to_release("pipeline", running=[]) == ["llama3.1:70b"]
 
 

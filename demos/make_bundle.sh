@@ -32,7 +32,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$REPO_ROOT"
 
 VIDEO_TARBALL="assets/zgx-videos.tar.gz"
-MODEL_TARBALL="assets/yolov8s-onnx.tar.gz"
+MODEL_TARBALL="assets/yolo26s-seg-onnx.tar.gz"
 OUT_ZIP="$HOME/zgx-demo-center-bundle.zip"
 
 echo

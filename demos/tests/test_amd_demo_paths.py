@@ -29,7 +29,7 @@ def amd(monkeypatch):
 # ── ai-vision ───────────────────────────────────────────────────────────────
 
 def test_amd_vision_readiness_does_not_require_the_trt_engine(amd):
-    """install.py Phase 4b deliberately never builds yolov8s.trt on ROCm, so
+    """install.py Phase 4b deliberately never builds the .trt engine on ROCm, so
     requiring it pinned the card at 'Needs Setup' no matter how many times it
     was installed -- which is precisely what happened."""
     plan = server.resolve_plan(install_plans.INSTALL_PLANS["vision"])

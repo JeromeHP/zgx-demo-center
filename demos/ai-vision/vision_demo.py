@@ -1,17 +1,26 @@
 """HP ZGX Nano — AI Vision Demo (port 8094).
 
 FastAPI app that wires:
-  - vision_engine (TRT YOLOv8s FP16 inference, 6 streams, 4 scenarios)
+  - vision_engine (TRT YOLO26s-seg FP16 inference + box/outline/shaded overlays, 6 streams, 4 scenarios)
   - vision_hw (GPU telemetry via nvidia-smi)
-  - Ollama llama3.1:70b for incident-brief generation
+  - Ollama qwen3.6:35b (MoE, ~3B active) for incident-brief generation
   - vision_frontend (single-string HTML/CSS/JS)
 
 The TRT engine and Ollama both consume GPU memory — bidirectional conflict with
 the Performance Lab is handled at the Demo Center level (not here).
 """
+import os
+
+# One OpenBLAS thread per caller -- set before numpy is first imported. The
+# mask matmuls run on 12 postproc threads at once; with OpenBLAS's default
+# thread team per call they oversubscribed all 20 cores (4.4 -> 19+ cores
+# busy), slowed TensorRT inference itself, and cut traffic-scene throughput
+# from 144 to ~100 QPS in the outline/shaded overlays. Pinned: 144 QPS, ~4.6
+# cores, in every mode (measured 2026-11-24).
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 import asyncio
 import json
-import os
 import time
 from collections import deque
 from datetime import datetime
@@ -21,7 +30,7 @@ import uvicorn
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
-from vision_engine import VisionEngine, SCENARIOS, COCO
+from vision_engine import VisionEngine, SCENARIOS, COCO, OVERLAY_MODES
 from vision_hw import GpuPoller
 from vision_frontend import HTML
 
@@ -32,7 +41,15 @@ LEDGER = TokenLedger()
 
 PORT = int(os.environ.get("VISION_PORT", "8094"))
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.1:70b")
+# qwen3.6:35b, not llama3.1:70b. Briefs share the GPU with the TensorRT
+# detector, and only one is generated at a time, so how LONG a brief takes is
+# how long the video slows down. Measured 2026-11-24 on the traffic scenario
+# (144 QPS idle): llama3.1:70b took 35.6 s per brief at 3.5 tok/s and held the
+# detector at ~46 QPS throughout; with a few alerts queued the feeds sat at
+# ~7 fps per stream for minutes. qwen3.6:35b (mixture-of-experts, ~3B active)
+# writes the same brief in 2.6 s at ~51 tok/s, holds 22 GB instead of ~48, and
+# is already shared with Wildfire Atlas / Grant Machine / PII.
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen3.6:35b")
 
 app = FastAPI()
 
@@ -140,6 +157,35 @@ async def api_scenario_switch(scenario_id: str):
     return JSONResponse({"ok": True, "scenario": scenario_id})
 
 
+def _set_overlay(mode: str):
+    """-> (ok, http_status, error). Shared by POST /api/overlay and the /ws command."""
+    if engine is None:
+        return False, 503, "engine not ready"
+    if mode not in OVERLAY_MODES:
+        return False, 404, f"unknown overlay mode (expected one of {list(OVERLAY_MODES)})"
+    try:
+        engine.set_overlay_mode(mode)
+    except RuntimeError as exc:
+        return False, 409, str(exc)
+    return True, 200, None
+
+
+def _overlay_state():
+    return {
+        "overlay_mode": getattr(engine, "overlay_mode", "boxes") if engine else "boxes",
+        "masks_available": bool(getattr(engine, "masks_available", False)) if engine else False,
+        "model_name": getattr(engine, "model_name", "unknown") if engine else "unknown",
+    }
+
+
+@app.post("/api/overlay/{mode}")
+async def api_overlay(mode: str):
+    ok, status, err = _set_overlay(mode)
+    if not ok:
+        return JSONResponse({"ok": False, "error": err, **_overlay_state()}, status_code=status)
+    return JSONResponse({"ok": True, **_overlay_state()})
+
+
 @app.get("/api/metrics")
 async def api_metrics():
     """Session token totals for the shared chrome."""
@@ -161,11 +207,12 @@ async def api_status():
         "cloud_calls": 0,
         # Which detection backend is actually live. A run on the ONNX CPU
         # provider is several times slower than TensorRT FP16; showing the
-        # header's old fixed "YOLOv8s TRT FP16" over it would misreport both
+        # header's old fixed "<model> TRT FP16" over it would misreport both
         # the stack and the performance.
         "backend_tier": getattr(engine, "backend_tier", "unknown") if engine else "unknown",
         "backend_provider": getattr(engine, "backend_provider", "unknown") if engine else "unknown",
         "backend_status": getattr(engine, "backend_status", "") if engine else "",
+        **_overlay_state(),
         "hw": hw,
         "model": OLLAMA_MODEL,
         "ollama_url": OLLAMA_URL,
@@ -218,9 +265,9 @@ async def ws_frames(ws: WebSocket):
 async def ws_telemetry(ws: WebSocket):
     """Telemetry WebSocket — bidirectional.
 
-    Server pushes periodic telemetry. Client may send JSON commands; currently
-    only {"switch": "<scenario_id>"} is supported. We send back
-    {"switched": true, "scenario": "<id>"} on completion. The two directions
+    Server pushes periodic telemetry. Client may send JSON commands:
+    {"switch": "<scenario_id>"} -> {"switched": true, "scenario": "<id>"} on
+    completion, and {"overlay": "boxes"|"outline"|"shaded"} -> {"overlay_set": ...}. The two directions
     run as concurrent tasks; a send-lock serializes outbound writes since
     Starlette WebSocket sends are not safe under concurrent access.
     """
@@ -251,6 +298,7 @@ async def ws_telemetry(ws: WebSocket):
                     # even if the first-frame signal never arrives (watchdog-aborted switch).
                     "switching": engine.is_switching() if engine else False,
                     "switch_stalled": bool(getattr(engine, "_switch_stalled", False)) if engine else False,
+                    **_overlay_state(),
                 })
             await asyncio.sleep(1.0)
 
@@ -260,6 +308,12 @@ async def ws_telemetry(ws: WebSocket):
             try:
                 msg = json.loads(text)
             except json.JSONDecodeError:
+                continue
+            overlay = msg.get("overlay")
+            if overlay:
+                ok, _, err = _set_overlay(overlay)
+                async with send_lock:
+                    await ws.send_json({"overlay_set": ok, "error": err, **_overlay_state()})
                 continue
             switch_id = msg.get("switch")
             if not switch_id:
@@ -317,8 +371,14 @@ async def api_alert(req: Request):
                 "model": OLLAMA_MODEL,
                 "prompt": prompt,
                 "stream": True,
-                "keep_alive": "30m",  # like the other demos; -1 pinned the 70B after stop
-                "options": {"num_predict": 160, "temperature": 0.4},
+                "keep_alive": "30m",  # like the other demos; -1 pinned the model after stop
+                # Qwen3.6 thinks by default; with num_predict 160 the brief
+                # would be spent inside <think>. Ignored by non-thinking models.
+                "think": False,
+                # num_batch 256: Ollama 0.40.3 crashes qwen3.6:35b on prompts
+                # >=1024 tokens at the default 512 (see KNOWN-ISSUES.md). This
+                # prompt is far shorter, but the guard costs nothing.
+                "options": {"num_predict": 160, "temperature": 0.4, "num_batch": 256},
             }
             try:
                 async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, read=120.0)) as client:

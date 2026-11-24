@@ -75,7 +75,7 @@ bash run_demos.sh          # links ~/demos → this copy, then starts :8085/:808
 
 `~/demos` is a fixed convention, not an accident: demos contributed to the kit hardcode `$HOME/demos/<demo>/...` in their launch scripts and Modelfiles, so the link is what lets the files live anywhere. If `~/demos` already exists and points somewhere else, the scripts **stop with an explanation rather than overwrite it** — they never delete a real directory. See `ensure_demos_link.sh`.
 
-Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher will detect which demos are installed, which need their models pulled, and which are ready to launch. (Starting the services this way skips the install phases, so the native assets — `yolov8s.onnx`, `zgx_videos/` — won't be staged; run `./install.sh` for that.)
+Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher will detect which demos are installed, which need their models pulled, and which are ready to launch. (Starting the services this way skips the install phases, so the native assets — `yolo26s-seg.onnx`, `zgx_videos/` — won't be staged; run `./install.sh` for that.)
 
 ## Architecture
 
@@ -102,7 +102,7 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 |------|-------|------|-------|
 | Pipeline Pulse | Native FastAPI + Ollama | 8088 | Live oil-rig dashboard with LLM-written incident briefs (llama3.1:70b). Real GPU telemetry from pynvml. |
 | Spectrum Duel | Native FastAPI + WebSocket + TensorRT + Ollama | 8089 | AI jammer vs. AI radar over a synthetic X-band spectrum. 5-class jam classifier (TensorRT FP16, trained on-device at install), reactive counter-EW agents, llama3.1:70b EW briefs. |
-| AI Vision | Native FastAPI + WebSocket + TensorRT | 8094 | Real-time multi-camera object detection. YOLOv8s FP16 on GB10. LLM alert engine (llama3.1:70b). |
+| AI Vision | Native FastAPI + WebSocket + TensorRT | 8094 | Real-time multi-camera object detection + instance segmentation. YOLO26s-seg FP16 on GB10; live Boxes / Outlines / Shaded overlay toggle. LLM alert engine (llama3.1:70b). |
 | Grant Machine | Native FastAPI + SSE + Ollama | 8095 | Agentic grant work in four modes: **Discover** (searches the live federal catalogue for grants matching your uploaded documents), **Explore** (extracts requirements from any uploaded solicitation), **Story** (the built-in NSF 24-584 scenario), **Grade** (scores a proposal you already wrote and cross-checks its figures). Uploaded documents never leave the device; every outbound term is validated and audited. qwen3.6:35b. Optional SearXNG on 8096 for web search. |
 | Clinical Drug Interaction | Docker, Ollama | 8000 | Mixtral-8x7B with RAG over a 302K-record DDI database (ChromaDB). |
 | PII Redaction Agent | Docker, Ollama | 8000 | One agent on qwen3.6:35b (shared with Grant Machine) plus a CPU-side GLiNER2 PII detector (~1.2GB): plans, detects, verifies, pauses for human review; PDF/Word/scanned pages in, redacted file + audit report out. |

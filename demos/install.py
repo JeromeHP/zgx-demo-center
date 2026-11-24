@@ -12,7 +12,7 @@ Phases (executed in this order):
   4. native assets — stage onnx + videos (LOCAL-FIRST)       (IMPLEMENTED)
   5. start servers — run_demos.sh (launcher :8085 + API :8086) (IMPLEMENTED)
   6. web installs  — trigger ALL demos via /install/{id}     (IMPLEMENTED)
-  4b TRT engine    — build yolov8s.trt with the zgx env's    (IMPLEMENTED)
+  4b TRT engine    — build yolo26s-seg.trt with the zgx env's    (IMPLEMENTED)
                      TensorRT — runs AFTER Phase 6 because the
                      vision per-demo install is what pip-installs
                      that TensorRT wheel into the env.
@@ -586,7 +586,7 @@ def phase_ollama_and_models(flags: Flags) -> None:
 # assets/ ready to extract with no network at all. See make_bundle.sh.
 #
 # Each tarball unpacks into $HOME:
-#   assets/yolov8s-onnx.tar.gz → ~/yolov8s.onnx
+#   assets/yolo26s-seg-onnx.tar.gz → ~/yolo26s-seg.onnx  (ai-vision/tools/export_model.sh)
 #   assets/zgx-videos.tar.gz   → ~/zgx_videos/ (traffic files + warehouse/
 #                                outdoor/ retail/ subdirs)
 #
@@ -594,9 +594,9 @@ def phase_ollama_and_models(flags: Flags) -> None:
 # setup (an HP-controlled host that serves raw bytes to an anonymous GET). They
 # stay as placeholders until such hosting exists; the local bundle is the primary
 # and currently only working path.
-LOCAL_MODEL_TARBALL = REPO_ROOT / "assets" / "yolov8s-onnx.tar.gz"
+LOCAL_MODEL_TARBALL = REPO_ROOT / "assets" / "yolo26s-seg-onnx.tar.gz"
 LOCAL_VIDEO_TARBALL = REPO_ROOT / "assets" / "zgx-videos.tar.gz"
-MODEL_ASSET_URL = "PLACEHOLDER://asset-host/yolov8s-onnx.tar.gz"
+MODEL_ASSET_URL = "PLACEHOLDER://asset-host/yolo26s-seg-onnx.tar.gz"
 VIDEO_ASSET_URL = "PLACEHOLDER://asset-host/zgx-videos.tar.gz"
 
 # In-env TRT engine builder (Phase 4b). Run via THIS process's interpreter
@@ -704,12 +704,12 @@ def phase_native_assets(flags: Flags) -> None:
     """Stage the native assets only (onnx + videos). Engine build is Phase 4b."""
     log_section("Phase 4: Native asset staging")
     home = Path.home()
-    onnx = home / "yolov8s.onnx"
+    onnx = home / "yolo26s-seg.onnx"
     videos = home / "zgx_videos"
 
-    # 4a. yolov8s.onnx (local-first, URL fallback).
+    # 4a. yolo26s-seg.onnx (local-first, URL fallback).
     _stage_native_asset(
-        label="yolov8s.onnx",
+        label="yolo26s-seg.onnx",
         target_desc=str(onnx),
         already_present=onnx.exists(),
         local_tarball=LOCAL_MODEL_TARBALL,
@@ -732,7 +732,7 @@ def phase_native_assets(flags: Flags) -> None:
 
 
 def phase_build_engine(flags: Flags) -> bool:
-    """Build yolov8s.trt with the zgx env's TensorRT. Returns True on success/skip.
+    """Build yolo26s-seg.trt with the zgx env's TensorRT. Returns True on success/skip.
 
     Runs AFTER Phase 6 so the vision per-demo install has already pip-installed
     tensorrt-cu13 into this env. Building here (sys.executable == zgx python)
@@ -745,12 +745,12 @@ def phase_build_engine(flags: Flags) -> bool:
     """
     log_section("Phase 4b: TRT engine build (in-env TensorRT)")
     home = Path.home()
-    onnx = home / "yolov8s.onnx"
-    trt = home / "yolov8s.trt"      # == ENGINE_PATHS[0] in ai-vision/vision_backends.py
+    onnx = home / "yolo26s-seg.onnx"
+    trt = home / "yolo26s-seg.trt"  # == ENGINE_PATHS[0] in ai-vision/vision_backends.py
 
     # TensorRT is NVIDIA-only. On any other profile ai-vision runs the same
     # weights through ONNX Runtime instead (vision_backends.py), from the very
-    # ~/yolov8s.onnx that Phase 4 already staged -- so there is nothing to build
+    # ~/yolo26s-seg.onnx that Phase 4 already staged -- so there is nothing to build
     # and nothing missing. Skipping is the correct outcome, not a degraded one.
     if HARDWARE["profile"] != "nvidia-cuda":
         if onnx.is_file():
@@ -762,7 +762,7 @@ def phase_build_engine(flags: Flags) -> bool:
         return False
 
     if trt.exists():
-        log_skip(f"yolov8s.trt ({trt})")
+        log_skip(f"yolo26s-seg.trt ({trt})")
         return True
     if flags.dry_run:
         log_info(f"would build {trt} from {onnx} via {sys.executable} "
@@ -1225,7 +1225,7 @@ def main() -> int:
         problems.append(f"demo install(s) failed: {', '.join(web_failed)}")
     if not engine_ok:
         problems.append("TRT engine build failed (AI Vision will not run until "
-                        "yolov8s.trt is built)")
+                        "yolo26s-seg.trt is built)")
 
     if problems:
         log_error("Demo Center installed WITH ERRORS — the desktop icon was "
