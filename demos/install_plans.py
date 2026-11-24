@@ -483,7 +483,7 @@ INSTALL_PLANS = {
         "steps": [
             # Shared with Grant Machine and Wildfire: a no-op when either is installed.
             {"label": "Pulling advisor model (~22GB — qwen3.6:35b)", "cmd": "ollama pull qwen3.6:35b"},
-            {"label": "Registering Ollama model (mission-advisor, 4k context)",
+            {"label": "Registering Ollama model (mission-advisor, 8k context)",
              "cmd": "ollama list | grep -q '^mission-advisor' || (cd {dir} && ollama create mission-advisor -f Modelfile.mission)"},
             {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
         ],
@@ -500,7 +500,8 @@ INSTALL_PLANS = {
                 "~/demos/mission-continues/backend/main.py",
                 "~/demos/mission-continues/backend/sim.py",
                 "~/demos/mission-continues/frontend/index.html",
-                "~/demos/mission-continues/scenario/town.json",
+                "~/demos/mission-continues/scenario/city.json",
+                "~/demos/mission-continues/backend/agent.py",
             ],
             "ollama_model": "mission-advisor",
             "path": "~/demos/mission-continues",

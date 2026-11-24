@@ -1,216 +1,151 @@
 # Mission Continues
 
-A two-minute booth demo of local AI in an operational decision. Two shelters need
-supplies and two trucks are delivering them. The visitor closes a bridge, compares
-two calculated responses, sets commander's intent, and approves a revised plan. Demo
-Center port **8099**.
+An AI dispatcher runs a small delivery fleet on a stylized city map. It watches every truck,
+fixes small problems itself, and asks the human about the big ones. The visitor throws
+problems at it. Demo Center port **8099**.
+
+## The experience
+
+- **The fleet:** 4 trucks, plus a spare waiting preloaded at the East Yard, delivering 14
+  orders to ordinary businesses (Main St Grocery, Harbor Pharmacy, Riverside Café…). Each
+  order has a delivery window; two are priority customers (★).
+- **The city:** 40 intersections, a river crossed by three bridges, a fast ring road and
+  slow downtown streets.
+- **The agent watches.** A status line ("Watching 4 trucks · 14 deliveries left · all on
+  time") runs from the simulation. The model is woken only when the simulation predicts a
+  missed window or an event lands.
+- **Things go wrong.** Two events are scheduled: a traffic jam on Eastgate Ave at 14:12,
+  and Truck 4 breaking down at 14:28. The visitor can add more from the bottom bar: close a
+  bridge, a downtown jam, two rush orders, or break down any truck.
+- **The agent investigates on screen.** Each step appears in the feed: its thought, the
+  tool it called, and what the simulation said would happen. The plan it is trying is
+  previewed dashed on the map.
+- **Graded autonomy, enforced by the app, not the model.** The agent may apply a plan
+  itself only if it causes no missed window, leaves no order undelivered, does not use the
+  spare truck, and adds at most 8 min of driving (`scenario/city.json` → `autonomy`).
+  Anything else becomes a decision card: **Approve**, **Find another option** (the agent
+  looks again, and never re-offers a rejected plan), or **Leave as is**. Alternatives the
+  agent actually tried are offered alongside. A toggle turns automatic fixes off, so every
+  change then waits for the human.
+- **The clock pauses** while the agent thinks and while it waits for the human, so the
+  plans on screen stay true.
+
+A full shift with the scheduled story takes about 3½ minutes.
 
 ## Who owns what
 
 | | Owns |
 |---|---|
-| **Simulation** (`backend/sim.py`) | Routes (Dijkstra over the road graph), the single simulation clock, arrival times, kit inventory and vehicle capacity, candidate generation and validation, every state change |
-| **Local model** (`backend/advisor.py`) | Chooses one of the candidates the simulation already validated, and explains the trade-off in about 40 words |
-| **Page** (`frontend/index.html`) | Draws the backend's snapshots and animates between them with the snapshot's own clock |
+| `backend/sim.py` | The road graph and conditions (closures, jams), every truck's timeline, delivery windows, cases on each truck, events. One clock; every mutation bumps a revision that never decreases. |
+| `backend/planner.py` | The agent's tools. Each one evaluates a candidate plan on a copy of the fleet and returns a plan id with its impacts (late deliveries, undelivered orders, extra driving, spare used). Also the autonomy policy, and the deterministic optimizer, which is a tool, the labelled fallback, and the device check's yardstick. |
+| `backend/agent.py` | The dispatcher loop: up to 8 steps of `{thought, tool, args}` from the local model, validated, executed against the planner, results fed back. |
+| `backend/main.py` | The watcher (scheduled events, deliveries, waking the agent), the feed, human decisions, the API. |
+| `frontend/index.html` | Draws what the backend returns, animating trucks along the same timelines the backend uses. |
 
-The model never supplies a time, route or count. Badges are rendered from simulation
-data, never parsed out of model prose.
+**The model never supplies a time, a route or a count.** It decides what to try, reads what
+the simulation says happened, and decides what to apply or recommend.
 
-## The scenario
+## The agent's tools
 
-`scenario/town.json` holds every number: map geometry, speed, deadlines, kits,
-capacities and pacing.
-
-- Truck 1 takes 4 kits to North over the Mill Bridge.
-- Truck 2 takes 4 kits to South over the Harbor Bridge.
-- The reserve truck waits at the depot, which holds the remaining 4 kits.
-
-If nobody closes the bridge, Truck 1 holds short of it and the scene waits there.
-That is the scenario's valid decision point.
-
-| Response | Calculated outcome (measured over the whole closure window) |
+| Tool | |
 |---|---|
-| Detour Truck 1 | North 1.6 to 5 min late. Reserve stays available. |
-| Dispatch the reserve | North 1.4 to 3.1 min early. The reserve loads the depot's 4 kits and is committed. Truck 1's assignment is cancelled and it drives home with its 4 kits on board. |
+| `try_reroute {truck}` | Same stops, fastest roads under current traffic and closures |
+| `try_resequence {truck}` | Best order for that truck's remaining stops |
+| `try_reassign {stop, to_truck}` | Move one delivery (capacity is checked) |
+| `try_dispatch_spare {stops}` | Send the preloaded spare from the East Yard |
+| `try_optimize {use_spare}` | The route optimizer, with or without the spare |
+| `apply {plan_id}` | Act. The app checks the policy; outside it, the request becomes a decision card. |
+| `ask_human {plan_id, message}` | Recommend a plan to the human |
 
-The scenario file is bind-mounted read-only, so an edit takes effect on the next
-launch without a rebuild. After any edit, run `tests/test_mission_sim.py`: it checks
-that the tradeoff still holds wherever in the window the bridge is closed.
+Each `try_` tool can build on an earlier plan (`on_plan`) to combine changes.
 
-## The advisor
+## Guardrails (all in the app, all tested)
 
-The model is `mission-advisor`, which is qwen3.6:35b on host Ollama. It is called
-with `think: false`, temperature 0, `num_batch 256`, and a JSON schema whose
-`candidate_id` is an enum of the offered IDs.
+- **The schema and the plan ids:** each step must be a known tool, and plan ids must come
+  from this investigation.
+- **No invented numbers:** every number in a thought or message, digits or spelled out,
+  must appear in data the model was given. A step that fails is fed back to the model as an
+  error.
+- **Readable text:** plan ids and field names are rewritten into plain words for the
+  visitor.
+- **A real choice before spending the spare:** the agent cannot propose the spare without
+  first looking at keeping it.
+- **Listening to the human:** a rejected plan is refused if the agent offers it again.
+- **A step budget:** every result says `steps_left`.
+- **Fallback:** a timeout, three invalid steps, or no decision within 8 steps → the
+  optimizer's best plan that the human has not rejected, labelled **Calculated fallback ·
+  rule-based · not AI**. It is never applied without a human.
 
-**What the model receives.** The prompt holds only facts the simulation computed:
-- formatted arrival times
-- for each candidate, whether all deliveries are on time, and whether the reserve
-  stays available
-- the commander's intent
-- the selected situation reports (the chips)
+## Measured on the ZGX Nano (2026-11-13)
 
-It receives no coordinates or routes.
+`scripts/agent_check.py` replays 11 whole shifts through the real service code against the
+live model: the scheduled story plus a visitor event (each bridge closure, the downtown
+jam, both rush orders, a breakdown of each truck), with a simulated human who approves
+each proposal.
 
-**The schema's field order is deliberate.** The model writes, in this order:
-1. an `assessment` of every candidate: which hard constraint from the intent or
-   reports it breaks, and whether it is acceptable
-2. its `reason`
-3. only then its `candidate_id`
+- **Outcome:** in every shift the agent matched the deterministic optimizer's on-time
+  count.
+- **Reliability:** 0 fallbacks and 0 guardrail rejections across 31 investigations.
+- **Speed:** model steps median 0.91 s (p95 1.36 s); investigations median 2.9 s, slowest
+  5.9 s.
 
-When the ID came first, the model committed before reasoning and picked whichever
-candidate was listed first, every time.
-
-**Validation before display** (`Advisor.validate`):
-- the JSON parses and has exactly the expected fields
-- the revision matches
-- the candidate is one that was offered
-- the assessment covers each candidate exactly once, and **the pick is one the model
-  itself marked acceptable**. This checks consistency, not the answer; the model still
-  decides what the plain-language reports rule out.
-- the prose is at most 60 words
-- **every number in the prose, digits or spelled out, is one the model was given**
-
-If validation fails, the model is slow (over `ADVISOR_TIMEOUT_S`, default 8 s), or
-Ollama is down, the page shows a rule-based pick labelled **Calculated fallback ·
-rule-based · not AI**, along with the reason. A reset during inference discards the
-answer.
-
-**Warm-up.** The model is loaded at startup, and again every time the bridge closes
-(a 1-token call, near-free when it is already resident). Visitors spend several
-seconds reading the consequence and comparing the cards, which is enough time to
-reload a model that another demo evicted.
-
-**Presenter view.** `http://<device>:8099/presenter`, for a laptop and never the booth
-screen. It shows:
-- model identity, and whether the endpoint is loopback
-- latency and validation result
-- the exact prompt and the raw response
-- the network probe and how it works
-- recent events
-
-### Measured on the ZGX Nano (2026-11-13)
-
-| | |
-|---|---|
-| Recommendation, warm | median 1.78 s, p95 1.96 s, max 2.07 s over 640 calls (~95 tok/s decode; the per-candidate assessment roughly doubles the output) |
-| Cold model load | 7.6–8+ s. Can exceed the 8 s timeout, which is why the closure warm-up exists. |
-| Model evicted → close bridge → pick intent 10 s later | loaded in time, answer from the model in 1.3 s |
-| Model evicted → recommendation requested at once | labelled fallback at 8.0 s; the next request came from the model in 1.2 s |
-
-What the booth story needs:
-
-| Intent | Situation | Pick |
-|---|---|---|
-| On time | any | Reserve |
-| Preserve | none | Detour |
-| Preserve | medical | **Reserve** (the chip flips the pick) |
-| Preserve | storm | Detour |
-| Preserve | medical + storm | Reserve. "Not acceptable" is a hard constraint; a possible storm is a preference. |
-
-**Check it on the device:** `scripts/advisor_check.py` (`--full` sweeps 640 calls) runs
-every combination across the closure window and across revision numbers. Run it after
-any change to the prompt, the intents or chips, Ollama, or the model.
-
-Why it sweeps: a temperature-0 model is not stable at a decision boundary. The first
-medical report said lateness "puts them at risk", and preserve + medical then chose
-the reserve 60/60 times in a coarse sweep. It still chose the detour *every time* at
-revision 7 with one particular closure time; the revision number alone tipped it.
-Medical + storm also failed once when the calls ran in a different order, with a
-reason that contradicted its own choice.
-
-Three fixes. None of them hardcodes an answer:
-- The medical report now says lateness at North is not acceptable.
-- The prompt says how to rank a hard constraint against a preference.
-- **The per-candidate assessment and its consistency check.** After the first two
-  fixes, a 640-call sweep still had medical + storm choose the detour 20/80 times. The
-  reasons showed why: "North lateness is unacceptable; detour avoids this risk". The
-  model had misread the late plan as on time. Judging each candidate with its facts in
-  front of it fixed that. Result of the full sweep: **640/640 as expected, no fallbacks**
-  (2026-11-13).
-
-## At the booth
-
-- **One obvious action per stage.** A one-line hint says what to do, and disappears once
-  it has been acted on. Apply appears only once there is a plan to apply.
-- **Outcome after motion.** Approving shows "Plan approved" while the revised mission
-  moves for `outcome_delay_ms` (3.5 s), then the summary appears. Each shelter is marked
-  on the map when its kits arrive.
-- **Attract loop.** With nobody at the booth, the scene waits at the decision point for
-  `idle_loop_s` (25 s), then the mission restarts, so a passer-by sees motion. A
-  mission abandoned mid-decision or after the outcome restarts after `abandoned_reset_s`
-  (3 min) with no touch: long enough never to cut off a presenter mid-conversation.
-- **Presenter controls.** `R` on the booth page resets the mission. `/presenter`, on a
-  laptop, shows diagnostics and also has a Reset button.
-- **Screen sizes.** Built for 1920×1080. On a 1366×768 laptop the panel scrolls, the
-  recommendation is scrolled into view, and the action button is pinned so it can never
-  be pushed off screen.
-
-Pacing, from the scenario values. A visitor who reads at a normal pace finishes in
-about a minute of interaction, leaving the rest of the spec's two minutes for the
-closing question.
-
-| Stage | Time |
-|---|---|
-| Mission underway, until the visitor closes the bridge | visitor-paced. The scene holds at the decision point after ~29 s. |
-| Consequence shown before the choices | 1.1 s |
-| Compare plans, pick an intent | visitor-paced |
-| Recommendation | ~1 s |
-| Plan approved → outcome summary | 3.5 s |
-| Revised mission completes | ~10 s (reserve) / ~13 s (detour) |
-
-## Network status
-
-`backend/netprobe.py` runs a TCP connect to three IP literals (no DNS, no payload)
-every 10 s. That probe is the only traffic the demo sends off the box. The page says
-**"External network disconnected"** only while every target has just failed, and it
-always shows the time of the last check. Set the targets with
-`MISSION_PROBE_TARGETS`. `MISSION_PROBE=off` disables the probe, and the page then says
-"not checked".
+Run it after any change to the prompt, the tools, the scenario, Ollama or the model.
+`--quick` covers 4 stories in about a minute.
 
 ## API
 
 | Route | |
 |---|---|
-| `GET /api/scenario` | Map geometry and labels |
-| `GET /api/state` | Authoritative snapshot (revision, phase, clock, vehicles, deliveries, inventory, candidates) |
-| `POST /api/close_bridge {revision}` | Close the bridge, pause the clock, generate the candidates |
-| `POST /api/apply {revision, candidate}` | Apply a candidate atomically and resume the clock |
-| `POST /api/reset` | Start the mission again. The revision keeps climbing, so pre-reset requests go stale. |
-| `POST /api/recommend {revision, intent, chips}` | Advisor recommendation (model or labelled fallback). 409 if stale, 422 if the intent or a chip is unknown. |
-| `GET /api/status` | Local AI state (ready / cold / missing / unreachable) and the network probe |
+| `GET /api/scenario` | Map, roads, menu |
+| `GET /api/state` | Trucks (timelines), stops, conditions, KPIs, the agent's state and proposal |
+| `GET /api/feed?after=N` | The agent's feed since item N; `epoch` changes on reset |
+| `POST /api/event {revision, id, truck?}` | A visitor event from the menu |
+| `POST /api/decision {revision, plan_id, verdict}` | `approve`, `reject` or `keep` |
+| `POST /api/autonomy {enabled}` | Turn automatic fixes on or off |
+| `POST /api/reset` | A new shift; older revisions go stale |
+| `GET /api/status` | Local AI state and the network probe |
 | `GET /api/presenter` | Everything the presenter view shows |
-| `GET /api/metrics` | Session token totals for the shared chrome |
-| `GET /api/events` | Recent mission events |
-| `GET /api/health` | `{"service": "mission-continues", ...}`, which the container healthcheck greps for |
+| `GET /api/metrics`, `/api/health` | The chrome's token meter; the container healthcheck |
 
-A request carrying an old revision gets **409 plus the current state**, and the page
-simply resyncs. This is how a double-click, a second browser, or a response that
-arrives after a reset is kept from changing the wrong mission.
+A request with an old revision gets **409 plus the current state**, and the page resyncs.
+
+## At the booth
+
+- **Presenter view:** `http://<device>:8099/presenter`, for a laptop and never the booth
+  screen. It shows the model and whether its endpoint is loopback, each step's raw model
+  output, its validation result and the simulation's reply, the exact opening prompt, the
+  network probe and recent events.
+- **Network badge:** says "External network disconnected" only while a TCP probe to three
+  IP literals fails, and always shows the time of the last check.
+- **Attract loop:** a finished shift stays up for 40 s after it ends and then restarts. An
+  unanswered decision card resets after 3 min. Both are measured from when that screen
+  appeared, not from the last touch. Press `R` to reset.
+- **Screen sizes:** built for 1920×1080. It works at 1366×768, but the map gets small.
 
 ## Install and run
 
-The Demo Center's **Install** button runs `install_plans.py["mission"]`:
+`install_plans.py["mission"]`:
 
-1. `ollama pull qwen3.6:35b`. Nothing is downloaded if Grant Machine or Wildfire is already installed.
-2. `ollama create mission-advisor -f Modelfile.mission` (4k context, `num_batch 256`; see KNOWN-ISSUES.md).
+1. `ollama pull qwen3.6:35b`. Nothing is downloaded if Grant Machine or Wildfire is
+   already installed.
+2. `ollama create mission-advisor -f Modelfile.mission` (8k context, `num_batch 256`; see
+   KNOWN-ISSUES.md).
 3. `docker compose build`.
 
-To launch: `bash start.sh -d`. To stop: `docker compose down`. There is no data
-download, and the page loads no external assets, so the demo needs no internet once
-it is installed.
+Launch with `bash start.sh -d`. The scenario is bind-mounted read-only, so edits apply on
+the next launch. There is no data download, and the page loads no external assets.
 
-## Status
+## Tests
 
-| Phase | |
-|---|---|
-| 1 Storyboard | done |
-| 2 Deterministic simulation and suite wiring | done. 2026-11-13: installed and launched on the ZGX Nano through the Demo Center API. |
-| 3 Local AI | done. Advisor, validation, labelled fallback, network probe, presenter view. Clicked through end to end on the device over the Chrome DevTools Protocol, with no console errors. |
-| 4 Booth polish | done: hints, pacing, attract loop, laptop layout, shelter marks, advisor robustness. **Still needs a person to judge readability from booth distance on a real monitor.** |
-| 5 Device rehearsal (unplugged, latency, 20 cycles, recording) | — |
+- `tests/test_mission_sim.py`: the simulation and planner, including the tuned story,
+  capacity, closures, conservation of cases, and two regressions found by the device check
+- `tests/test_mission_agent.py`: the agent loop, trust boundary, guardrails and fallback,
+  against a scripted mock model
+- `tests/test_mission_demo.py`: suite invariants, the HTTP contract, and two whole shifts
+  end to end (auto-fix, then approval; rejection, then a new proposal)
 
-Tests:
-- `tests/test_mission_sim.py`: the simulation
-- `tests/test_mission_advisor.py`: validation and fallback, against a mocked Ollama
-- `tests/test_mission_demo.py`: suite invariants and the HTTP contract
+## Not done (parked)
+
+- An unplugged rehearsal of the network badge
+- A recording of a shift
+- A presenter script and a recovery guide

@@ -5,742 +5,546 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mission Continues</title>
 <!--
-  Mission Continues — the booth page. The backend (backend/sim.py) owns every
-  time, route and count; this page draws its snapshots. The AI recommendation is
-  comes from the local model via /api/recommend, validated before it is shown;
-  anything else is shown as a labelled CALCULATED FALLBACK.
+  Mission Continues — an AI dispatcher running a delivery fleet. The backend owns
+  every time, route and count (sim.py / planner.py); the agent (agent.py) decides
+  what to try and what to recommend; this page draws what the backend returns.
 -->
 <style>
 :root {
-  --bg: #0b111b;
-  --panel: #121b29;
-  --panel-2: #172234;
-  --line: #24324a;
-  --fg: #e8eef7;
-  --dim: #93a4bd;
-  --faint: #5d6e88;
-  --land: #111a27;
-  --block: #16212f;
-  --street: #1e2a3b;
-  --road: #3a4a63;
-  --river: #173a5c;
-  --river-edge: #24527d;
-  --t1: #38bdf8;        /* Truck 1 — sky */
-  --t2: #a78bfa;        /* Truck 2 — violet */
-  --res: #2dd4bf;       /* Reserve — teal */
-  --ok: #34d399;
-  --late: #f5a524;      /* amber: delivery target missed */
-  --closed: #ef4444;
-  --accent: #0096d6;    /* HP blue */
-  --chrome-top: 56px;   /* zgx-ui bar height */
-  --chrome-foot: 26px;  /* zgx-ui footer height */
+  --bg: #0b111b; --panel: #121b29; --panel-2: #172234; --line: #24324a;
+  --fg: #e8eef7; --dim: #93a4bd; --faint: #5d6e88;
+  --land: #101925; --block: #152030; --river: #173a5c; --river-edge: #24527d;
+  --ring: #4a5d7c; --street: #34445e; --downtown: #2a3850;
+  --ok: #34d399; --late: #f5a524; --bad: #ef4444; --accent: #0096d6; --ai: #60a5fa;
+  --T1: #38bdf8; --T2: #a78bfa; --T3: #f472b6; --T4: #a3e635; --SP: #2dd4bf;
+  --chrome-top: 56px; --chrome-foot: 26px;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
-  font: 400 16px/1.35 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  font: 400 15px/1.35 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 body { overflow: hidden; }
-button { font: inherit; color: inherit; }
-
+button, select { font: inherit; color: inherit; }
 
 .app { position: fixed; top: var(--chrome-top); bottom: var(--chrome-foot); left: 0; right: 0;
-  display: grid; grid-template-rows: auto 1fr auto; }
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 
-/* ── Mission header ─────────────────────────────── */
-.mission { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 28px;
-  padding: 14px 28px 14px; border-bottom: 1px solid var(--line); }
-.mission h1 { margin: 0; font-size: clamp(22px, 2.1vw, 40px); font-weight: 700; letter-spacing: -0.02em;
-  flex: 0 1 auto; }
-.badges { grid-column: 1 / -1; display: flex; gap: 14px; flex-wrap: wrap; }
-.badge { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 10px;
-  background: var(--panel); border: 1px solid var(--line); min-width: 330px;
-  transition: border-color .3s, background .3s; }
-.badge .dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; background: var(--ok); }
-.badge .b-name { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
-.badge .b-val { font-size: clamp(15px, 1.05vw, 20px); font-weight: 650; font-variant-numeric: tabular-nums; }
-.badge.late { border-color: var(--late); background: #2a1f0c; }
-.badge.late .dot { background: var(--late); border-radius: 2px; transform: rotate(45deg); }
-.badge.committed .dot { background: var(--faint); }
-.badge.preview { border-style: dashed; }
-.badge .b-tag { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--dim);
-  border: 1px dashed var(--dim); border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
-.clock { text-align: right; grid-row: 1; grid-column: 2; }
-.clock .t { font-size: clamp(20px, 1.6vw, 30px); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* ── header: the pitch and the scoreboard ── */
+.head { display: flex; align-items: center; gap: 20px; padding: 10px 22px; border-bottom: 1px solid var(--line); }
+.head h1 { margin: 0; font-size: clamp(20px, 1.55vw, 30px); font-weight: 750; letter-spacing: -0.02em; flex: 1 1 auto; }
+.head h1 small { display: block; font-size: 14px; font-weight: 500; color: var(--dim); letter-spacing: 0; }
+.kpis { display: flex; gap: 10px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 14px; min-width: 104px; }
+.kpi .v { font-size: clamp(18px, 1.3vw, 25px); font-weight: 750; font-variant-numeric: tabular-nums; }
+.kpi .l { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+.kpi.good .v { color: var(--ok); } .kpi.warn .v { color: var(--late); }
+.clock { text-align: right; min-width: 120px; }
+.clock .v { font-size: clamp(22px, 1.6vw, 30px); font-weight: 750; font-variant-numeric: tabular-nums; }
 .clock .l { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
-.clock .paused { color: var(--late); font-weight: 700; }
+.clock .l b { color: var(--late); }
 
-/* ── Main: map 75 / panel 25 ────────────────────── */
-.main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(380px, 1fr); min-height: 0; }
-.mapwrap { position: relative; min-height: 0; padding: 10px; }
+/* ── main: map + fleet | agent ── */
+.main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(420px, 28vw, 560px); min-height: 0; }
+.left { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+.mapwrap { min-height: 0; padding: 8px 10px 4px; }
 svg#map { width: 100%; height: 100%; display: block; }
-/* The panel's content scrolls; the action button never does, so it can never
-   be pushed off a short (laptop) screen. */
-.panel { background: var(--panel); border-left: 1px solid var(--line);
-  display: flex; flex-direction: column; min-height: 0; }
-.pbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px 22px 8px;
-  display: flex; flex-direction: column; gap: 16px; }
-.actions { flex: 0 0 auto; padding: 10px 22px 18px; border-top: 1px solid transparent; }
-.panel.scrolls .actions { border-top-color: var(--line); }
-.hint { margin: 8px 0 0; color: var(--dim); font-size: clamp(14px, 0.9vw, 17px); }
 
-.step { opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; display: none; }
-.step.show { display: block; }
-.step.in { opacity: 1; transform: none; }
-.step h2 { margin: 0 0 8px; font-size: 13px; color: var(--dim); text-transform: uppercase;
-  letter-spacing: .1em; font-weight: 650; }
-.lead { font-size: clamp(18px, 1.25vw, 24px); font-weight: 600; margin: 0; }
+.fleet { border-top: 1px solid var(--line); padding: 6px 14px 8px; display: grid; gap: 4px; }
+.frow { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.frow .who { width: 128px; flex: 0 0 auto; font-weight: 700; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.frow .who i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.frow .st { width: 104px; flex: 0 0 auto; font-size: 12px; color: var(--dim); }
+.frow .st.bad { color: var(--bad); font-weight: 700; }
+.chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.chip { font-size: 12.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.chip.done { color: var(--faint); border-color: transparent; background: #0f1a14; }
+.chip.done::before { content: "✓ "; color: var(--ok); }
+.chip.ontime { border-color: #2e4a66; }
+.chip.late { border-color: var(--late); color: var(--late); }
+.chip.problem { border-color: var(--bad); color: #fecaca; background: #2a1215; }
+.chip .pri { color: var(--late); }
 
-.primary { width: 100%; padding: 18px; font-size: clamp(18px, 1.2vw, 22px); font-weight: 700;
-  border: 0; border-radius: 12px; background: var(--accent); color: #fff; cursor: pointer;
-  min-height: 64px; }
-.primary:disabled { background: #2a3850; color: var(--faint); cursor: default; }
-.primary.danger { background: #b91c1c; }
-.primary:not(:disabled):hover { filter: brightness(1.1); }
-
-.changed { border-left: 4px solid var(--closed); padding: 10px 14px; background: #2a1215; border-radius: 6px; }
-
-.cards { display: flex; flex-direction: column; gap: 10px; }
-.card { text-align: left; width: 100%; padding: 12px 14px; border-radius: 12px; cursor: pointer;
-  background: var(--panel-2); border: 2px solid var(--line); position: relative; min-height: 64px; }
-.card .c-title { font-size: clamp(16px, 1.1vw, 20px); font-weight: 700; display: flex; align-items: center; gap: 8px; }
-.card .c-sub { font-size: clamp(14px, 0.9vw, 17px); color: var(--dim); margin-top: 4px; }
-.card .swatch { width: 26px; height: 0; border-top: 4px dashed; flex: 0 0 auto; }
-.card.sel { border-color: var(--fg); background: #1d2a40; }
-.card .rec { display: none; position: absolute; top: -10px; right: 12px; font-size: 11px; font-weight: 800;
-  letter-spacing: .08em; padding: 2px 8px; border-radius: 4px; background: var(--accent); color: #fff; }
-.card.recommended .rec { display: block; }
-
-.intents { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.intent { padding: 12px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel-2);
-  cursor: pointer; font-weight: 650; font-size: 15px; min-height: 56px; }
-.intent.sel { border-color: var(--accent); background: #0f2a3d; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.chip { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent;
-  color: var(--dim); cursor: pointer; font-size: 14px; min-height: 40px; }
-.chip.on { border-color: var(--fg); color: var(--fg); background: #1d2a40; }
-.chip.on::before { content: "✓ "; }
-.chips-label { font-size: 12px; color: var(--faint); margin-top: 12px; }
-
-.ai { border-radius: 12px; border: 1px solid var(--line); background: #0e1622; padding: 14px; }
-.ai .who { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em;
-  display: flex; justify-content: space-between; gap: 8px; }
-.ai .who .fb { color: var(--late); font-weight: 800; }
-.ai .notice { margin-top: 8px; font-size: 14px; color: var(--late); }
-.ai .rtext { font-size: clamp(16px, 1.05vw, 19px); margin-top: 8px; }
-.ai .rtext b { color: #fff; }
-.thinking { display: flex; align-items: center; gap: 10px; color: var(--dim); margin-top: 8px; }
-.spinner { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line);
-  border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+/* ── the agent ── */
+.agent { background: var(--panel); border-left: 1px solid var(--line); display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.ahead { padding: 12px 16px 10px; border-bottom: 1px solid var(--line); }
+.pill { display: inline-flex; align-items: center; gap: 8px; font-weight: 750; font-size: 15px;
+  padding: 4px 12px; border-radius: 999px; background: #0f2a1f; color: var(--ok); }
+.pill.analysing { background: #0f2238; color: var(--ai); }
+.pill.awaiting { background: #2a1f0c; color: var(--late); }
+.pill.finished { background: #1d2a40; color: var(--fg); }
+.pill .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.watch { margin-top: 6px; color: var(--dim); font-size: 13.5px; }
+.feed { overflow-y: auto; padding: 10px 14px 6px; display: flex; flex-direction: column; gap: 7px; scroll-behavior: smooth; }
+.fi { font-size: 14px; line-height: 1.4; }
+.fi .ts { color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; margin-right: 6px; }
+.fi.dim { color: var(--faint); font-size: 12.5px; }
+.fi.event { color: #fecaca; font-weight: 700; border-left: 3px solid var(--bad); padding: 4px 9px; background: #22131a; border-radius: 4px; }
+.fi.analysing { color: var(--ai); font-weight: 650; }
+.fi.step { border-left: 3px solid #2e4a66; padding: 2px 0 2px 10px; }
+.fi.step .th { color: var(--fg); }
+.fi.step .th::before { content: "AI · "; color: var(--ai); font-weight: 700; }
+.fi .tool { display: inline-block; margin-top: 3px; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #0e1622; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: #9fd0ff; }
+.fi .res { color: var(--dim); font-size: 13px; margin-top: 2px; }
+.fi .res b.ok { color: var(--ok); } .fi .res b.late { color: var(--late); } .fi .res b.bad { color: var(--bad); }
+.fi .ms { color: var(--faint); font-size: 11px; margin-left: 4px; }
+.fi.guard { color: var(--faint); font-size: 12.5px; border-left: 3px dashed #3a4a63; padding-left: 10px; }
+.fi.guard::before { content: "Guardrail · "; color: var(--late); font-weight: 700; }
+.fi.boundary { border-left: 3px solid var(--late); padding: 4px 9px; background: #231b0c; border-radius: 4px; }
+.fi.boundary::before { content: "Trust boundary · "; color: var(--late); font-weight: 800; }
+.fi.applied { border-left: 3px solid var(--ok); padding: 4px 9px; background: #0f2219; border-radius: 4px; }
+.fi.applied::before { content: "Fixed automatically · "; color: var(--ok); font-weight: 800; }
+.fi.decision { border-left: 3px solid var(--accent); padding: 4px 9px; background: #0f1f2e; border-radius: 4px; }
+.fi.decision::before { content: "You · "; color: var(--accent); font-weight: 800; }
+.fi.fallback { border-left: 3px solid var(--late); padding: 4px 9px; }
+.fi.fallback::before { content: "Calculated fallback · rule-based, not AI · "; color: var(--late); font-weight: 800; }
+.fi.delivered { color: var(--faint); font-size: 12.5px; }
+.fi.delivered.late { color: var(--late); }
+.fi.finished { font-weight: 750; color: var(--ok); }
+.thinking { display: inline-flex; gap: 8px; align-items: center; color: var(--ai); font-size: 13px; }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #23415f; border-top-color: var(--ai); animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.outcome .row { display: flex; justify-content: space-between; padding: 8px 0;
-  border-bottom: 1px solid var(--line); font-size: clamp(16px, 1.05vw, 19px); }
-.outcome .row b.ok { color: var(--ok); } .outcome .row b.late { color: var(--late); }
-.outcome .kind { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
-  color: var(--late); margin-bottom: 6px; }
-.outcome .kind.final { color: var(--ok); }
-.ask { margin-top: 14px; font-size: clamp(18px, 1.25vw, 24px); font-weight: 650; }
-.shelter-tag { font-size: 18px; font-weight: 800; paint-order: stroke; stroke: var(--land); stroke-width: 6px; }
+.card { margin: 0 12px 12px; border: 2px solid var(--late); border-radius: 12px; background: #1a1610; padding: 12px 14px; display: none; }
+.card.show { display: block; }
+.card h3 { margin: 0 0 6px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--late); }
+.card .src { font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+.card .src.fb { color: var(--late); font-weight: 800; }
+.card .msg { font-size: clamp(15px, 1vw, 18px); font-weight: 600; }
+.plan { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #0f1622; border: 1px solid var(--line); }
+.plan .acts { font-size: 13.5px; }
+.plan .res { font-size: 13px; color: var(--dim); margin-top: 3px; }
+.plan .res b.ok { color: var(--ok); } .plan .res b.late { color: var(--late); } .plan .res b.bad { color: var(--bad); }
+.plan.alt { opacity: .92; }
+.plan .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.b { border: 1px solid var(--line); background: var(--panel-2); border-radius: 9px; padding: 9px 14px; cursor: pointer; font-weight: 650; min-height: 42px; }
+.b.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.b.small { padding: 4px 10px; min-height: 30px; font-size: 13px; }
+.b:disabled { opacity: .45; cursor: default; }
 
-/* Short screens (a 1366×768 laptop): same layout, tighter. */
-@media (max-height: 860px) {
-  .mission { padding: 8px 22px; gap: 6px 22px; }
-  .mission h1 { font-size: 24px; }
-  .badge { padding: 5px 12px; min-width: 260px; }
-  .badge .b-val { font-size: 15px; }
-  .clock .t { font-size: 20px; }
-  .pbody { padding: 12px 16px 6px; gap: 10px; }
-  .actions { padding: 8px 16px 12px; }
-  .card { padding: 8px 12px; min-height: 0; }
-  .intent { min-height: 44px; padding: 8px; font-size: 14px; }
-  .chip { min-height: 34px; padding: 5px 10px; font-size: 13px; }
-  .chips { margin-top: 6px; } .chips-label { margin-top: 8px; }
-  .primary { min-height: 52px; padding: 12px; }
-  .ai { padding: 10px 12px; }
-  .lead { font-size: 17px; }
-}
-
-/* ── Demo footer (inside the content area, above the chrome footer) ─── */
-.foot { display: flex; align-items: center; gap: 22px; padding: 8px 20px; border-top: 1px solid var(--line);
-  font-size: 14px; color: var(--dim); }
-.foot .st { display: flex; align-items: center; gap: 8px; }
-.foot .st i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: var(--faint); }
-.foot .st i.ok { background: var(--ok); }
+/* ── footer: the visitor throws problems at it ── */
+.foot { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.foot .lbl { font-weight: 750; color: var(--fg); margin-right: 4px; }
+.foot .ev { border: 1px solid #4a2a2a; background: #221418; border-radius: 9px; padding: 7px 12px; cursor: pointer; font-weight: 600; min-height: 40px; }
+.foot .ev:disabled { opacity: .4; cursor: default; }
+.foot select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; min-height: 40px; }
 .foot .grow { flex: 1; }
-.foot button { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2);
-  cursor: pointer; min-height: 40px; }
-.foot .st i.bad { background: var(--closed); }
+.toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-size: 13.5px; }
+.toggle .sw { width: 40px; height: 22px; border-radius: 999px; background: #2a3850; position: relative; transition: background .2s; }
+.toggle .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .2s; }
+.toggle.on .sw { background: var(--ok); } .toggle.on .sw::after { left: 21px; }
+.status { font-size: 12.5px; color: var(--dim); display: flex; gap: 12px; }
+.status i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--faint); margin-right: 5px; }
+.status i.ok { background: var(--ok); } .status i.bad { background: var(--bad); }
 
-/* ── Map styling ─────────────────────────────── */
-.street { stroke: var(--street); stroke-width: 7; fill: none; stroke-linecap: round; }
-.road { stroke: var(--road); stroke-width: 14; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.route { fill: none; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; transition: opacity .6s; }
-.route.preview { stroke-dasharray: 22 16; stroke-width: 10; animation: march 1.2s linear infinite; }
-@keyframes march { to { stroke-dashoffset: -38; } }
-.route.trace { opacity: .28; stroke-width: 8; }
-.route.faded { opacity: .15; }
-.lm-label { font-weight: 800; font-size: 26px; fill: var(--fg); letter-spacing: .02em; }
-.lm-sub { font-size: 17px; fill: var(--dim); font-weight: 600; }
-.small-label { font-size: 15px; fill: var(--faint); font-weight: 600; letter-spacing: .04em; }
-.veh-tag { font-size: 16px; font-weight: 800; }
-@media (prefers-reduced-motion: reduce) { .route.preview { animation: none; } }
+/* ── map ── */
+.road { fill: none; stroke-linecap: round; }
+.road.ring { stroke: var(--ring); stroke-width: 15; }
+.road.street { stroke: var(--street); stroke-width: 10; }
+.road.downtown { stroke: var(--downtown); stroke-width: 8; }
+.lbl-district { font-size: 17px; font-weight: 800; letter-spacing: .25em; fill: #2a3a52; }
+.lbl-small { font-size: 14px; font-weight: 650; fill: var(--faint); }
+.lbl-place { font-size: 19px; font-weight: 800; fill: var(--fg); }
+.lbl-stop { font-size: 14.5px; font-weight: 650; fill: #c9d6e8; paint-order: stroke; stroke: var(--land); stroke-width: 5px; }
+.lbl-stop.done { fill: var(--faint); }
+.lbl-stop.late { fill: var(--late); }
+.lbl-stop.problem { fill: #fecaca; }
+.route { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.route.preview { stroke-dasharray: 14 10; stroke-width: 6; opacity: 1; animation: march 1.1s linear infinite; }
+@keyframes march { to { stroke-dashoffset: -24; } }
+.jam { stroke: var(--late); stroke-width: 18; opacity: .55; fill: none; stroke-linecap: round; animation: pulse 1.4s infinite; }
+.closed { stroke: var(--bad); stroke-width: 6; stroke-dasharray: 8 8; fill: none; }
+.veh text { font-weight: 800; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .route.preview, .jam, .pill .dot { animation: none; } }
+
+/* Short screens (a 1366×768 laptop). */
+@media (max-height: 860px) {
+  .head { padding: 6px 14px; } .head h1 { font-size: 19px; } .head h1 small { font-size: 12px; }
+  .kpi { padding: 3px 10px; min-width: 84px; } .kpi .v { font-size: 17px; }
+  .frow { min-height: 22px; } .chip { font-size: 11.5px; padding: 1px 6px; }
+  .fi { font-size: 13px; } .card { padding: 9px 11px; } .b { min-height: 36px; padding: 6px 10px; }
+  .foot .ev { min-height: 34px; padding: 5px 9px; font-size: 13px; }
+}
 </style>
 </head>
 <body>
-
 <div class="app">
-  <header class="mission">
-    <h1>Two shelters. Two deliveries. Can you keep both on time?</h1>
-    <div class="badges">
-      <div class="badge" id="bN"><span class="dot"></span><div><div class="b-name">North Shelter</div><div class="b-val" id="bNv">—</div></div></div>
-      <div class="badge" id="bS"><span class="dot"></span><div><div class="b-name">South Shelter</div><div class="b-val" id="bSv">—</div></div></div>
-      <div class="badge" id="bR"><span class="dot"></span><div><div class="b-name">Reserve truck</div><div class="b-val" id="bRv">—</div></div></div>
+  <header class="head">
+    <h1>An AI dispatcher is running this delivery fleet.
+      <small>It watches every truck, fixes small problems itself, and asks you about the big ones. Throw a problem at it.</small></h1>
+    <div class="kpis">
+      <div class="kpi" id="kOn"><div class="v">—</div><div class="l">On time</div></div>
+      <div class="kpi" id="kDone"><div class="v">—</div><div class="l">Delivered</div></div>
+      <div class="kpi" id="kAuto"><div class="v">—</div><div class="l">AI fixed itself</div></div>
+      <div class="kpi" id="kAsk"><div class="v">—</div><div class="l">You approved</div></div>
+      <div class="kpi" id="kSpare"><div class="v">—</div><div class="l">Spare truck</div></div>
     </div>
-    <div class="clock"><div class="t" id="clock">14:02</div><div class="l" id="clockL">Simulated time</div></div>
+    <div class="clock"><div class="v" id="clock">14:00</div><div class="l" id="clockL">Simulated time</div></div>
   </header>
 
   <div class="main">
-    <div class="mapwrap"><svg id="map" viewBox="200 28 1260 728" preserveAspectRatio="xMidYMid meet" aria-label="Town map"></svg></div>
-
-    <aside class="panel" id="panel">
-      <div class="pbody" id="pbody">
-      <!-- A: mission underway -->
-      <section class="step" id="sA">
-        <h2>Mission underway</h2>
-        <p class="lead">Supplies are moving after a storm. Both deliveries are on schedule.</p>
-        <p class="hint">Try it: close the Mill Bridge and see what happens.</p>
-      </section>
-      <!-- B: what changed -->
-      <section class="step" id="sB">
-        <h2>What changed</h2>
-        <div class="changed"><p class="lead">The Mill Bridge is closed. North's delivery will miss its target.</p></div>
-      </section>
-      <!-- C: responses -->
-      <section class="step" id="sC">
-        <h2>Choose a response</h2>
-        <p class="hint" id="cHint">Tap a plan to preview it on the map.</p>
-        <div class="cards">
-          <button class="card" data-cand="detour"><span class="rec">AI PICK</span>
-            <div class="c-title"><span class="swatch" style="border-color:var(--t1)"></span>Detour Truck 1</div>
-            <div class="c-sub" id="cDetour">—</div></button>
-          <button class="card" data-cand="reserve"><span class="rec">AI PICK</span>
-            <div class="c-title"><span class="swatch" style="border-color:var(--res)"></span>Dispatch the reserve</div>
-            <div class="c-sub" id="cReserve">—</div></button>
-        </div>
-      </section>
-      <!-- D: commander's intent + situation chips -->
-      <section class="step" id="sD">
-        <h2>Commander's intent</h2>
-        <p class="hint" id="dHint">What matters most? The local AI recommends a plan; you decide.</p>
-        <div class="intents" id="intents"></div>
-        <div class="chips-label">Situation (optional)</div>
-        <div class="chips" id="chips"></div>
-      </section>
-      <!-- E: AI recommendation -->
-      <section class="step" id="sE">
-        <div class="ai">
-          <div class="who"><span id="aiWho">Local AI recommendation</span><span id="aiMeta"></span></div>
-          <div id="aiBody"></div>
-        </div>
-      </section>
-      <!-- F0: plan approved, outcome follows after a few seconds of motion -->
-      <section class="step" id="sF0">
-        <h2>Plan approved</h2>
-        <p class="lead" id="f0Lead">Watch the revised mission.</p>
-      </section>
-      <!-- F: outcome -->
-      <section class="step outcome" id="sF">
-        <h2>Your decision</h2>
-        <div class="kind" id="oKind">Projected outcome</div>
-        <div class="row"><span>Decision</span><b id="oDec">—</b></div>
-        <div class="row"><span>North delivery</span><b id="oN">—</b></div>
-        <div class="row"><span>South delivery</span><b id="oS">—</b></div>
-        <div class="row"><span>Reserve truck</span><b id="oR">—</b></div>
-        <div class="ask">What would change this decision in your environment?</div>
-      </section>
+    <div class="left">
+      <div class="mapwrap"><svg id="map" aria-label="City map" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div class="fleet" id="fleet"></div>
+    </div>
+    <aside class="agent">
+      <div class="ahead">
+        <span class="pill" id="pill"><span class="dot"></span><span id="pillT">AI watching</span></span>
+        <div class="watch" id="watch">—</div>
       </div>
-      <div class="actions">
-        <button class="primary danger" id="btnClose">Close the Mill Bridge</button>
-        <button class="primary" id="btnApply" style="display:none" disabled>Apply selected plan</button>
-      </div>
+      <div class="feed" id="feed"></div>
+      <div class="card" id="card"></div>
     </aside>
   </div>
 
   <footer class="foot">
-    <span class="st"><i id="svcDot"></i><span id="svcStatus">Mission service: connecting…</span></span>
-    <span class="st"><i id="aiDot"></i><span id="aiStatus">Local AI: checking…</span></span>
-    <span class="st"><i id="netDot"></i><span id="netStatus">External network: not checked</span></span>
+    <span class="lbl">Throw a problem at it:</span>
+    <span id="evbtns"></span>
+    <select id="brkTruck" aria-label="Truck to break down"></select>
+    <button class="ev" id="brkBtn">Break down</button>
     <span class="grow"></span>
-    <button id="btnReset">↺ Reset mission</button>
+    <label class="toggle on" id="auto" title="When off, every change waits for your approval"><span class="sw"></span><span>AI may fix small problems itself</span></label>
+    <span class="status"><span><i id="aiDot"></i><span id="aiS">Local AI: checking…</span></span><span><i id="netDot"></i><span id="netS">Network: not checked</span></span></span>
+    <button class="b small" id="reset">↺ Reset</button>
   </footer>
 </div>
 
 <script>
 "use strict";
-/* The backend (backend/sim.py) owns the mission. This page draws its snapshots
-   and animates between them using the snapshot's clock: position = s0 +
-   (t - depart) * speed, the same formula the backend uses for every ETA. The
-   page never computes a time, a route or a count of its own. */
-
 const $ = id => document.getElementById(id);
-const NS_ = "http://www.w3.org/2000/svg";
-let SC = null;            // scenario (map + labels), fetched once
-let SNAP = null;          // last mission snapshot
-const UI = { stage: "A", cand: null, intent: null, chips: new Set(), rec: null, recRev: 0 };
-const CLK = { anchor: 0, perf: 0, rate: 0, running: false, cap: null };
-let G = {};
-let online = null;
+const NS = "http://www.w3.org/2000/svg";
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let SC = null, S = null, feedAfter = 0, feedEpoch = null, online = null;
+const CLK = { anchor: 0, perf: 0, rate: 0, running: false };
+const G = {};
+let preview = null;           // the plan shown dashed on the map
 
-/* ═════════ Talking to the backend ═════════ */
+/* ═════════ backend ═════════ */
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} :
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => null);
   if (r.ok) return j;
-  if (j && j.state) return j.state;       // 409/422: resync to the authoritative state
+  if (j && j.state) { if (j.error) flash(j.error); return j.state; }
   throw new Error(`${path} → HTTP ${r.status}`);
 }
-function setOnline(ok) {
-  if (ok === online) return;
-  online = ok;
-  $("svcDot").className = ok ? "ok" : "bad";
-  $("svcStatus").textContent = ok ? "Mission service: running on this ZGX Nano" : "Mission service unreachable — retrying";
-}
-async function poll() {
-  try { adopt(await api("/api/state")); setOnline(true); }
-  catch { setOnline(false); }
-}
+function flash(msg) { addFeed({ type: "note", text: msg, sim: simNow() }); }
 
-/* ═════════ Clock ═════════ */
-function simNow() {
-  if (!CLK.running) return CLK.anchor;
-  const t = CLK.anchor + (performance.now() - CLK.perf) / 1000 * CLK.rate;
-  return CLK.cap != null ? Math.min(t, CLK.cap) : t;
-}
+/* ═════════ clock ═════════ */
+function simNow() { return CLK.running ? CLK.anchor + (performance.now() - CLK.perf) / 1000 * CLK.rate : CLK.anchor; }
 function syncClock(c, force) {
-  const drift = Math.abs(simNow() - c.sim);
-  if (force || drift > 0.15 || c.running !== CLK.running || c.rate !== CLK.rate || c.cap !== CLK.cap) {
-    CLK.anchor = c.sim; CLK.perf = performance.now();
-    CLK.running = c.running; CLK.rate = c.rate; CLK.cap = c.cap;
+  if (force || Math.abs(simNow() - c.sim) > 0.15 || c.running !== CLK.running || c.rate !== CLK.rate) {
+    CLK.anchor = c.sim; CLK.perf = performance.now(); CLK.running = c.running; CLK.rate = c.rate;
   }
 }
 function hhmm(m) {
-  const [bh, bm] = SC.clock_base.split(":").map(Number);
-  const tot = Math.round((bh * 60 + bm + m) * 60), h = Math.floor(tot / 3600), mm = Math.floor(tot % 3600 / 60);
-  return `${h}:${String(mm).padStart(2, "0")}`;
+  const [bh, bm] = SC.clock_base.split(":").map(Number), tot = Math.round((bh * 60 + bm + m) * 60);
+  return `${Math.floor(tot / 3600)}:${String(Math.floor(tot % 3600 / 60)).padStart(2, "0")}`;
 }
-const lateText = m => `${Math.max(1, Math.ceil(m))} min late`;
-const inMin = eta => `in ${Math.max(0, Math.round(eta - simNow()))} min`;
+const mins = x => `${Math.max(1, Math.ceil(x))} min`;
 
-/* ═════════ Geometry (mirrors sim.py) ═════════ */
-function legS(leg, t) {
-  let s = leg.s0 + Math.max(0, t - leg.depart) * leg.speed;
-  if (leg.hold != null) s = Math.min(s, leg.hold);
-  return Math.min(s, leg.length);
+/* ═════════ geometry: the same [t, x, y] timeline the backend computed ═════════ */
+function knotsAt(k, t) {
+  if (!k || !k.length) return null;
+  if (t <= k[0][0]) return [k[0][1], k[0][2]];
+  for (let i = 0; i < k.length - 1; i++) {
+    const a = k[i], b = k[i + 1];
+    if (b[0] === null) return [a[1], a[2]];               // holds here
+    if (t <= b[0]) { const f = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 1; return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
+  }
+  const z = k[k.length - 1]; return [z[1], z[2]];
 }
-function cumOf(leg) {
-  if (!leg._cum) { const c = [0]; for (let i = 1; i < leg.points.length; i++) c.push(c[i-1] + Math.hypot(leg.points[i][0]-leg.points[i-1][0], leg.points[i][1]-leg.points[i-1][1])); leg._cum = c; }
-  return leg._cum;
-}
-function at(leg, s) {
-  const pts = leg.points; if (pts.length === 1) return pts[0].slice();
-  const cum = cumOf(leg); s = Math.max(0, Math.min(leg.length, s));
-  let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
-  const a = pts[i-1], b = pts[i], seg = cum[i] - cum[i-1] || 1, f = (s - cum[i-1]) / seg;
-  return [a[0] + (b[0]-a[0])*f, a[1] + (b[1]-a[1])*f];
-}
-function remainingPts(leg, t = simNow()) {
-  const s = legS(leg, t), cum = cumOf(leg), pts = [at(leg, s)];
-  for (let i = 1; i < leg.points.length; i++) if (cum[i] > s) pts.push(leg.points[i]);
-  return pts;
+function ahead(k, t) {
+  const p = knotsAt(k, t), out = p ? [p] : [];
+  for (const q of k) if (q[0] !== null && q[0] > t) out.push([q[1], q[2]]);
+  return out;
 }
 const P = n => SC.nodes[n];
 
-/* ═════════ Map ═════════ */
-function el(tag, attrs, parent) {
-  const e = document.createElementNS(NS_, tag);
-  for (const k in attrs) e.setAttribute(k, attrs[k]);
-  (parent || G.svg).appendChild(e); return e;
-}
-const pathD = pts => "M" + pts.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
+/* ═════════ map ═════════ */
+function el(tag, a, parent) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (parent || G.svg).appendChild(e); return e; }
+const path = pts => "M" + pts.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
 function drawMap() {
   const svg = G.svg = $("map"), M = SC.map, [vx, vy, vw, vh] = M.viewbox;
-  svg.setAttribute("viewBox", M.viewbox.join(" "));
-  svg.innerHTML = "";
-  el("defs", {}).innerHTML = `<pattern id="hz" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <rect width="7" height="14" fill="#ef4444"/><rect x="7" width="7" height="14" fill="#f8fafc"/></pattern>`;
+  svg.setAttribute("viewBox", M.viewbox.join(" ")); svg.innerHTML = "";
   el("rect", { x: vx, y: vy, width: vw, height: vh, fill: "var(--land)" });
-  // Neighbourhood blocks (quiet). The gaps between them read as side streets.
-  for (const [x0, x1, y0, y1] of M.block_regions) {
-    const nx = Math.max(1, Math.round((x1-x0)/120)), ny = Math.max(1, Math.round((y1-y0)/95)), g = 18;
-    const w = (x1-x0-(nx-1)*g)/nx, h = (y1-y0-(ny-1)*g)/ny;
-    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++)
-      el("rect", { x: x0+i*(w+g), y: y0+j*(h+g), width: w, height: h, rx: 6, fill: "var(--block)" });
-  }
-  el("path", { d: M.river, fill: "none", stroke: "var(--river-edge)", "stroke-width": 66 });
-  el("path", { d: M.river, fill: "none", stroke: "var(--river)", "stroke-width": 58 });
+  for (const [x, y, w, h] of M.blocks) el("rect", { x, y, width: w, height: h, rx: 5, fill: "var(--block)" });
+  for (const d of M.districts) el("text", { x: d.x, y: d.y, "text-anchor": "middle", class: "lbl-district" }).textContent = d.name;
+  el("path", { d: M.river, fill: "none", stroke: "var(--river-edge)", "stroke-width": 92 });
+  el("path", { d: M.river, fill: "none", stroke: "var(--river)", "stroke-width": 84 });
   const rl = M.river_label;
-  el("text", { x: rl.x, y: rl.y, class: "small-label", transform: `rotate(90 ${rl.x} ${rl.y})` }).textContent = rl.text;
-  for (const [a, b] of SC.roads) el("path", { d: pathD([P(a), P(b)]), class: "road" });
+  el("text", { x: rl.x, y: rl.y, class: "lbl-small", transform: `rotate(90 ${rl.x} ${rl.y})`, "letter-spacing": ".3em" }).textContent = rl.text;
+  for (const r of ["downtown", "street", "ring"])
+    for (const [a, b, c] of SC.roads) if (c === r) el("path", { d: path([P(a), P(b)]), class: "road " + c });
   for (const br of SC.bridges) {
-    const [a, b] = br.edge;
-    el("path", { d: pathD([P(a), P(b)]), stroke: "#4b5d7a", "stroke-width": 22, fill: "none" });
-    el("path", { d: pathD([P(a), P(b)]), stroke: "#2b3a52", "stroke-width": 14, fill: "none" });
-    el("text", { x: (P(a)[0]+P(b)[0])/2, y: P(a)[1] + br.label_dy, "text-anchor": "middle",
-      class: br.closable ? "lm-sub" : "small-label" }).textContent = br.name;
+    const [a, b] = br.edge, m = [(P(a)[0] + P(b)[0]) / 2, (P(a)[1] + P(b)[1]) / 2];
+    el("path", { d: path([P(a), P(b)]), stroke: "#5b6f90", "stroke-width": 20, fill: "none" });
+    el("text", { x: m[0], y: m[1] - 18, "text-anchor": "middle", class: "lbl-small" }).textContent = br.name;
   }
-  G.trace = el("g", {}); G.routes = el("g", {}); G.preview = el("g", {});
-  const dis = SC.bridges.find(b => b.id === SC.disruption.bridge), [a, b] = dis.edge;
-  const bm = [(P(a)[0]+P(b)[0])/2, (P(a)[1]+P(b)[1])/2];
-  G.bridgeGlow = el("rect", { x: bm[0]-62, y: bm[1]-24, width: 124, height: 48, rx: 10, fill: "none",
-    stroke: "var(--closed)", "stroke-width": 4, opacity: 0 });
-  G.barrier = el("g", { opacity: 0, transform: `translate(${bm[0]} ${bm[1]})` });
-  el("rect", { x: -30, y: -14, width: 60, height: 28, rx: 4, fill: "url(#hz)", stroke: "#0b111b", "stroke-width": 2 }, G.barrier);
-  el("text", { x: 0, y: -34, "text-anchor": "middle", class: "veh-tag", fill: "var(--closed)" }, G.barrier).textContent = "CLOSED";
-  // Landmarks.
-  const [dx, dy] = P(SC.depot.node);
-  el("rect", { x: dx-26, y: dy-26, width: 52, height: 52, rx: 8, fill: "#22314a", stroke: "#cbd5e1", "stroke-width": 3 });
-  el("text", { x: dx-44, y: dy+10, "text-anchor": "end", class: "lm-label" }).textContent = SC.depot.label;
-  G.depotKits = el("text", { x: dx-44, y: dy+38, "text-anchor": "end", class: "lm-sub" });
-  for (const sh of Object.values(SC.shelters)) {
-    const [x, y] = P(sh.node);
-    el("path", { d: `M${x-26} ${y+18} V${y-6} L${x} ${y-28} L${x+26} ${y-6} V${y+18} Z`, fill: "#22314a", stroke: "#cbd5e1", "stroke-width": 3 });
-    el("text", { x, y: y + sh.label_dy, "text-anchor": "middle", class: "lm-label" }).textContent = sh.label;
+  G.cond = el("g", {}); G.routes = el("g", {}); G.preview = el("g", {});
+  const place = (node, label, dx, dy, anchor) => {
+    const [x, y] = P(node);
+    el("rect", { x: x - 24, y: y - 24, width: 48, height: 48, rx: 8, fill: "#22314a", stroke: "#cbd5e1", "stroke-width": 3 });
+    el("text", { x: x + dx, y: y + dy, "text-anchor": anchor, class: "lbl-place" }).textContent = label;
+  };
+  place(SC.depot.node, SC.depot.label, -34, 7, "end");
+  place(M.yard.node, M.yard.label, 0, 50, "middle");
+  G.stops = el("g", {}); G.veh = el("g", {});
+}
+function drawConditions() {
+  G.cond.innerHTML = "";
+  for (const k of S.closed) {
+    const [a, b] = k.split("|"), pa = P(a), pb = P(b), m = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2];
+    el("path", { d: path([pa, pb]), class: "closed" }, G.cond);
+    const g = el("g", { transform: `translate(${m[0]} ${m[1]})` }, G.cond);
+    el("rect", { x: -30, y: -12, width: 60, height: 24, rx: 4, fill: "#ef4444", stroke: "#0b111b", "stroke-width": 2 }, g);
+    el("text", { y: 5, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "#fff" }, g).textContent = "CLOSED";
   }
-  G.shTag = {};
-  for (const [sid, sh] of Object.entries(SC.shelters)) {
-    const [x, y] = P(sh.node);
-    G.shTag[sid] = el("text", { x, y: sh.label_dy < 0 ? y + 50 : y - 40, "text-anchor": "middle", class: "shelter-tag" });
-  }
-  G.veh = {};
-  for (const [id, v] of Object.entries(SC.vehicles)) {
-    const g = el("g", {});
-    el("circle", { r: 17, fill: "#0b111b", stroke: v.color, "stroke-width": 5 }, g);
-    el("text", { y: 6, "text-anchor": "middle", class: "veh-tag", fill: v.color }, g).textContent = v.glyph;
-    el("text", { x: 24, y: -14, class: "veh-tag", fill: v.color }, g).textContent = v.label;
-    G.veh[id] = g;
+  for (const j of S.jams) { const [a, b] = j.edge.split("|"); el("path", { d: path([P(a), P(b)]), class: "jam" }, G.cond); }
+  if (S.jams.length) {
+    const [a, b] = S.jams[0].edge.split("|"), pa = P(a), pb = P(b);
+    el("text", { x: (pa[0] + pb[0]) / 2, y: (pa[1] + pb[1]) / 2 - 16, "text-anchor": "middle", "font-weight": 900, "font-size": 15, fill: "var(--late)" }, G.cond).textContent = "JAM";
   }
 }
-function routeLine(pts, color, cls, layer) {
-  return el("path", { d: pathD(pts), stroke: color, class: "route " + cls }, layer);
+const stateClass = s => s.delivered ? "done" : s.state === "late" ? "late" : (["blocked", "stranded", "unassigned"].includes(s.state) ? "problem" : "ontime");
+function drawStops() {
+  G.stops.innerHTML = "";
+  for (const s of Object.values(S.stops)) {
+    const [x, y] = s.xy, c = stateClass(s);
+    const col = { done: "var(--ok)", late: "var(--late)", problem: "var(--bad)", ontime: "#e8eef7" }[c];
+    if (s.priority) el("circle", { cx: x, cy: y, r: 17, fill: "none", stroke: "var(--late)", "stroke-width": 2, "stroke-dasharray": "3 3" }, G.stops);
+    el("circle", { cx: x, cy: y, r: 11, fill: c === "done" ? "#0f2a1f" : "#0b111b", stroke: col, "stroke-width": 4 }, G.stops);
+    if (c === "done") el("text", { x, y: y + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "var(--ok)" }, G.stops).textContent = "✓";
+    el("text", { x, y: y + 34, "text-anchor": "middle", class: "lbl-stop " + c }, G.stops).textContent = (s.priority ? "★ " : "") + s.name;
+  }
 }
 function drawRoutes() {
-  G.routes.innerHTML = "";
-  const t = simNow(), dis = SC.disruption.affected_vehicle;
-  for (const [id, v] of Object.entries(SNAP.vehicles)) {
-    const leg = v.leg;
-    if (leg.length === 0 || legS(leg, t) >= leg.length - 0.5) continue;
-    const ln = routeLine(remainingPts(leg, t), SC.vehicles[id].color, "", G.routes);
-    if (id === dis && SNAP.phase === "decision") ln.classList.add("faded");
+  G.routes.innerHTML = ""; const t = simNow();
+  for (const [tid, tr] of Object.entries(S.trucks)) {
+    if (tr.status === "broken down" || tr.status === "standby") continue;
+    const pts = ahead(tr.route, t);
+    if (pts.length > 1) el("path", { d: path(pts), class: "route", stroke: `var(--${tid})` }, G.routes);
+  }
+  G.preview.innerHTML = "";
+  if (preview && preview.routes) for (const [tid, k] of Object.entries(preview.routes)) {
+    const pts = ahead(k, t);
+    if (pts.length > 1) el("path", { d: path(pts), class: "route preview", stroke: `var(--${tid})` }, G.preview);
   }
 }
 function drawVehicles() {
-  const t = simNow(), [dx, dy] = P(SC.depot.node);
-  for (const [id, v] of Object.entries(SNAP.vehicles)) {
-    let [x, y] = at(v.leg, legS(v.leg, t));
-    // The parked reserve sits beside the depot so it is visible, not under it.
-    if (v.status === "available" && v.leg.length === 0) [x, y] = [dx + 50, dy + 58];
-    G.veh[id].setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-  }
-  G.depotKits.textContent = `${SNAP.depot_kits} kits in stock`;
-  // Delivered: mark it on the map itself, from the same ETA the badges use.
-  for (const [sid, d] of Object.entries(SNAP.deliveries)) {
-    const tag = G.shTag[sid], done = SNAP.phase !== "decision" && d.eta != null && t >= d.eta - 1e-9;
-    const kits = SC.shelters[sid].needs_kits;
-    tag.textContent = done ? (d.late_min > 0 ? `${kits} kits · late` : `✓ ${kits} kits · on time`) : "";
-    tag.setAttribute("fill", d.late_min > 0 ? "var(--late)" : "var(--ok)");
-  }
-}
-function drawPreview() {
-  G.preview.innerHTML = "";
-  const c = UI.cand && SNAP.phase === "decision" && SNAP.candidates.find(c => c.id === UI.cand);
-  if (!c) return;
-  for (const [vid, leg] of Object.entries(c.legs)) {
-    const assigned = vid !== SC.disruption.affected_vehicle || c.id === "detour";
-    routeLine(leg.points, assigned ? SC.vehicles[vid].color : "var(--faint)", "preview", G.preview);
-  }
-}
-function showClosure(animate) {
-  const on = SNAP.closed_bridges.includes(SC.disruption.bridge);
-  G.bridgeGlow.setAttribute("opacity", on ? 1 : 0);
-  G.barrier.setAttribute("opacity", on ? 1 : 0);
-  if (on && animate) {
-    G.bridgeGlow.animate([{ opacity: 1 }, { opacity: 0.2 }, { opacity: 1 }], { duration: 700, iterations: 2 });
-    G.barrier.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+  G.veh.innerHTML = ""; const t = simNow();
+  for (const [tid, tr] of Object.entries(S.trucks)) {
+    let p = knotsAt(tr.route, t);
+    if (tr.status === "standby") { const y = P(SC.map.yard.node); p = [y[0] + 36, y[1] - 36]; }
+    if (!p) continue;
+    const g = el("g", { class: "veh", transform: `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})` }, G.veh);
+    const broke = tr.status === "broken down";
+    el("circle", { r: 17, fill: broke ? "#3a1015" : "#0b111b", stroke: broke ? "var(--bad)" : `var(--${tid})`, "stroke-width": 5 }, g);
+    el("text", { y: 5, "text-anchor": "middle", fill: broke ? "var(--bad)" : `var(--${tid})` }, g).textContent = tid === "SP" ? "S" : tid.slice(1);
+    if (broke) el("text", { x: 22, y: -14, fill: "var(--bad)", "font-size": 13, "font-weight": 900 }, g).textContent = "BROKEN DOWN";
   }
 }
 
-/* ═════════ Badges, cards, outcome ═════════ */
-function badge(id, text, cls = "") {
-  $(id).className = "badge " + cls;
-  $(id + "v").innerHTML = text;
-}
-const cand = id => SNAP.candidates.find(c => c.id === id);
-function renderBadges() {
-  const t = simNow(), d = SNAP.deliveries, prev = SNAP.phase === "decision" && UI.cand ? cand(UI.cand) : null;
-  const N = d.N, S = d.S;
-  const done = x => SNAP.phase !== "decision" && x.eta != null && t >= x.eta - 1e-9;
-  const PV = `<span class="b-tag">PREVIEW</span>`;
-  if (done(N)) badge("bN", `Delivered ${hhmm(N.eta)} · ${N.late_min > 0 ? lateText(N.late_min) : "on time"}`, N.late_min > 0 ? "late" : "");
-  else if (prev) { const l = prev.impacts.north_late_min;
-    badge("bN", `${hhmm(prev.impacts.north_eta)} · ${l > 0 ? lateText(l) : "on time"}${PV}`, "preview " + (l > 0 ? "late" : "")); }
-  else if (SNAP.phase === "decision") badge("bN", `${hhmm(N.eta)} at best · ${lateText(N.late_min)}`, "late");
-  else badge("bN", `arriving ${inMin(N.eta)} · ${N.late_min > 0 ? lateText(N.late_min) : "on time"}`, N.late_min > 0 ? "late" : "");
-  if (done(S)) badge("bS", `Delivered ${hhmm(S.eta)} · ${S.late_min > 0 ? lateText(S.late_min) : "on time"}`, S.late_min > 0 ? "late" : "");
-  else badge("bS", `arriving ${inMin(S.eta)} · ${S.late_min > 0 ? lateText(S.late_min) : "on time"}`, S.late_min > 0 ? "late" : "");
-  if (prev) badge("bR", prev.impacts.reserve_after + PV, "preview " + (prev.impacts.reserve_after === "committed" ? "committed" : ""));
-  else badge("bR", SNAP.reserve, SNAP.reserve === "committed" ? "committed" : "");
-  $("clock").textContent = hhmm(t);
-  const waiting = SNAP.phase === "underway" && CLK.cap != null && t >= CLK.cap - 1e-6;
-  $("clockL").innerHTML = SNAP.phase === "decision" ? `Simulated time · <span class="paused">PAUSED</span>`
-    : waiting ? `Simulated time · <span class="paused">WAITING</span>` : "Simulated time";
-}
-function renderCards() {
-  if (SNAP.phase !== "decision") return;
-  const det = cand("detour"), res = cand("reserve");
-  $("cDetour").textContent = det ? `North ${hhmm(det.impacts.north_eta)} (${lateText(det.impacts.north_late_min)}). Reserve stays available.` : "Not feasible";
-  $("cReserve").textContent = res ? `North ${hhmm(res.impacts.north_eta)} (${res.impacts.north_late_min > 0 ? lateText(res.impacts.north_late_min) : "on time"}). Reserve becomes committed.` : "Not feasible";
-  for (const c of document.querySelectorAll(".card")) {
-    c.disabled = !cand(c.dataset.cand);
-    c.classList.toggle("sel", c.dataset.cand === UI.cand);
-    c.classList.toggle("recommended", !!UI.rec && UI.rec.cand === c.dataset.cand);
+/* ═════════ fleet strip, scoreboard, agent ═════════ */
+function renderFleet() {
+  const rows = [];
+  for (const [tid, tr] of Object.entries(S.trucks)) {
+    const chips = tr.seq.map(sid => { const s = S.stops[sid], c = stateClass(s);
+      const tip = !s.delivered && s.state === "late" ? ` · ${mins(s.late_min)} late` : "";
+      return `<span class="chip ${c}">${s.priority ? '<span class="pri">★</span> ' : ""}${esc(s.name)}${tip}</span>`; }).join("");
+    const st = { "en route": "on route", "broken down": "BROKEN DOWN", standby: "standby at East Yard", committed: "dispatched" }[tr.status] || tr.status;
+    rows.push(`<div class="frow"><span class="who"><i style="background:var(--${tid})"></i>${esc(tr.label)}</span>
+      <span class="st ${tr.status === "broken down" ? "bad" : ""}">${st}</span><span class="chips">${chips}</span></div>`);
   }
+  const orphans = Object.values(S.stops).filter(s => !s.truck && !s.delivered);
+  if (orphans.length) rows.push(`<div class="frow"><span class="who" style="color:var(--bad)">No truck</span><span class="st"></span><span class="chips">${
+    orphans.map(s => `<span class="chip problem">${s.priority ? "★ " : ""}${esc(s.name)}</span>`).join("")}</span></div>`);
+  $("fleet").innerHTML = rows.join("");
 }
-function renderOutcome() {
-  if (SNAP.phase !== "executing") return;
-  const t = simNow(), N = SNAP.deliveries.N, S = SNAP.deliveries.S;
-  const done = N.eta != null && S.eta != null && t >= N.eta && t >= S.eta;
-  $("oKind").textContent = done ? "Outcome" : "Projected outcome";
-  $("oKind").className = "kind" + (done ? " final" : "");
-  $("oDec").textContent = SNAP.applied === "reserve" ? "Committed the reserve" : "Detoured Truck 1";
-  $("oN").textContent = `${hhmm(N.eta)} · ${N.late_min > 0 ? lateText(N.late_min) : "on time"}`; $("oN").className = N.late_min > 0 ? "late" : "ok";
-  $("oS").textContent = `${hhmm(S.eta)} · ${S.late_min > 0 ? lateText(S.late_min) : "on time"}`; $("oS").className = S.late_min > 0 ? "late" : "ok";
-  $("oR").textContent = SNAP.reserve === "committed" ? "Committed" : "Available";
+function kpi(id, v, cls = "") { $(id).className = "kpi " + cls; $(id).querySelector(".v").textContent = v; }
+function renderTop() {
+  const k = S.kpis;
+  kpi("kOn", `${k.on_time}/${k.delivered}`, k.on_time < k.delivered ? "warn" : "good");
+  kpi("kDone", `${k.delivered}/${k.total}`);
+  kpi("kAuto", k.agent_auto); kpi("kAsk", k.agent_approved);
+  kpi("kSpare", { standby: "ready", committed: "in use" }[k.spare] || k.spare || "—", k.spare === "committed" ? "warn" : "");
+  const a = S.agent.state;
+  $("clockL").innerHTML = a === "analysing" ? "Simulated time · <b>PAUSED</b> while AI thinks"
+    : a === "awaiting" ? "Simulated time · <b>PAUSED</b> for you" : "Simulated time";
 }
-
-/* ═════════ Stages ═════════ */
-function show(ids) {
-  for (const s of document.querySelectorAll(".step")) {
-    const on = ids.includes(s.id);
-    if (on && !s.classList.contains("show")) { s.classList.add("show"); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add("in"))); }
-    if (!on) s.classList.remove("show", "in");
-  }
+function result(p) {
+  const bits = [];
+  if (!p.misses.length && !p.unserved.length) bits.push(`<b class="ok">every delivery on time</b>`);
+  for (const x of p.misses) bits.push(`<b class="late">${esc(x.stop)} ${mins(x.late_min)} late</b>`);
+  for (const x of p.unserved) bits.push(`<b class="bad">${esc(x)} undelivered</b>`);
+  const e = Math.round(p.extra_drive_min);
+  bits.push(`${e >= 0 ? "+" : "−"}${Math.abs(e)} min driving`);
+  if (p.spare_used) bits.push("uses the spare truck");
+  return bits.join(" · ");
 }
-function setStage(st) {
-  UI.stage = st;
-  $("btnClose").style.display = st === "A" ? "" : "none";
-  $("btnClose").disabled = false;
-  // One obvious action per stage: Apply appears once there is a plan to apply.
-  $("btnApply").style.display = "CDE".includes(st) && UI.cand ? "" : "none";
-  $("btnApply").disabled = !UI.cand;
-  // A hint has done its job once acted on; hiding it keeps the panel on one screen.
-  $("cHint").style.display = UI.cand ? "none" : "";
-  $("dHint").style.display = UI.intent ? "none" : "";
-  show({ A: ["sA"], B: ["sB"], C: ["sB", "sC"], D: ["sC", "sD"], E: ["sC", "sD", "sE"], F0: ["sF0"], F: ["sF"] }[st]);
-  renderCards(); renderBadges(); renderOutcome();
-  requestAnimationFrame(fitPanel);
-}
-function fitPanel() {
-  const b = $("pbody");
-  $("panel").classList.toggle("scrolls", b.scrollHeight > b.clientHeight + 1);
-}
-function revealRec() {
-  // On a short screen the recommendation may land below the fold: bring it in.
-  requestAnimationFrame(() => { fitPanel(); $("sE").scrollIntoView({ block: "nearest", behavior: "smooth" }); });
-}
-function resetUI() {
-  Object.assign(UI, { cand: null, intent: null, chips: new Set(), rec: null });
-  UI.recRev++;
-  if (recAbort) recAbort.abort();
-  for (const b of document.querySelectorAll(".intent,.chip")) b.classList.remove("sel", "on");
-  G.trace.innerHTML = ""; G.preview.innerHTML = "";
-}
-
-/* Adopt a snapshot. Stage transitions are driven by the backend's phase. */
-function adopt(snap) {
-  const prev = SNAP;
-  SNAP = snap;
-  syncClock(snap.clock, !prev || snap.revision !== prev.revision);
-  if (prev && snap.revision === prev.revision) return;
-  const live = prev && prev.phase;
-  if (snap.phase === "underway") {
-    if (!prev || prev.phase !== "underway") resetUI();
-    showClosure(false); setStage("A");
-  } else if (snap.phase === "decision") {
-    if (live === "underway") {
-      showClosure(true); setStage("B");
-      const rev = snap.revision;
-      setTimeout(() => { if (SNAP.revision === rev && UI.stage === "B") setStage("C"); }, SC.pacing.consequence_pause_ms);
-    } else if (live !== "decision") { showClosure(false); setStage(UI.intent ? "E" : UI.cand ? "D" : "C"); }
-  } else if (snap.phase === "executing") {
-    showClosure(false);
-    if (live === "decision") {
-      // Keep a brief trace of the route being replaced, then fade it.
-      const id = SC.disruption.affected_vehicle, old = prev.vehicles[id].leg;
-      routeLine(remainingPts(old, prev.clock.sim), SC.vehicles[id].color, "trace", G.trace);
-      setTimeout(() => G.trace.querySelectorAll("path").forEach(p => p.animate([{ opacity: .28 }, { opacity: 0 }], { duration: 1500, fill: "forwards" })), SC.pacing.trace_fade_ms);
-    }
-    G.preview.innerHTML = "";
-    if (live === "decision") {
-      // Spec F: let the revised plan move for a few seconds before summarising it.
-      $("f0Lead").textContent = snap.applied === "reserve"
-        ? "The reserve is loading at the depot. Truck 1 heads back with its kits."
-        : "Truck 1 is taking the long way round to North.";
-      setStage("F0");
-      const rev = snap.revision;
-      setTimeout(() => { if (SNAP.revision === rev && UI.stage === "F0") setStage("F"); }, SC.pacing.outcome_delay_ms);
-    } else setStage("F");
-  }
-  drawRoutes(); drawVehicles(); drawPreview();
-}
-
-/* ═════════ Visitor actions ═════════ */
-async function closeBridge() {
-  $("btnClose").disabled = true;       // one click is one request
-  try { adopt(await api("/api/close_bridge", { revision: SNAP.revision })); }
-  catch { setOnline(false); $("btnClose").disabled = false; }
-}
-function pickCand(id) {
-  if (SNAP.phase !== "decision" || !cand(id)) return;
-  UI.cand = id; drawPreview();
-  setStage(UI.stage === "C" ? "D" : UI.stage);
-}
-function pickIntent(id) {
-  UI.intent = id; UI.rec = null;
-  for (const b of document.querySelectorAll(".intent")) b.classList.toggle("sel", b.dataset.intent === id);
-  requestRec();
-}
-function toggleChip(id) {
-  UI.chips.has(id) ? UI.chips.delete(id) : UI.chips.add(id);
-  for (const b of document.querySelectorAll(".chip")) b.classList.toggle("on", UI.chips.has(b.dataset.chip));
-  if (UI.intent) { UI.rec = null; requestRec(); }
-}
-async function applyPlan() {
-  if (!UI.cand) return;
-  $("btnApply").disabled = true;
-  try { adopt(await api("/api/apply", { revision: SNAP.revision, candidate: UI.cand })); }
-  catch { setOnline(false); $("btnApply").disabled = false; }
-}
-async function resetMission() {
-  try { adopt(await api("/api/reset", {})); } catch { setOnline(false); }
-}
-
-/* The recommendation comes from the backend: the local model chooses among the
-   candidates the simulation validated, and the backend rejects anything that
-   fails validation. A fallback is always labelled as calculated, never as AI. */
-let recAbort = null;
-const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-async function requestRec() {
-  setStage("E");
-  const token = ++UI.recRev, rev = SNAP.revision, body = $("aiBody");
-  if (recAbort) recAbort.abort();
-  recAbort = new AbortController();
-  $("aiWho").textContent = "Local AI recommendation"; $("aiMeta").textContent = "";
-  body.innerHTML = `<div class="thinking"><span class="spinner"></span>Weighing your intent against the calculated options…</div>`;
-  let r;
-  try {
-    const res = await fetch("/api/recommend", { method: "POST", signal: recAbort.signal,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ revision: rev, intent: UI.intent, chips: [...UI.chips] }) });
-    r = await res.json();
-    if (!res.ok) { if (r && r.state) adopt(r.state); return; }   // stale: the mission moved on
-  } catch (e) {
-    if (e.name === "AbortError") return;
-    r = null;
-  }
-  if (token !== UI.recRev || rev !== SNAP.revision || UI.stage !== "E") return;   // superseded
-  if (!r) {
-    body.innerHTML = `<div class="notice">Mission service unreachable. Calculated options remain available.</div>`;
+function renderAgent() {
+  const a = S.agent;
+  $("pill").className = "pill " + a.state;
+  $("pillT").textContent = { watching: "AI watching", analysing: "AI investigating…", awaiting: "Needs your decision", finished: "Shift complete" }[a.state];
+  $("watch").textContent = a.watching;
+  const card = $("card");
+  if (a.state !== "awaiting" || !a.proposal) {
+    card.className = "card"; card.innerHTML = ""; card.dataset.pid = "";
+    if (a.state === "watching" || a.state === "finished") preview = null;
     return;
   }
-  UI.rec = { cand: r.candidate };
-  UI.cand = r.candidate; drawPreview();
-  if (r.source === "model") {
-    $("aiWho").textContent = "Local AI recommendation";
-    $("aiMeta").textContent = `on this ZGX Nano · ${(r.latency_ms / 1000).toFixed(1)} s`;
-    body.innerHTML = `<div class="rtext"><b>${esc(r.recommendation)}</b> ${esc(r.reason)} <span style="color:var(--dim)">Trade-off: ${esc(r.tradeoff)}</span></div>`;
-    revealRec();
-  } else {
-    $("aiWho").innerHTML = `<span class="fb">Calculated fallback</span>`;
-    $("aiMeta").textContent = "rule-based · not AI";
-    body.innerHTML = `<div class="notice">${esc(r.notice)}</div>
-      <div class="rtext"><b>${esc(r.recommendation)}</b> ${esc(r.reason)} <span style="color:var(--dim)">Trade-off: ${esc(r.tradeoff)}</span></div>`;
-    revealRec();
+  const pr = a.proposal, fb = pr.source !== "model";
+  if (card.dataset.pid !== pr.plan.id) {
+    card.dataset.pid = pr.plan.id;
+    card.innerHTML = `<h3>The AI needs your decision</h3>
+      <div class="src ${fb ? "fb" : ""}">${fb ? "Calculated fallback · rule-based · not AI" : "AI recommendation · local model on this ZGX Nano"}</div>
+      <div class="msg">${esc(fb ? "The AI could not finish; this plan was calculated by rule." : pr.message)}</div>
+      <div class="plan"><div class="acts"><b>Plan:</b> ${esc(pr.plan.actions.join(" + "))}</div><div class="res">${result(pr.plan)}</div></div>
+      <div class="btns"><button class="b primary" data-v="approve" data-p="${esc(pr.plan.id)}">Approve</button>
+        <button class="b" data-v="reject" data-p="${esc(pr.plan.id)}">Find another option</button>
+        <button class="b" data-v="keep" data-p="${esc(pr.plan.id)}">Leave as is</button></div>
+      ${pr.alternatives.map(x => `<div class="plan alt"><div class="row"><div class="acts"><b>Or:</b> ${esc(x.actions.join(" + "))}</div>
+        <button class="b small" data-v="approve" data-p="${esc(x.id)}">Choose this</button></div><div class="res">${result(x)}</div></div>`).join("")}`;
+    const all = [pr.plan, ...pr.alternatives];
+    for (const b of card.querySelectorAll("button[data-v]")) {
+      b.onclick = () => decide(b.dataset.p, b.dataset.v);
+      b.onmouseenter = () => { preview = all.find(x => x.id === b.dataset.p) || preview; };
+    }
+    preview = pr.plan;
   }
-  setStage("E");
+  card.className = "card show";
 }
 
-/* ═════════ Footer status: what is verified, and when ═════════ */
+/* ═════════ the agent's feed ═════════ */
+const TOOL = { try_reroute: "reroute", try_resequence: "re-order stops", try_reassign: "move delivery",
+               try_dispatch_spare: "send spare truck", try_optimize: "route optimizer", ask_human: "ask you", apply: "apply" };
+function toolText(f) {
+  const a = f.args || {}, n = TOOL[f.tool] || f.tool;
+  if (f.tool === "try_optimize") return `${n} · ${a.use_spare ? "with" : "without"} the spare`;
+  const who = [a.truck, a.stop && `${a.stop} → ${a.to_truck}`, a.stops && a.stops.join(", ")].filter(Boolean).join(" ");
+  return who ? `${n} · ${who}` : n;
+}
+function addFeed(f) {
+  const d = document.createElement("div"); let h = "";
+  const ts = `<span class="ts">${f.sim != null ? hhmm(f.sim) : ""}</span>`;
+  switch (f.type) {
+    case "step":
+      d.className = "fi step";
+      h = `<div class="th">${esc(f.thought)}</div>`;
+      if (f.tool !== "ask_human") h += `<span class="tool">${esc(toolText(f))}</span><span class="ms">${(f.ms / 1000).toFixed(1)} s</span>`;
+      if (f.error) h += `<div class="res"><b class="bad">${esc(f.error)}</b></div>`;
+      else if (f.plan) { h += `<div class="res">${result(f.plan)} · ${f.plan.auto_ok ? "<b class='ok'>within its authority</b>" : "needs your approval"}</div>`; preview = f.plan; }
+      break;
+    case "rejected_step": d.className = "fi guard"; h = `a step was rejected (${esc(f.why)}); the AI tries again.`; break;
+    case "boundary": d.className = "fi boundary"; h = `the AI wanted to act, but this ${esc(f.why.join("; "))}. It needs your approval.`; break;
+    case "applied": d.className = "fi applied"; h = `${esc(f.plan.actions.join(" + "))}: ${result(f.plan)}`; preview = null; break;
+    case "proposal": d.className = "fi analysing"; h = `${ts}Waiting for your decision.`; break;
+    case "fallback": d.className = "fi fallback"; h = esc(f.why) + (f.plan ? `. Proposing: ${esc(f.plan.actions.join(" + "))}` : ""); break;
+    case "decision": d.className = "fi decision"; h = esc(f.text); preview = null; break;
+    case "event": d.className = "fi event"; h = `${ts}⚠ ${esc(f.text)}`; break;
+    case "analysing": d.className = "fi analysing"; h = `${ts}<span class="thinking"><span class="spin"></span>AI investigating: ${esc(f.text)}</span>`; break;
+    case "delivered": d.className = "fi delivered" + (f.late ? " late" : ""); h = `${ts}✓ ${esc(f.text)}`; break;
+    case "finished": d.className = "fi finished"; h = `${ts}${esc(f.text)}`; break;
+    default: d.className = "fi dim"; h = `${ts}${esc(f.text)}`;
+  }
+  d.innerHTML = h;
+  const feed = $("feed");
+  if (f.type !== "analysing") feed.querySelectorAll(".thinking .spin").forEach(s => s.remove());
+  feed.appendChild(d);
+  while (feed.children.length > 160) feed.firstChild.remove();
+  feed.scrollTop = feed.scrollHeight;
+}
+async function pollFeed() {
+  try {
+    const r = await api(`/api/feed?after=${feedAfter}`);
+    if (r.epoch !== feedEpoch) {               // a new shift: start the feed again
+      const fresh = feedEpoch !== null;
+      feedEpoch = r.epoch; $("feed").innerHTML = ""; preview = null;
+      if (fresh) { feedAfter = 0; return pollFeed(); }
+    }
+    for (const f of r.items) { addFeed(f); feedAfter = Math.max(feedAfter, f.id); }
+  } catch {}
+}
+
+/* ═════════ actions ═════════ */
+function adopt(st) {
+  const newRev = !S || st.revision !== S.revision || st.epoch !== S.epoch;
+  S = st; syncClock(st.clock, newRev);
+  if (newRev) drawConditions();
+  drawStops(); renderFleet(); renderTop(); renderAgent(); renderMenu();
+}
+async function poll() { try { adopt(await api("/api/state")); setOnline(true); } catch { setOnline(false); } }
+function setOnline(ok) { if (ok === online) return; online = ok; if (!ok) { $("aiS").textContent = "Mission service unreachable — retrying"; $("aiDot").className = "bad"; } }
+async function fire(id, truck) { try { adopt(await api("/api/event", { revision: S.revision, id, truck })); } catch { setOnline(false); } }
+async function decide(pid, verdict) {
+  for (const b of $("card").querySelectorAll("button")) b.disabled = true;
+  try { adopt(await api("/api/decision", { revision: S.revision, plan_id: pid, verdict })); } catch { setOnline(false); }
+}
+function renderMenu() {
+  const busy = S.agent.state !== "watching";
+  for (const b of document.querySelectorAll("#evbtns .ev")) {
+    const ev = SC.menu.find(e => e.id === b.dataset.id);
+    const used = ev.type === "order" && Object.values(S.stops).some(s => s.extra && ev.label.endsWith(s.name));
+    const closedAlready = ev.type === "close" && ev.edges && S.closed.length >= 2;
+    b.disabled = busy || used || closedAlready;
+  }
+  const live = Object.entries(S.trucks).filter(([, t]) => !t.spare && t.status === "en route");
+  const sel = $("brkTruck"), cur = sel.value;
+  sel.innerHTML = live.map(([id, t]) => `<option value="${id}">${esc(t.label)}</option>`).join("");
+  if (live.some(([id]) => id === cur)) sel.value = cur;
+  $("brkBtn").disabled = busy || !live.length;
+  $("auto").classList.toggle("on", S.agent.autonomy);
+}
+function buildMenu() {
+  $("evbtns").innerHTML = SC.menu.filter(e => e.pick !== "truck")
+    .map(e => `<button class="ev" data-id="${esc(e.id)}">${esc(e.label.replace("Rush order: ", "Rush: "))}</button>`).join(" ");
+  for (const b of document.querySelectorAll("#evbtns .ev")) b.onclick = () => fire(b.dataset.id);
+  $("brkBtn").onclick = () => fire("breakdown", $("brkTruck").value);
+  $("auto").onclick = async () => { try { adopt(await api("/api/autonomy", { enabled: !S.agent.autonomy })); } catch {} };
+  $("reset").onclick = resetShift;
+}
+async function resetShift() { try { adopt(await api("/api/reset", {})); } catch {} }
 async function pollStatus() {
-  let st;
-  try { st = await api("/api/status"); } catch { return; }
+  let st; try { st = await api("/api/status"); } catch { return; }
   const ai = st.ai, net = st.network;
-  const AI = { ready: ["ok", `Local AI: ${ai.label} on this ZGX Nano · ready`],
-               cold: ["", `Local AI: ${ai.label} on this ZGX Nano · loading`],
-               missing: ["bad", "Local AI: model not installed · calculated options only"],
-               unreachable: ["bad", "Local AI unavailable · calculated options only"] }[ai.state] || ["", "Local AI: checking…"];
-  $("aiDot").className = AI[0]; $("aiStatus").textContent = AI[1];
+  const A = { ready: ["ok", `Local AI: ${ai.label} on this ZGX Nano`], cold: ["", `Local AI: ${ai.label} · loading`],
+              missing: ["bad", "Local AI: model not installed"], unreachable: ["bad", "Local AI unavailable · calculated fallback only"] }[ai.state] || ["", "Local AI: checking…"];
+  $("aiDot").className = A[0]; $("aiS").textContent = A[1];
   const at = net.checked_at ? new Date(net.checked_at * 1000).toLocaleTimeString([], { hour12: false }) : "";
-  if (net.external === "unreachable") {
-    $("netDot").className = "ok";
-    $("netStatus").textContent = `Running on this HP ZGX Nano · External network disconnected (checked ${at})`;
-  } else if (net.external === "reachable") {
-    $("netDot").className = "";
-    $("netStatus").textContent = `External network: reachable (checked ${at})`;
-  } else { $("netDot").className = ""; $("netStatus").textContent = "External network: not checked"; }
+  if (net.external === "unreachable") { $("netDot").className = "ok"; $("netS").textContent = `Running on this HP ZGX Nano · External network disconnected (checked ${at})`; }
+  else if (net.external === "reachable") { $("netDot").className = ""; $("netS").textContent = `External network: reachable (checked ${at})`; }
+  else { $("netDot").className = ""; $("netS").textContent = "Network: not checked"; }
 }
 
-/* ═════════ Attract loop ═════════
-   Nobody at the booth: once the scene has waited at the decision point for
-   idle_loop_s, start the mission again, so a passer-by sees motion rather than
-   a frozen map. Any interaction pauses it. */
-let lastTouch = performance.now(), waitingSince = null;
+/* ═════════ booth: attract loop and presenter shortcut ═════════ */
+// Idle is measured from the later of the last touch and the moment the screen
+// reached its current state: a summary or a question must stay up for its full
+// time even at an unattended booth, not vanish because nobody touched it before.
+let lastTouch = performance.now(), stateSince = performance.now(), lastState = null;
 for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => { lastTouch = performance.now(); }, true);
 function attract() {
-  // Walked away mid-decision or after the outcome: a much longer timeout, so it
-  // never cuts a presenter off mid-conversation.
-  if (SNAP && SNAP.phase !== "underway" && performance.now() - lastTouch > SC.pacing.abandoned_reset_s * 1000) {
-    lastTouch = performance.now(); resetMission(); return;
-  }
-  if (!SNAP || SNAP.phase !== "underway" || CLK.cap == null || simNow() < CLK.cap - 1e-6) { waitingSince = null; return; }
   const now = performance.now();
-  waitingSince ??= now;
-  const idle = SC.pacing.idle_loop_s * 1000;
-  if (now - waitingSince > idle && now - lastTouch > idle) { waitingSince = null; resetMission(); }
-}
-// Presenter shortcut: R resets (never captured while a text field has focus; there are none).
-addEventListener("keydown", e => { if ((e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && !e.altKey) resetMission(); });
-
-/* ═════════ Loop ═════════ */
-function tick() {
-  if (SNAP) {
-    if (CLK.running) { drawRoutes(); renderBadges(); renderOutcome(); }
-    drawVehicles();
-    attract();
+  if (S.agent.state !== lastState) { lastState = S.agent.state; stateSince = now; }
+  const idle = now - Math.max(lastTouch, stateSince);
+  if ((S.agent.state === "finished" && idle > SC.pacing.idle_loop_s * 1000) ||
+      (S.agent.state === "awaiting" && idle > SC.pacing.abandoned_reset_s * 1000)) {
+    lastTouch = now; resetShift();
   }
+}
+addEventListener("keydown", e => { if ((e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.tagName !== "SELECT") resetShift(); });
+
+function tick() {
+  if (S) { drawRoutes(); drawVehicles(); $("clock").textContent = hhmm(simNow()); attract(); }
   requestAnimationFrame(tick);
 }
-
-$("btnClose").onclick = closeBridge;
-$("btnApply").onclick = applyPlan;
-$("btnReset").onclick = resetMission;
-for (const b of document.querySelectorAll(".card")) b.onclick = () => pickCand(b.dataset.cand);
-function buildIntents() {
-  $("intents").innerHTML = SC.intents.map(i => `<button class="intent" data-intent="${esc(i.id)}">${esc(i.label)}</button>`).join("");
-  $("chips").innerHTML = SC.chips.map(c => `<button class="chip" data-chip="${esc(c.id)}">${esc(c.label)}</button>`).join("");
-  for (const b of document.querySelectorAll(".intent")) b.onclick = () => pickIntent(b.dataset.intent);
-  for (const b of document.querySelectorAll(".chip")) b.onclick = () => toggleChip(b.dataset.chip);
-}
-
 (async function boot() {
-  for (;;) {
-    try { SC = await api("/api/scenario"); break; }
-    catch { setOnline(false); await new Promise(r => setTimeout(r, 2000)); }
-  }
-  drawMap(); buildIntents();
-  await poll();
-  setInterval(poll, 1500);
+  for (;;) { try { SC = await api("/api/scenario"); break; } catch { await new Promise(r => setTimeout(r, 2000)); } }
+  drawMap(); buildMenu();
+  await poll(); await pollFeed();
+  setInterval(poll, 700); setInterval(pollFeed, 400);
   pollStatus(); setInterval(pollStatus, 5000);
-  addEventListener("resize", fitPanel);
   requestAnimationFrame(tick);
 })();
 </script>
@@ -855,7 +659,7 @@ body.zgx-chromed-foot { padding-bottom: 26px !important; }
   .zgx-meters { display: none; }
 }
 </style>
-<div id="zgx-chrome" data-demo="mission" data-title="Mission Continues" data-subtitle="Government / Emergency Logistics" data-logo="data:image/png;base64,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"></div>
+<div id="zgx-chrome" data-demo="mission" data-title="Mission Continues" data-subtitle="Logistics / AI Agents" data-logo="data:image/png;base64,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"></div>
 <script>
 /* ZGX demo chrome — builds the shared bar and owns every poll.
  *

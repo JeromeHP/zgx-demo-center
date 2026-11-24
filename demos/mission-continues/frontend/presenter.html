@@ -39,10 +39,11 @@ th { color: var(--dim); font-weight: 600; }
 </header>
 <main>
   <section><h2>Local AI</h2><dl id="ai"></dl></section>
-  <section><h2>Last recommendation</h2><dl id="last"></dl></section>
+  <section><h2>The dispatcher</h2><dl id="last"></dl></section>
   <section><h2>External network</h2><dl id="net"></dl></section>
-  <section class="wide"><h2>Exact prompt sent to the model</h2><pre id="req">—</pre></section>
-  <section class="wide"><h2>Raw model response</h2><pre id="resp">—</pre></section>
+  <section class="wide"><h2>Last investigation, step by step (raw model output, validation, tool result)</h2>
+    <table><thead><tr><th>#</th><th>ms</th><th>model said</th><th>validation</th><th>simulation returned</th></tr></thead><tbody id="steps"></tbody></table></section>
+  <section class="wide"><h2>Exact opening prompt sent to the model</h2><pre id="req">—</pre></section>
   <section class="wide"><h2>Recent events</h2><table><thead><tr><th>rev</th><th>sim</th><th>event</th><th>detail</th></tr></thead><tbody id="ev"></tbody></table></section>
 </main>
 <script>
@@ -57,27 +58,27 @@ async function refresh() {
   let d;
   try { d = await (await fetch("/api/presenter")).json(); $("conn").textContent = "live"; $("conn").className = "ok"; }
   catch { $("conn").textContent = "service unreachable"; $("conn").className = "bad"; return; }
-  const ai = d.ai, m = d.metrics, L = d.last_advice;
+  const ai = d.ai, m = d.metrics, L = d.last_episode;
   $("ai").innerHTML =
     row("Model", `${esc(ai.label)} · registered as <b>${esc(ai.model)}</b>`) +
     row("State", esc(ai.state), ai.state === "ready" ? "ok" : ai.state === "cold" ? "warn" : "bad") +
     row("Endpoint", `${esc(ai.endpoint)} ${loopback(ai.endpoint) ? "· loopback (this device)" : "· NOT loopback"}`, loopback(ai.endpoint) ? "ok" : "bad") +
     row("Timeout", `${esc(ai.timeout_s)} s, then labelled fallback`) +
     row("Session tokens", `${m.total_tokens} over ${m.requests} call(s)${m.tps ? ` · ${m.tps.toFixed(0)} tok/s decode` : ""}`);
+  const ag = d.agent;
+  $("last").innerHTML =
+    row("State", esc(ag.state), ag.state === "awaiting" ? "warn" : "") +
+    row("Automatic fixes", ag.autonomy ? "allowed within policy" : "off: everything needs approval") +
+    row("Fixed itself / approved / fallbacks", `${ag.counts.auto} / ${ag.counts.approved} / ${ag.counts.fallback}`, ag.counts.fallback ? "warn" : "") +
+    (L ? row("Last trigger", esc(L.trigger)) + row("Outcome", esc(L.outcome ? L.outcome.kind : "in progress"),
+         L.outcome && L.outcome.kind === "fallback" ? "warn" : "ok") + row("At", time(L.at)) : "");
   if (L) {
-    const r = L.result;
-    $("last").innerHTML =
-      row("At", time(L.at)) + row("Mission revision", esc(L.revision)) +
-      row("Intent / chips", `${esc(L.intent)} / ${esc((L.chips || []).join(", ") || "none")}`) +
-      row("Source", r.source === "model" ? "local model" : "CALCULATED FALLBACK", r.source === "model" ? "ok" : "warn") +
-      row("Validation", esc(r.validation), r.validation === "ok" ? "ok" : "warn") +
-      row("Pick", esc(r.candidate)) +
-      row("Latency", r.latency_ms != null ? `${r.latency_ms} ms` : "—") +
-      (L.response ? row("Model timings", `load ${((L.response.load_duration || 0) / 1e9).toFixed(2)} s · prompt ${esc(L.response.prompt_eval_count)} tok · output ${esc(L.response.eval_count)} tok`) : "");
-    $("req").textContent = L.request.messages.map(x => `── ${x.role} ──\n${x.content}`).join("\n\n") +
-      `\n\n── format (JSON schema) ──\n${JSON.stringify(L.request.format, null, 1)}\n\n── options ──\n${JSON.stringify(L.request.options)}`;
-    $("resp").textContent = L.response ? L.response.content : `(no response: ${r.validation})`;
-  } else { $("last").innerHTML = row("—", "no recommendation requested yet"); }
+    $("steps").innerHTML = (L.steps || []).map(s => {
+      const v = s.rejected ? `<span class="warn">rejected: ${esc(s.rejected)}</span>` : s.guided ? `<span class="warn">${esc(s.guided)}</span>` : '<span class="ok">ok</span>';
+      return `<tr><td>${s.n}</td><td>${s.ms}</td><td><pre>${esc(s.raw)}</pre></td><td>${v}</td><td><pre>${esc(s.observation ? JSON.stringify(s.observation, null, 1) : "")}</pre></td></tr>`;
+    }).join("");
+    $("req").textContent = L.messages.slice(0, 2).map(x => `── ${x.role} ──\n${x.content}`).join("\n\n");
+  }
   const n = d.network;
   $("net").innerHTML =
     row("Status", esc(n.external), n.external === "unreachable" ? "ok" : "") +
