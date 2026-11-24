@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..egress import EgressBlocked, EgressGuard
+from ..egress import EgressBlocked, EgressGuard, EgressTransportError
 
 SEARCH_URL = "https://api.grants.gov/v1/api/search2"
 DETAIL_URL = "https://api.grants.gov/v1/api/fetchOpportunity"
@@ -177,6 +177,9 @@ class GrantsGovClient:
         except EgressBlocked as exc:
             return {"error": "egress_blocked", "detail": str(exc), "rejected_terms": rejected,
                     "hit_count": 0, "opportunities": []}
+        except EgressTransportError as exc:
+            return {"error": "catalogue_unreachable", "detail": f"grants.gov did not answer ({exc})",
+                    "rejected_terms": rejected, "hit_count": 0, "opportunities": []}
 
         payload = resp.json()
         if payload.get("errorcode") not in (0, None):
@@ -207,6 +210,8 @@ class GrantsGovClient:
             resp = self._guard.request("POST", DETAIL_URL, terms=[], json_body={"opportunityId": oid})
         except EgressBlocked as exc:
             return {"error": "egress_blocked", "detail": str(exc)}
+        except EgressTransportError as exc:
+            return {"error": "catalogue_unreachable", "detail": f"grants.gov did not answer ({exc})"}
 
         payload = resp.json()
         if payload.get("errorcode") not in (0, None):

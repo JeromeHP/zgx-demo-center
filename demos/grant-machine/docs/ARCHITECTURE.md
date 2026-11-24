@@ -39,13 +39,13 @@ is a config change (`llm.base_url`), not a code change.
 | `app/checks/budget.py` | Deterministic budget validation (`BUDGET_OVER_CAP`, `FRINGE_RATE_MISMATCH`, `INDIRECT_ON_EXCLUDED`, `YEAR_SUM_MISMATCH`, `DURATION_OVER_LIMIT`) -- parses the actual budget CSV and rate-agreement document text, not the seed file, so it's a genuine independent check on whatever the agent (or a human) puts in the vault. |
 | `app/checks/citations.py` | Verifies every `[[doc_id]]`/`[[doc_id#chunk]]` citation exists and every number near a citation appears in the cited document. Reports `citation_count` and any `[[...]]` marker it could not parse, and fails a draft that has either — a check that passes because nothing parsed has verified nothing. |
 | `app/agent/state.py` | `RunState`: the compliance matrix, draft versions, reviews, citation checks, issues, tool-call counts. Persisted to `runtime/runs/<run_id>/state.json` after every tool result. |
-| `app/agent/tools.py` | The 10 tools the model can call, as strict JSON-Schema-validated functions, plus the harness guardrails (below). |
+| `app/agent/tools.py` | The 19 tools the model can call (each playbook is offered only its own subset), as strict JSON-Schema-validated functions, plus the harness guardrails (below). |
 | `app/agent/orchestrator.py` | The tool-calling loop: one LLM call per step, execute whatever tools come back, feed results back in, repeat until `finish` is accepted or `max_steps` is hit. |
 | `app/agent/prompts.py` | System prompts as constants, including the scope-aware "quick" vs. "full" guidance (Phase 10). |
 | `app/main.py` | FastAPI routes under `/api/*`, SSE streaming, the run manager (one active run at a time), static UI mount. |
 | `app/replay.py` | Copies a finished run's `events.jsonl` into `data/replays/`, and replays one with (capped) scaled timing. |
 | `app/egress.py` | **The only code in `app/` that reaches the network.** Default-deny term validation against `data/vocabulary/`, a payload token scan, a session-corpus backstop, transport guards (public hosts only, HTTPS, size cap, per-run budget), and an audit record for every decision. Operator-configured endpoints (a self-hosted SearXNG) are exempt from the host-class check only. |
-| `app/discovery/` | `grants_gov.py` (search2 / fetchOpportunity) and `web.py` (SearXNG search, page fetch → Markdown). Fetched pages are written into the session corpus with a `doc_id` so they are cited and verified like any other document. |
+| `app/discovery/` | `grants_gov.py` (search2 / fetchOpportunity), `web.py` (SearXNG search, page fetch → Markdown) and `state_sources.py` (the curated state and foundation funder list in `data/state_funding/sources.yaml` — a local file, no network). Fetched pages are written into the session corpus with a `doc_id` so they are cited and verified like any other document. Only an HTTP 200 counts as a page: a refusal or bot-challenge interstitial is reported, never registered as citable. |
 | `app/ingest/requirements.py` | Runtime requirement extraction from an uploaded solicitation, shared with `scripts/extract_requirements.py`. Every candidate is kept only if its `source_quote` is verbatim in the source. Cached by content hash. |
 | `app/checks/claims.py` | Grading's analogue of citation verification: numeric claims in a submitted proposal are cross-checked against the vault and reported supported / contradicted / unverifiable. |
 | `app/packet.py` | The run packet as a paginated PDF — compliance matrix, issues, opportunities, claim findings, and what left the device. |
@@ -99,7 +99,28 @@ These are what make the "the harness enforces the policy, not just the prompt" p
 5. **Tool results are truncated** to `agent.max_tool_result_chars` (default 6000) when sent
    back to the model; the full result stays in `RunState` and the UI regardless.
 6. **Discovery cannot invent a grant.** `propose_opportunity` refuses any opportunity id the
-   catalogue did not return this run, and any rationale without a `[[doc_id]]` citation.
+   catalogue did not return this run, and any rationale without a `[[doc_id]]` citation. A state,
+   foundation, corporate or regional opportunity has no catalogue id, so `propose_web_opportunity`
+   holds it to the page instead: the page must have been fetched this run, the programme's title
+   must appear on it, and so must any deadline or amount given. The URL recorded is the page's own.
+6a. **The state comes from the documents.** `draft_profile` records the institution's state only if
+   the institution's own documents name it (fetched `web-*` pages excluded). Once a state is known,
+   the discovery `finish` is refused until the run has looked past the federal catalogue at least
+   once (`list_state_funders` or `search_web`) — the attempt, not a result, so an honest empty look
+   still finishes.
+6b. **The summary is held to the run's record, and never fails a run.** Discovery's `finish` checks
+   every opportunity number, dollar amount and full date in the summary against what the run actually
+   retrieved (catalogue records, fetched pages, the curated list, its accepted recommendations, the
+   institution's documents). It refuses once, naming each item; a second failure, or a failure on the
+   final step, is accepted with the items listed in the report as unsupported. Sentences describing sources
+   as unreadable are *removed* rather than refused (refusing them cost three of four live runs a rewrite,
+   one on step 59 of 60), and the report says how many. What could *not* be read is the harness's own record
+   (`RunState.unreadable_sources`: refusals, dead connections, JavaScript-only pages, the list's blocked
+   funders), not the model's account — when the model was asked, it named pages it had read. The check
+   proves a figure came from somewhere the run looked, not that the sentence uses it correctly. No
+   `finish` is refused over length: the schema's hidden 1,500-character limit refused the first summary
+   of every live run, so the target is in the description and a summary past 6,000 characters is cut
+   at a paragraph break instead.
 7. **Grading cannot skip a requirement.** `finish` is refused while any requirement has no
    compliance ruling — a requirement nobody looked at reads as compliant to whoever receives the
    scorecard.

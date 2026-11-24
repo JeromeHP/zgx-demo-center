@@ -118,7 +118,7 @@ class EgressSettings(StrictModel):
 
     enabled: bool = True
     vocabulary_dir: str = "data/vocabulary"
-    max_requests_per_run: int = 40
+    max_requests_per_run: int = 60
     timeout_s: float = 30.0
     max_response_bytes: int = 5_000_000
     max_term_words: int = 6

@@ -6,10 +6,11 @@ date: '2026-09-19'
 synthetic: true
 generator: generate_vault.py
 seed_sha256: d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120
+revised: '2026-11-23: Maryland named in the location sentence by hand; not regenerated, so seed_sha256 is the seed that generated the rest'
 ---
 ## Executive Summary and Strategic Context
 
-The Calderwick Institute for Coastal Systems (CICS), a research institute within Alderbrook State University, is submitting this proposal to address critical gaps in coastal resilience planning across the Mid-Atlantic estuarine and nearshore systems. Under the leadership of Director Dr. Halvard Mensing, CICS leverages its team of 41 research staff and 28 graduate students to tackle complex environmental challenges with an annual research expenditure of $9,400,000. This document outlines our five-year Research Strategic Priorities (2026-2031), focusing on five interconnected pillars: compound flood forecasting, sediment transport under changing storm regimes, estuarine ecosystem response, data infrastructure for under-instrumented coastlines, and workforce development for coastal resilience practitioners.
+The Calderwick Institute for Coastal Systems (CICS), a research institute within Alderbrook State University, is submitting this proposal to address critical gaps in coastal resilience planning across the estuarine and nearshore systems of Maryland and the wider Mid-Atlantic. Under the leadership of Director Dr. Halvard Mensing, CICS leverages its team of 41 research staff and 28 graduate students to tackle complex environmental challenges with an annual research expenditure of $9,400,000. This document outlines our five-year Research Strategic Priorities (2026-2031), focusing on five interconnected pillars: compound flood forecasting, sediment transport under changing storm regimes, estuarine ecosystem response, data infrastructure for under-instrumented coastlines, and workforce development for coastal resilience practitioners.
 
 Our strategic vision is grounded in the urgent need to protect vulnerable communities from escalating climate-driven hazards. By integrating advanced modeling techniques with robust field data collection, CICS aims to enhance predictive capabilities and inform policy decisions that safeguard ecological integrity and human safety. This proposal seeks support through NSF Solicitation 26-516 under the Geosciences Core Research program to advance these priorities, specifically through our new project, Compound Flood Forecasting for Under-Instrumented Estuaries (CFFUE).
 

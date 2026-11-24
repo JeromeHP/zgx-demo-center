@@ -17,6 +17,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # allow `from app...` when run as a script
 
 from app.checks.budget import BudgetRules, check_budget  # noqa: E402
+from app.discovery.state_sources import canonical_state  # noqa: E402
 from app.ingest.loaders import LoaderError, load  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -279,6 +280,32 @@ def check_planted_issues(errors: ValidationErrors, seed: dict[str, Any]) -> None
         errors.add(f"check_budget finds issues that were not planted: {sorted(unplanted)}")
 
 
+def check_institution_state(errors: ValidationErrors, seed: dict[str, Any]) -> None:
+    """The institution's state is real, and its documents say so where the seed says.
+
+    Find Funding takes the state from the documents -- draft_profile refuses one they
+    do not name -- so a seed that declares a state its vault never mentions would
+    leave the agent unable to search there, silently. Every seed must declare one.
+    """
+    inst = seed.get("institution") or {}
+    state = inst.get("state")
+    if not state:
+        errors.add("seed declares no institution.state; Find Funding needs one to search state funders")
+        return
+    if canonical_state(str(state)) != state:
+        errors.add(f"institution.state {state!r} is not the full name of a U.S. state or territory")
+        return
+    named_in = inst.get("state_named_in") or []
+    if not named_in:
+        errors.add("institution.state_named_in is empty; name the document(s) that state where the institution is")
+    for doc_id in named_in:
+        text = _doc_text(doc_id)
+        if not text:
+            errors.add(f"state: {doc_id} not found or empty, cannot verify {state!r}")
+        elif not re.search(r"\b" + re.escape(state) + r"\b", text):
+            errors.add(f"state: {doc_id} does not name {state!r}")
+
+
 def check_denylist(errors: ValidationErrors) -> None:
     if not DENYLIST_PATH.is_file():
         errors.add(f"missing {DENYLIST_PATH}")
@@ -322,6 +349,7 @@ def main() -> int:
     check_planted_issues(errors, seed)
     check_denylist(errors)
     check_scenario_isolation(errors, seed)
+    check_institution_state(errors, seed)
 
     if errors:
         print(f"VALIDATION FAILED ({len(errors)} issue(s)):", file=sys.stderr)

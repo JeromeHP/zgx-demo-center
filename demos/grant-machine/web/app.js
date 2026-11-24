@@ -99,7 +99,7 @@ const state = {
   drafts: new Map(), // section_id -> {version, text, citations, word_count}
   scoreHistory: new Map(), // section_id -> [{version, mean_score, passed, criteria, must_fix}]
   budget: null,
-  tally: { searches: 0, docsRead: new Set(), sectionsDrafted: new Set(), versionsBySection: new Map() },
+  tally: { searches: 0, fedSearches: 0, nonFederalLooks: 0, docsRead: new Set(), sectionsDrafted: new Set(), versionsBySection: new Map() },
   showReasoning: true,
   runStartedAt: null,
   isReplay: false,
@@ -578,7 +578,8 @@ function connectEvents(runId) {
 
   es.addEventListener("profile_drafted", (e) => {
     const d = JSON.parse(e.data);
-    appendStepCard("profile", "kind-draft", `Institution profile v${d.version} — ${d.word_count} words`);
+    appendStepCard("profile", "kind-draft",
+      `Institution profile v${d.version} — ${d.word_count} words${d.state ? ` · ${d.state}` : ""}`);
   });
 
   es.addEventListener("grants_searched", (e) => {
@@ -587,12 +588,22 @@ function connectEvents(runId) {
       appendStepCard("search", "kind-issue", `Grant search refused: ${d.error}`);
       return;
     }
+    state.tally.fedSearches += 1;
     appendStepCard("search", "kind-tool",
       `Federal catalogue: "${(d.terms_sent || []).join(", ")}" → ${d.hit_count} opportunities`);
   });
 
+  es.addEventListener("state_funders_listed", (e) => {
+    const d = JSON.parse(e.data);
+    state.tally.nonFederalLooks += 1;
+    appendStepCard("search", "kind-tool",
+      `State and private funders for ${d.state}: ${d.count} to read` +
+      (d.blocked ? `, ${d.blocked} that refuse automated clients` : ""));
+  });
+
   es.addEventListener("web_searched", (e) => {
     const d = JSON.parse(e.data);
+    state.tally.nonFederalLooks += 1;
     appendStepCard("search", "kind-tool",
       d.error ? `Web search unavailable (${d.error})` : `Web search → ${(d.results || []).length} result(s)`);
   });
@@ -612,7 +623,7 @@ function connectEvents(runId) {
     state.opportunities = state.opportunities.filter((o) => o.opportunity_id !== opp.opportunity_id);
     state.opportunities.push(opp);
     renderOpportunities();
-    appendStepCard("opportunity", "kind-draft", `Proposed ${opp.number} — ${opp.title}`);
+    appendStepCard("opportunity", "kind-draft", `Proposed ${oppLabel(opp)} — ${opp.title}`);
   });
 
   es.addEventListener("error", (e) => {
@@ -648,8 +659,31 @@ function showIssueToast(issue) {
 
 const CONFIDENCE_RANK = { high: 0, medium: 1, low: 2 };
 
+// Where a recommendation came from. A proposal from before state funders existed has
+// no funder_type, and every one of those came from the federal catalogue.
+const FUNDER_LABELS = { federal: "Federal", state: "State", foundation: "Foundation", corporate: "Corporate", regional: "Regional" };
+
+function funderLabel(o) {
+  return FUNDER_LABELS[o.funder_type || "federal"] || "Federal";
+}
+
+function isWebOpp(o) {
+  return o.source === "web";
+}
+
+// The short handle for an opportunity: its catalogue number, or for a state or private
+// one (which has none) the kind of funder.
+function oppLabel(o) {
+  return o.number || (isWebOpp(o) ? funderLabel(o) : o.opportunity_id);
+}
+
+function urlHost(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch (_) { return ""; }
+}
+
 function safeHttps(url) {
-  // Links come from the catalogue, not the model -- still, only ever render https.
+  // Links come from the catalogue or a fetched page's own address, never the model --
+  // still, only ever render https.
   return typeof url === "string" && url.startsWith("https://") ? url : "";
 }
 
@@ -711,8 +745,9 @@ function renderFundingReport() {
   const who = state.isReplay || state.mode === "replay" ? "the institution's documents"
     : state.hasDocuments.discover ? "your uploaded documents" : (sc ? sc.label : "the institution's documents");
   $("#funding-report-sub").textContent =
-    `${opps.length} opportunit${opps.length === 1 ? "y" : "ies"} recommended from ${state.tally.searches} ` +
-    `catalogue search${state.tally.searches === 1 ? "" : "es"}, matched against ${who}. ` +
+    `${opps.length} opportunit${opps.length === 1 ? "y" : "ies"} recommended from ${state.tally.fedSearches} ` +
+    `federal catalogue search${state.tally.fedSearches === 1 ? "" : "es"} and ${state.tally.nonFederalLooks} ` +
+    `look${state.tally.nonFederalLooks === 1 ? "" : "s"} at state and private funders, matched against ${who}. ` +
     "Every recommendation needs a person to confirm it before anyone applies.";
 
   const body = $("#funding-report-body");
@@ -725,25 +760,39 @@ function renderFundingReport() {
     p.innerHTML = renderMarkdown(finish.summary);
     tidyCitations(p);
     s.appendChild(p);
+    // Checked against the run's own record. Shown only when the summary was accepted
+    // despite a figure that traces to nothing the run retrieved -- said, not hidden.
+    if ((finish.summary_unverified || []).length) {
+      s.appendChild(el("div", "report-label report-label-warn", "Parts of this summary the run's own record does not support — check before relying on them"));
+      const ul = el("ul", "opp-concerns");
+      for (const item of finish.summary_unverified) ul.appendChild(el("li", null, item));
+      s.appendChild(ul);
+    }
+    if (finish.summary_trimmed) s.appendChild(el("div", "opp-meta", "The agent's summary was longer than the report allows and was cut at a paragraph break."));
+    if (finish.summary_statements_removed) s.appendChild(el("div", "opp-meta",
+      `${finish.summary_statements_removed} statement${finish.summary_statements_removed === 1 ? "" : "s"} about sources that could not be read ` +
+      "were taken out of this summary. The list at the end of this report comes from the run's own record instead."));
     body.appendChild(s);
   }
 
   if (!opps.length) {
     body.appendChild(el("p", "empty-state",
       "The agent found nothing it could honestly recommend. That is a result: a short, true list beats a padded one."));
+    renderUnreadable(body, finish);
     return;
   }
 
   // At-a-glance table, then one card per opportunity.
   const table = el("table", "md-table report-table");
-  table.innerHTML = "<thead><tr><th>#</th><th>Opportunity</th><th>Agency</th><th>Closes</th><th>Fit</th><th>Reviewed</th></tr></thead>";
+  table.innerHTML = "<thead><tr><th>#</th><th>Opportunity</th><th>Source</th><th>Funder</th><th>Closes</th><th>Fit</th><th>Reviewed</th></tr></thead>";
   const tbody = el("tbody");
   opps.forEach((o, i) => {
     const tr = el("tr");
     const days = daysUntil(o.close_date);
     tr.append(
       el("td", null, String(i + 1)),
-      el("td", null, `${o.number || o.opportunity_id} — ${o.title || ""}`),
+      el("td", null, o.number ? `${o.number} — ${o.title || ""}` : (o.title || o.opportunity_id)),
+      el("td", null, funderLabel(o)),
       el("td", null, o.agency || "—"),
       el("td", null, o.close_date ? `${shortDate(o.close_date)}${days != null ? ` (${days < 0 ? "closed" : `${days} days`})` : ""}` : "—"),
     );
@@ -751,7 +800,7 @@ function renderFundingReport() {
     const rev = el("td");
     const box = document.createElement("input");
     box.type = "checkbox"; box.checked = !!(state.reviewed && state.reviewed[o.opportunity_id]);
-    box.setAttribute("aria-label", `Mark ${o.number} reviewed`);
+    box.setAttribute("aria-label", `Mark ${o.number || o.title} reviewed`);
     box.addEventListener("change", () => { (state.reviewed = state.reviewed || {})[o.opportunity_id] = box.checked; });
     rev.appendChild(box);
     tr.append(fit, rev);
@@ -768,8 +817,10 @@ function renderFundingReport() {
                 el("h3", null, `${i + 1}. ${o.title || o.number}`));
     card.appendChild(head);
 
-    const facts = [o.number, o.agency, o.close_date ? `closes ${shortDate(o.close_date)}` : "",
-                   formatCeiling(o.award_ceiling),
+    const facts = [oppLabel(o), o.agency,
+                   o.close_date ? (o.deadline_passed ? `deadline passed (${shortDate(o.close_date)})` : `closes ${shortDate(o.close_date)}`) : "",
+                   isWebOpp(o) ? (o.award_ceiling ? `award ${o.award_ceiling}` : "") : formatCeiling(o.award_ceiling),
+                   isWebOpp(o) && o.url ? `from ${urlHost(o.url)}` : "",
                    o.cost_sharing === true ? "cost sharing required" : o.cost_sharing === false ? "no cost sharing" : ""];
     card.appendChild(el("div", "opp-meta", facts.filter(Boolean).join(" · ")));
 
@@ -801,13 +852,42 @@ function renderFundingReport() {
       a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
       links.appendChild(a);
     };
-    add(o.url, "Review on Grants.gov ↗");
+    if (isWebOpp(o)) add(o.url, `Read it on ${urlHost(o.url) || "the funder's site"} ↗`);
+    else add(o.url, "Review on Grants.gov ↗");
     add(o.announcement_url, (o.announcement_url || "").includes("/searchguide/")
       ? "Find it in the NIH Guide ↗" : "Read the full announcement ↗");
-    if (!links.childElementCount) links.appendChild(el("span", "opp-meta", "No link was returned by the catalogue for this one."));
+    if (!links.childElementCount) links.appendChild(el("span", "opp-meta",
+      isWebOpp(o) ? "The page this came from had no https address." : "No link was returned by the catalogue for this one."));
     card.appendChild(links);
     body.appendChild(card);
   });
+  renderUnreadable(body, finish);
+}
+
+// Funders the run tried and could not read, from the harness's own record of what
+// happened -- never from the model's summary, which twice claimed pages were
+// unreadable that it had in fact read.
+function renderUnreadable(body, finish) {
+  const items = finish.unreadable_sources || [];
+  if (!items.length) return;
+  const s = el("section", "report-unreadable");
+  s.appendChild(el("div", "report-label report-label-warn", "Could not be read from this device — a person should check these"));
+  const ul = el("ul", "opp-concerns");
+  for (const u of items) {
+    const li = el("li");
+    const url = safeHttps(u.url);
+    if (url) {
+      const a = el("a", null, u.funder || urlHost(u.url));
+      a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      li.appendChild(a);
+    } else {
+      li.appendChild(document.createTextNode(u.funder || u.url));
+    }
+    li.appendChild(document.createTextNode(` — ${u.reason}`));
+    ul.appendChild(li);
+  }
+  s.appendChild(ul);
+  body.appendChild(s);
 }
 
 function showRunSummary(data) {
@@ -893,7 +973,7 @@ function resetRunState() {
   state.reviewed = {};
   state.egress = [];
   state.budget = null;
-  state.tally = { searches: 0, docsRead: new Set(), sectionsDrafted: new Set(), versionsBySection: new Map() };
+  state.tally = { searches: 0, fedSearches: 0, nonFederalLooks: 0, docsRead: new Set(), sectionsDrafted: new Set(), versionsBySection: new Map() };
   resetReasoningAccumulator();
   $("#trace-feed").innerHTML = "";
   $("#replay-banner").hidden = true;
@@ -1203,7 +1283,7 @@ function renderOpportunities() {
     conf.className = `opp-confidence conf-${opp.confidence}`;
     conf.textContent = opp.confidence;
     const num = document.createElement("strong");
-    num.textContent = opp.number || opp.opportunity_id;
+    num.textContent = oppLabel(opp);
     head.append(conf, num);
     card.appendChild(head);
 
@@ -1214,7 +1294,9 @@ function renderOpportunities() {
 
     const meta = document.createElement("div");
     meta.className = "opp-meta";
-    meta.textContent = [opp.agency, opp.close_date ? `closes ${opp.close_date}` : ""]
+    meta.textContent = [opp.agency,
+                        opp.close_date ? (opp.deadline_passed ? `deadline passed (${opp.close_date})` : `closes ${opp.close_date}`) : "",
+                        isWebOpp(opp) && opp.url ? urlHost(opp.url) : ""]
       .filter(Boolean).join(" · ");
     card.appendChild(meta);
 

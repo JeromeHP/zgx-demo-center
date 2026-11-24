@@ -17,6 +17,11 @@ institution:
   short_name: "Tierra Sandoval"
   type: "Public regional comprehensive university, Hispanic-Serving Institution"
   service_area: "Inland Southwest (fictional)"
+  # A real state, so Find Funding can look at state agencies and foundations as well as
+  # the federal catalogue. Named by hand in the documents below (2026-11-23), which
+  # scripts/validate_vault.py checks; see DATA_SOURCES.md for why seed_sha256 was kept.
+  state: "New Mexico"
+  state_named_in: ["tsu-institute-profile-2026", "tsu-strategic-plan-2026-2031"]
   total_enrollment: 9420
   # Planted: the draft will claim 31%. The registrar's census says otherwise, and the
   # threshold for the designation is 25%.

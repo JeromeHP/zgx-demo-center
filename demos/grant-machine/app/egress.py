@@ -74,6 +74,15 @@ class EgressBlocked(Exception):
         self.detail = detail
 
 
+class EgressTransportError(Exception):
+    """A permitted request that the remote end never answered (reset, timeout, DNS).
+
+    Raised in place of httpx's own errors so that callers in app/discovery/ can handle
+    a dead site without importing httpx -- scripts/audit_portability.sh holds this file
+    to being the only one in app/ that touches the network library.
+    """
+
+
 def normalize(text: str) -> str:
     """Lowercase, strip punctuation to spaces, collapse whitespace."""
     return _PUNCT_RE.sub(" ", text.lower()).strip()
@@ -507,7 +516,7 @@ class EgressGuard:
                     bytes_out=len(body_bytes), elapsed_s=time.monotonic() - started,
                 )
             )
-            raise
+            raise EgressTransportError(f"{type(exc).__name__}: {exc}") from exc
         finally:
             if self._client is None:
                 client.close()

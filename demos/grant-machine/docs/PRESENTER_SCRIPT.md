@@ -60,7 +60,8 @@ better answer to "but what about *our* grants?" than any slide.
 ### Discover — "find grants we could win"
 
 Upload their documents (or the two sample ones). The agent writes a **cited** capability
-profile, then searches the live federal catalogue.
+profile, including which state they are in, then searches the live federal catalogue *and* that
+state's agencies and foundations.
 
 **The line that lands:** open the **Egress** tab. "Here is every request this box made, and
 every term it was refused permission to send. Their project name, their PI's name, their award
@@ -69,6 +70,13 @@ number — refused, with the reason, before it left. What did leave is `robotics
 
 Then: "and it cannot recommend a grant it didn't actually retrieve. That's a code path, not an
 instruction."
+
+**The state beat:** point at the report's **Source** column. "Federal, State, Foundation. Most
+tools stop at grants.gov. The money a regional college actually wins is often a state workforce
+grant or a community foundation. It found those too, on the funder's own page, and it can't
+recommend one whose name isn't on a page it read." If it names a funder it could not open
+(Michigan's state sites refuse automated clients): "and it tells you what it couldn't read,
+instead of guessing."
 
 *Requires network.* Without one it falls back to cached results. General web search needs the
 optional SearXNG container; the catalogue search does not.

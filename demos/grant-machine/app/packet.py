@@ -297,6 +297,10 @@ def _issues_section(state: RunState, st: dict[str, ParagraphStyle]) -> list:
     return flow
 
 
+_FUNDER_LABELS = {"federal": "Federal", "state": "State", "foundation": "Foundation",
+                  "corporate": "Corporate", "regional": "Regional"}
+
+
 def _opportunities_section(state: RunState, st: dict[str, ParagraphStyle]) -> list:
     """Discover's shortlist, ordered by confidence."""
     if not state.proposals:
@@ -305,14 +309,22 @@ def _opportunities_section(state: RunState, st: dict[str, ParagraphStyle]) -> li
     flow: list = [Paragraph("Recommended opportunities", st["h1"])]
     for opp in sorted(state.proposals, key=lambda o: rank.get(o.confidence, 3)):
         colour = {"high": _STATUS_COLORS["met"], "medium": _STATUS_COLORS["partial"]}.get(opp.confidence, _MUTED)
+        # A state or private opportunity has no catalogue number; the kind of funder
+        # stands in for it, and the page it was read from is printed below.
+        source = _FUNDER_LABELS.get(opp.funder_type or "federal", "Federal")
+        handle = opp.number or (source if opp.source == "web" else opp.opportunity_id)
         parts = [
             Paragraph(
                 f'<b><font color="#{colour.hexval()[2:]}">[{_escape(opp.confidence.upper())}]</font> '
-                f'{_escape(opp.number or opp.opportunity_id)}</b> — {_escape(opp.title)}',
+                f'{_escape(handle)}</b> — {_escape(opp.title)}',
                 st["h3"],
             ),
             Paragraph(_escape(" · ".join(
-                x for x in (opp.agency, f"closes {opp.close_date}" if opp.close_date else "") if x)), st["meta"]),
+                x for x in (source, opp.agency,
+                            (f"deadline passed ({opp.close_date})" if opp.deadline_passed else f"closes {opp.close_date}")
+                            if opp.close_date else "",
+                            f"award {opp.award_ceiling}" if opp.source == "web" and opp.award_ceiling else "")
+                if x)), st["meta"]),
         ]
         if opp.fit_rationale:
             parts.append(Paragraph(_inline(opp.fit_rationale), st["body"]))
@@ -323,6 +335,18 @@ def _opportunities_section(state: RunState, st: dict[str, ParagraphStyle]) -> li
             parts.append(Paragraph(_escape(opp.url), st["meta"]))
         parts.append(Spacer(1, 6))
         flow.append(KeepTogether(parts))
+    return flow
+
+
+def _unreadable_section(state: RunState, st: dict[str, ParagraphStyle]) -> list:
+    """What the run tried and could not read, from its own record -- a person's to-do list."""
+    if not state.unreadable_sources:
+        return []
+    flow: list = [Paragraph("Could not be read from this device — check these by hand", st["h1"])]
+    for u in state.unreadable_sources:
+        flow.append(Paragraph(
+            f"<b>{_escape(u.get('funder') or u.get('url', ''))}</b> — {_escape(u.get('reason', ''))}<br/>"
+            f"{_escape(u.get('url', ''))}", st["bullet"], bulletText="•"))
     return flow
 
 
@@ -490,6 +514,16 @@ def render_packet_pdf(
 
     flow.append(Paragraph("Summary", st["h1"]))
     flow.extend(_markdown_flowables(state.summary or "_(no summary was recorded for this run)_", st))
+    if state.summary_unverified:
+        flow.append(Paragraph("<b>Parts of this summary the run's own record does not support — check before relying on them</b>", st["h3"]))
+        flow += [Paragraph(_escape(u), st["bullet"], bulletText="•") for u in state.summary_unverified]
+    if state.summary_trimmed:
+        flow.append(Paragraph(_escape("The agent's summary was longer than the packet allows and was cut at a "
+                                      "paragraph break."), st["meta"]))
+    if state.summary_statements_removed:
+        flow.append(Paragraph(_escape(
+            f"{state.summary_statements_removed} statement(s) about sources that could not be read were taken out "
+            "of this summary; the list of what could not be read comes from the run's own record."), st["meta"]))
 
     # A discovery run has no requirements and did not draft anything, so "No issues
     # were flagged" and "No compliance entries were recorded" are not findings there --
@@ -505,6 +539,7 @@ def render_packet_pdf(
         flow.extend(_compliance_table(state, st))
 
     flow.extend(_opportunities_section(state, st))
+    flow.extend(_unreadable_section(state, st))
     flow.extend(_claims_section(state, st))
     flow.extend(_egress_section(state, st))
 

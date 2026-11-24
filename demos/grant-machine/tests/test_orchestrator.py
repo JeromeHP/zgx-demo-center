@@ -323,3 +323,61 @@ def test_metrics_event_emitted_with_real_data(tmp_path, make_settings, fake_llm_
     assert last["llm_calls"] == 1
     assert last["elapsed_s"] >= 0
     assert last["cost_equivalent"] == {"configured": False, "usd": None, "label": None}
+
+
+def _wrap_up_notices(fake_llm_app) -> list[int]:
+    """Which request (1-based) first carried the step-budget notice, per request."""
+    hits = []
+    for i, body in enumerate(fake_llm_app.state.received_requests, start=1):
+        if any(m.get("role") == "user" and "Step budget" in (m.get("content") or "") for m in body["messages"]):
+            hits.append(i)
+    return hits
+
+
+def test_a_discovery_run_is_told_to_wrap_up_before_its_steps_run_out(tmp_path, make_settings, fake_llm_app, fake_llm_server):
+    """A live Find Funding run did the whole job and ran out of steps still recommending."""
+    from app.agent.orchestrator import _WRAP_UP_STEPS
+
+    ctx, llm = _make_ctx(tmp_path, make_settings, fake_llm_server, requirements=[])
+    ctx.playbook = "discovery"
+    q = fake_llm_app.state.queue
+    max_steps = _WRAP_UP_STEPS + 2
+    for i in range(max_steps):
+        q.append(ScriptedResponse(content="", tool_calls=[_tc("search_vault", {"query": f"q{i}"}, call_id=f"c{i}")]))
+
+    run_orchestrator(ctx, llm, "quick", [], max_steps=max_steps, solicitation_info=SOLICITATION_INFO)
+
+    hits = _wrap_up_notices(fake_llm_app)
+    assert hits and hits[0] == max_steps - _WRAP_UP_STEPS + 1, hits
+
+
+def test_a_draft_run_is_not_told_to_wrap_up(tmp_path, make_settings, fake_llm_app, fake_llm_server):
+    """Draft's finish gate enforces a fixed checklist; telling it to stop early would only
+    produce rejected finishes."""
+    from app.agent.orchestrator import _WRAP_UP_STEPS
+
+    ctx, llm = _make_ctx(tmp_path, make_settings, fake_llm_server, requirements=[])
+    q = fake_llm_app.state.queue
+    for i in range(_WRAP_UP_STEPS + 2):
+        q.append(ScriptedResponse(content="", tool_calls=[_tc("search_vault", {"query": f"q{i}"}, call_id=f"c{i}")]))
+
+    run_orchestrator(ctx, llm, "quick", [], max_steps=_WRAP_UP_STEPS + 2, solicitation_info=SOLICITATION_INFO)
+    assert _wrap_up_notices(fake_llm_app) == []
+
+
+def test_the_final_step_is_flagged_and_run_finished_carries_the_record(tmp_path, make_settings, fake_llm_app, fake_llm_server):
+    """The report's 'could not be read' list and any unverified summary items come from
+    run_finished, which a replay also carries."""
+    ctx, llm = _make_ctx(tmp_path, make_settings, fake_llm_server, requirements=[])
+    ctx.state.unreadable_sources = [{"url": "https://cbtrust.org/grants/", "funder": "Chesapeake Bay Trust",
+                                     "reason": "refused automated access (HTTP 403)"}]
+    q = fake_llm_app.state.queue
+    q.append(ScriptedResponse(content="", tool_calls=[_tc("search_vault", {"query": "a"}, call_id="c1")]))
+    q.append(ScriptedResponse(content="", tool_calls=[_tc("search_vault", {"query": "b"}, call_id="c2")]))
+
+    run_orchestrator(ctx, llm, "quick", [], max_steps=2, solicitation_info=SOLICITATION_INFO)
+
+    assert ctx.last_step is True
+    finished = [e for e in ctx.event_bus.events if e.type == "run_finished"][-1].data
+    assert finished["unreadable_sources"][0]["funder"] == "Chesapeake Bay Trust"
+    assert finished["summary_unverified"] == [] and finished["summary_trimmed"] is False

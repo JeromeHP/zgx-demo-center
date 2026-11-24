@@ -6,10 +6,11 @@ date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
 seed_sha256: 3280cd85a3e7ef5cf2d1f04d1d7ddb3452efaa56671bd206123038a5da26ef05
+revised: '2026-11-23: New Mexico named in the location sentence by hand; not regenerated, so seed_sha256 is the seed that generated the rest'
 ---
 ## Executive Summary and Institutional Context
 
-Tierra Sandoval University, a public regional comprehensive university and designated Hispanic-Serving Institution (HSI), serves the Inland Southwest with a commitment to equitable access and rigorous academic preparation. With a total enrollment of 9,420 students, our institution reflects the demographic realities of our service area: 26.4% of our student body identifies as Hispanic, while 58% are Pell Grant recipients and 63% are first-generation college students. This high-need profile underscores our institutional imperative to close completion gaps and align our academic offerings with regional workforce demands.
+Tierra Sandoval University, a public regional comprehensive university and designated Hispanic-Serving Institution (HSI), serves New Mexico and the Inland Southwest with a commitment to equitable access and rigorous academic preparation. With a total enrollment of 9,420 students, our institution reflects the demographic realities of our service area: 26.4% of our student body identifies as Hispanic, while 58% are Pell Grant recipients and 63% are first-generation college students. This high-need profile underscores our institutional imperative to close completion gaps and align our academic offerings with regional workforce demands.
 
 Under the leadership of President Dr. Esperanza Quintanilla-Boyd, Tierra Sandoval has prioritized the expansion of computing and health sciences programs while strengthening pathways for transfer students. The following strategic plan outlines our approach for 2026–2031, leveraging prior success in STEM education to launch the "Bridging Computing Pathways for Rural Transfer Students" (BCP) project. This initiative responds directly to NSF Solicitation 25-514 under the S-STEM program’s Track 2 (Implementation Projects), aiming to institutionalize sustainable support structures for rural transfer scholars.
 

@@ -13,6 +13,11 @@ institution:
   short_name: "Ashgrove"
   type: "Academic medical centre and affiliated university health system"
   service_area: "Mid-Atlantic, four-hospital system (fictional)"
+  # A real state, so Find Funding can look at state agencies and foundations as well as
+  # the federal catalogue. Named by hand in the documents below (2026-11-23), which
+  # scripts/validate_vault.py checks; see DATA_SOURCES.md for why seed_sha256 was kept.
+  state: "Pennsylvania"
+  state_named_in: ["aumc-institute-profile-2026", "aumc-clinical-research-capacity-2026"]
   hospital_beds: 1140
   faculty_physicians: 980
   active_clinical_trials: 412

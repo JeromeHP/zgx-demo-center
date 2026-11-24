@@ -14,6 +14,11 @@ institution:
   short_name: "CICS"
   type: "Research institute within a public doctoral university"
   service_area: "Mid-Atlantic estuarine and nearshore systems (fictional)"
+  # A real state, so Find Funding can look at state agencies and foundations as well as
+  # the federal catalogue. Named by hand in the documents below (2026-11-23), which
+  # scripts/validate_vault.py checks; see DATA_SOURCES.md for why seed_sha256 was kept.
+  state: "Maryland"
+  state_named_in: ["cics-institute-profile-2026", "cics-strategic-priorities-2026-2031"]
   parent_university: "Alderbrook State University"
   research_staff: 41
   graduate_students: 28

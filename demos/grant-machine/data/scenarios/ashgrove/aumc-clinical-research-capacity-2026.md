@@ -6,10 +6,11 @@ date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
 seed_sha256: 35f14629eccc748d1a24b337f46272dc6a397b685e30437a0858997ad9749b6a
+revised: '2026-11-23: Pennsylvania named in the location sentence by hand; not regenerated, so seed_sha256 is the seed that generated the rest'
 ---
 ## Clinical Research Capacity and Infrastructure
 
-Ashgrove University Medical Center (Ashgrove), an academic medical centre and affiliated university health system serving the Mid-Atlantic region through a four-hospital network, possesses robust infrastructure to support complex clinical trials. With a total of 1,140 hospital beds and a faculty of 980 physicians, Ashgroge provides a substantial patient base for recruitment and retention. The institution currently manages 412 active clinical trials, supported by an annual research expenditure of $268,000,000. This extensive operational framework ensures that new studies, such as the proposed *Stepped Mobilization and Sedation Minimization in Critical Illness* (SMSM), can be executed with high fidelity to protocol standards and regulatory requirements.
+Ashgrove University Medical Center (Ashgrove), an academic medical centre and affiliated university health system serving Pennsylvania and the wider Mid-Atlantic region through a four-hospital network, possesses robust infrastructure to support complex clinical trials. With a total of 1,140 hospital beds and a faculty of 980 physicians, Ashgroge provides a substantial patient base for recruitment and retention. The institution currently manages 412 active clinical trials, supported by an annual research expenditure of $268,000,000. This extensive operational framework ensures that new studies, such as the proposed *Stepped Mobilization and Sedation Minimization in Critical Illness* (SMSM), can be executed with high fidelity to protocol standards and regulatory requirements.
 
 ### Research Pharmacy and Clinical Operations
 

@@ -4,6 +4,11 @@ institution:
   short_name: "HCCC"
   type: "Public two-year college"
   service_area: "Four rural counties in the Mid-South (fictional)"
+  # A real state, so Find Funding can look at state agencies and foundations as well as
+  # the federal catalogue. Named by hand in the documents below (2026-11-23), which
+  # scripts/validate_vault.py checks; see DATA_SOURCES.md for why seed_sha256 was kept.
+  state: "Tennessee"
+  state_named_in: ["inst-profile-2025", "strategic-plan-2025-2030"]
   credit_headcount_fall_2025: 6840
   pell_recipient_pct: 52
   first_generation_pct: 41

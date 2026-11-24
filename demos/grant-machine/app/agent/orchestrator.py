@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import date
 from typing import Any, Callable
 
 from app.agent.prompts import (
@@ -24,6 +25,13 @@ from app.metrics import cost_equivalent, human_baseline_minutes
 
 _MAX_IDENTICAL_REPEATS = 3
 _MAX_NUDGES = 3
+# Find Funding has no natural last step -- there is always one more catalogue search or
+# funder page -- and the model is never told its step budget. A live Sablecreek run did
+# the whole job (state established, seven recommendations accepted) and then ran out of
+# steps still recommending, ending `incomplete` with no summary. This many steps from the
+# end, a discovery run is told to wrap up. Draft and Grade have a fixed checklist their
+# finish gate enforces, so they are left alone.
+_WRAP_UP_STEPS = 5
 _HISTORY_FRACTION_TRIGGER = 0.65
 _KEEP_RECENT_TOOL_MESSAGES = 6
 
@@ -124,9 +132,14 @@ def run_orchestrator(
     # draft_section/check_budget: the surest way to get an agent to do the wrong job
     # is to leave the wrong tools within reach.
     if ctx.playbook == "discovery":
+        # The real date, not the scenario's. A scenario's demo_context.today is the
+        # Draft storyline's (Harrow Creek's is 2026-09-16, two weeks before its NSF
+        # deadline), but Find Funding searches the live catalogue and live funder pages,
+        # and the report counts days to a deadline from the real clock. Told it was
+        # September, a live run recommended "begin immediately" on a May deadline.
         system_prompt = discovery_prompt(
             institution_name=ctx.institution_name,
-            today=solicitation_info.get("today", ""),
+            today=date.today().isoformat(),
         )
         brief = DISCOVERY_TASK_BRIEF
     elif ctx.playbook == "grade":
@@ -203,7 +216,14 @@ def run_orchestrator(
             state.status = "cancelled"
             break
         state.steps = step
+        ctx.last_step = step == max_steps
         ctx.event_bus.emit("step_started", {"step": step})
+
+        if ctx.playbook == "discovery" and step == max_steps - _WRAP_UP_STEPS + 1:
+            messages.append({"role": "user", "content": (
+                f"Step budget: {_WRAP_UP_STEPS} steps remain, including this one. Stop searching. Make any "
+                "last recommendations you have evidence for, then call finish with your summary."
+            )})
 
         def on_reasoning(delta: str) -> None:
             ctx.event_bus.emit("thinking_delta", {"text": delta})
@@ -295,6 +315,14 @@ def run_orchestrator(
     elapsed_s = time.monotonic() - run_start
     state.save(ctx.runtime_dir)
     ctx.event_bus.emit(
-        "run_finished", {"status": state.status, "summary": state.summary, "elapsed_s": elapsed_s, "totals": state.tool_calls_made}
+        "run_finished", {
+            "status": state.status, "summary": state.summary, "elapsed_s": elapsed_s, "totals": state.tool_calls_made,
+            # From the run's own record, not the model's account of it: what could not be
+            # read, and anything in the summary that traces to nothing the run saw.
+            "unreadable_sources": state.unreadable_sources,
+            "summary_unverified": state.summary_unverified,
+            "summary_trimmed": state.summary_trimmed,
+            "summary_statements_removed": state.summary_statements_removed,
+        }
     )
     return state

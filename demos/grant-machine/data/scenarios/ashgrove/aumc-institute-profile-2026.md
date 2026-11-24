@@ -6,10 +6,11 @@ date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
 seed_sha256: 53af0e33f9dece5d02223c037d925e75cdb2530f51a444d5085f55efbae7fb55
+revised: '2026-11-23: Pennsylvania named in the location sentence by hand; not regenerated, so seed_sha256 is the seed that generated the rest'
 ---
 ## Institutional Overview and Research Infrastructure
 
-Ashgrove University Medical Center operates as an academic medical centre and affiliated university health system within a four-hospital system serving the Mid-Atlantic region. The institution maintains a total capacity of 1,140 hospital beds and employs 980 faculty physicians dedicated to clinical care, education, and research. This infrastructure supports a robust translational research ecosystem, evidenced by 412 active clinical trials currently underway across the network.
+Ashgrove University Medical Center operates as an academic medical centre and affiliated university health system within a four-hospital system serving Pennsylvania and the wider Mid-Atlantic region. The institution maintains a total capacity of 1,140 hospital beds and employs 980 faculty physicians dedicated to clinical care, education, and research. This infrastructure supports a robust translational research ecosystem, evidenced by 412 active clinical trials currently underway across the network.
 
 The annual research expenditure for the fiscal year is documented at $268,000,000. This funding base underpins the institution’s commitment to advancing medical science through rigorous investigation and collaborative partnerships. The operational framework for this activity is governed by two primary administrative bodies: the Clinical and Translational Research Institute (CTRI) and the Office of Clinical Research Administration (OCRA).
 

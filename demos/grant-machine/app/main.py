@@ -35,7 +35,7 @@ from app.events import Event, EventBus
 from app.ingest.chunker import chunk_document
 from app.ingest.loaders import LoaderError, load
 from app.ingest.requirements import ExtractionProgress, extract_requirements, propose_sections
-from app.discovery import GrantsGovClient, WebResearch
+from app.discovery import GrantsGovClient, StateDirectory, WebResearch
 from app.egress import EgressGuard, SessionCorpus, Vocabulary
 from app.llm_client import LLMClient
 from app.packet import render_packet_pdf
@@ -646,7 +646,7 @@ def start_run(
     bus = EventBus(run_id=run_id, log_path=log_path)
 
     playbook = {"discover": "discovery", "grade": "grade"}.get(body.mode, "proposal")
-    grants_client = web_client = None
+    grants_client = web_client = state_directory = None
     if playbook == "discovery":
         if not settings.egress.enabled:
             raise HTTPException(400, "discovery needs egress.enabled; it is disabled in this config")
@@ -668,6 +668,10 @@ def start_run(
             searxng_url=settings.egress.searxng_url,
             max_page_chars=settings.egress.max_page_chars,
         )
+        # Read per run, not cached at import: it is a committed data file that
+        # scripts/verify_state_sources.py rewrites, and a long-running demo server
+        # should not keep offering a page that has since been found dead.
+        state_directory = StateDirectory.load(REPO_ROOT / "data" / "state_funding" / "sources.yaml")
 
     ctx = ToolContext(
         settings=settings,
@@ -684,6 +688,7 @@ def start_run(
         playbook=playbook,
         grants=grants_client,
         web=web_client,
+        state_directory=state_directory,
     )
 
     active = ActiveRun(run_id=run_id, state=state, event_bus=bus)
@@ -1064,6 +1069,10 @@ class ProfileRequest(BaseModel):
 
     institution: str = ""
     institution_type: str = ""
+    # Which U.S. state the institution is in. Find Funding uses it to look at state
+    # agencies and foundations; it is the one field whose value may leave the device,
+    # and only because a state name is on the published vocabulary.
+    state: str = ""
     unit: str = ""
     research_areas: str = ""
     investigators: str = ""
@@ -1076,6 +1085,7 @@ class ProfileRequest(BaseModel):
 _PROFILE_FIELDS = [
     ("institution", "Institution"),
     ("institution_type", "Institution type"),
+    ("state", "State"),
     ("unit", "Department, centre or unit"),
     ("research_areas", "Research and programme areas"),
     ("investigators", "Lead investigators"),

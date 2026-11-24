@@ -6,7 +6,7 @@ one model, entirely on-device:
 | Mode | What it does |
 |---|---|
 | **Draft** | Pick one of six institutions — community college, research institute, R1 university, Hispanic-Serving Institution, academic medical centre, rural consortium — and it drafts to that institution's solicitation from its synthetic document vault: deterministic budget checks, cited sections, self-review and revision. Either half can be swapped for your own: upload *any* solicitation (PDF/HTML/Markdown) and it extracts that document's requirements at runtime, keeping only the ones it can quote verbatim; upload your own documents and they become the evidence. Every institution's documents and solicitation are browsable under the picker, or as a full-page brief. |
-| **Find Funding** | Upload your institution's documents. It writes a cited capability profile, searches the live federal funding catalogue, and returns a short reasoned list of opportunities you could pursue — with the eligibility concerns a human has to check. |
+| **Find Funding** | Upload your institution's documents. It writes a cited capability profile — including which state you are in, taken from the documents — searches the live federal funding catalogue *and* your state's agencies and foundations, and returns a short reasoned list of federal, state and private opportunities you could pursue, with the eligibility concerns a human has to check. |
 | **Grade** | Upload a proposal you have already written. It scores every section as a panel would, rules on every requirement, and cross-checks your figures against your own records. |
 
 ## What leaves the device
@@ -18,6 +18,10 @@ person's name, any award number is refused *before* transmission — and every r
 every refused term and the reason for each is on screen in the **Egress** tab and in
 the exported packet.
 
+The vocabulary also lists the names of U.S. states, so the agent can search for state and
+foundation funders. That reveals which state you are in, and nothing finer: county and city
+names, postal abbreviations and partner names are refused like any other term.
+
 That boundary is enforced in `app/egress.py`, which is the only code in `app/` allowed
 to reach the network; `scripts/audit_portability.sh` fails the build if anything else
 tries.
@@ -26,7 +30,14 @@ tries.
 
 - It cannot finish a writing run until every section is drafted, reviewed and
   citation-verified.
-- It cannot recommend a grant the catalogue did not actually return.
+- It cannot recommend a grant the catalogue did not actually return — or a state or
+  foundation programme whose name is not on a page it actually fetched.
+- It cannot take the institution's state on its own say-so: the state must appear in the
+  institution's documents, and once it is known the run cannot finish without looking
+  past the federal catalogue.
+- Its closing summary is checked against what the run actually retrieved: an opportunity
+  number, amount or date that appears nowhere in the run's record is sent back to be fixed.
+  The list of funders it could not read is kept by the harness, not written by the model.
 - It cannot finish a grading run leaving any requirement unruled — a skipped
   requirement reads as compliant to whoever gets the scorecard.
 - It cannot mark a requirement met while the citations behind it carry unsupported
@@ -41,15 +52,23 @@ public domain).
 The five other scenarios under `data/scenarios/` pair a fictional institution with a
 **real, currently posted** federal solicitation, fetched by
 `scripts/fetch_scenario_solicitations.py` and verified against the rules each scenario
-depends on:
+depends on. Every institution is fictional but sits in a real state, which is where Find
+Funding looks for state and foundation money:
 
-| Scenario | Applies to |
-|---|---|
-| Ashgrove University Medical Center | NIH PA-25-305, Parent R01 Clinical Trial Required |
-| Vantcross State University | NIH PA-25-301, Parent R01 Clinical Trial Not Allowed |
-| Calderwick Institute for Coastal Systems | NSF 26-516, GEO Core (Ocean Sciences) |
-| Sablecreek State University System | NSF 25-523, EPSCoR E-CORE |
-| Tierra Sandoval University | NSF 25-514, S-STEM Track 2 |
+| Scenario | State | Applies to |
+|---|---|---|
+| Harrow Creek Community College (default) | Tennessee | NSF 24-584, ATE Track 2 |
+| Ashgrove University Medical Center | Pennsylvania | NIH PA-25-305, Parent R01 Clinical Trial Required |
+| Vantcross State University | Michigan | NIH PA-25-301, Parent R01 Clinical Trial Not Allowed |
+| Calderwick Institute for Coastal Systems | Maryland | NSF 26-516, GEO Core (Ocean Sciences) |
+| Sablecreek State University System | North Dakota | NSF 25-523, EPSCoR E-CORE |
+| Tierra Sandoval University | New Mexico | NSF 25-514, S-STEM Track 2 |
+
+Where it looks in each state is `data/state_funding/sources.yaml`: each funder's own page,
+checked by `scripts/verify_state_sources.py` using the same request the agent makes. Some
+real funders refuse automated clients — michigan.gov, the Michigan Health Endowment Fund,
+the Chesapeake Bay Trust. They are listed so the agent can tell a person to check them,
+but it cannot recommend them, because it cannot read them.
 
 Each budget is scaled from comparable real funded awards (`data/anchors/`, pulled by
 `scripts/fetch_anchors.py`), and each scenario's planted issues are real failure modes
@@ -110,8 +129,8 @@ left panel and click **Start**.
 To run in a container instead of step 2: `docker compose -f docker/compose.yaml up -d --build`.
 
 **Optional — general web search for Find Funding.** `search_web` needs a self-hosted
-SearXNG; without one it reports itself unavailable and the federal catalogue search
-(which needs no provider) carries the run.
+SearXNG; without one it reports itself unavailable, and the federal catalogue search and
+the curated state funder list (neither needs a provider) carry the run.
 
 ```bash
 bash scripts/start_searxng.sh          # docker, loopback-only, writes its own config

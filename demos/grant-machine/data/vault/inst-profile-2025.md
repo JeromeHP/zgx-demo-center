@@ -6,10 +6,11 @@ date: '2026-09-16'
 synthetic: true
 generator: generate_vault.py
 seed_sha256: 4f2f59bc327b270608ba350abeb422d553f0e7e2d229ae2faec95a5256d3e80c
+revised: '2026-11-23: Tennessee named in the location sentence by hand; not regenerated, so seed_sha256 is the seed that generated the rest'
 ---
 ## Institutional Overview and Leadership
 
-Harrow Creek Community College (HCCC) is a public two-year institution dedicated to serving four rural counties in the Mid-South. As an anchor institution within its service area, HCCC plays a pivotal role in fostering educational attainment, workforce development, and economic resilience for a region characterized by both agricultural heritage and emerging industrial sectors. Under the leadership of President Dr. Alan Pruett, the college has maintained a steadfast commitment to accessibility, academic excellence, and community engagement. The institution operates with a clear mandate to provide high-quality postsecondary education that is responsive to the evolving needs of local employers and students alike.
+Harrow Creek Community College (HCCC) is a public two-year institution dedicated to serving four rural counties of West Tennessee, in the Mid-South. As an anchor institution within its service area, HCCC plays a pivotal role in fostering educational attainment, workforce development, and economic resilience for a region characterized by both agricultural heritage and emerging industrial sectors. Under the leadership of President Dr. Alan Pruett, the college has maintained a steadfast commitment to accessibility, academic excellence, and community engagement. The institution operates with a clear mandate to provide high-quality postsecondary education that is responsive to the evolving needs of local employers and students alike.
 
 For the fall 2025 term, HCCC reported a credit headcount of 6,840 students. This enrollment figure reflects the college’s sustained relevance in a competitive higher education landscape. The student body at HCCC is defined by its diversity and socioeconomic background, with 52% of students identified as Pell Grant recipients. Furthermore, 41% of the student population comprises first-generation college students, underscoring the institution’s critical function as a gateway to upward mobility for families who have historically lacked access to higher education. These demographics highlight the urgent need for robust support systems and career-aligned programming that can bridge the gap between educational completion and meaningful employment.
 

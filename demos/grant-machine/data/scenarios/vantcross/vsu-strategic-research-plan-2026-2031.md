@@ -6,10 +6,11 @@ date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
 seed_sha256: ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887
+revised: '2026-11-23: Michigan named in the location sentence by hand; not regenerated, so seed_sha256 is the seed that generated the rest'
 ---
 ## Strategic Vision and Institutional Context
 
-Vantcross State University, a public R1 doctoral university with very high research activity, serves the Upper Midwest through a comprehensive portfolio of teaching, research, and public service. With eleven colleges and an annual research expenditure of $412 million, Vantcross has established itself as a critical engine for scientific discovery and economic development in the region. This University Research Strategic Plan 2026-2031 outlines the institution’s commitment to advancing knowledge through five priority areas while strengthening the foundational infrastructure required for sustained excellence.
+Vantcross State University, a public R1 doctoral university with very high research activity, serves Michigan and the Upper Midwest through a comprehensive portfolio of teaching, research, and public service. With eleven colleges and an annual research expenditure of $412 million, Vantcross has established itself as a critical engine for scientific discovery and economic development in the region. This University Research Strategic Plan 2026-2031 outlines the institution’s commitment to advancing knowledge through five priority areas while strengthening the foundational infrastructure required for sustained excellence.
 
 The university supports a robust research ecosystem comprising 1,840 research staff and 6,200 graduate students. These individuals operate within a framework governed by the Office of Sponsored Programs, which ensures rigorous compliance with federal regulations and ethical standards. As we enter this new strategic period, Vantcross aims to deepen interdisciplinary collaboration, enhance training opportunities for the next generation of scientists, and address complex societal challenges through targeted investment in emerging fields.
 

@@ -30,11 +30,18 @@ from urllib.parse import urlparse
 from bs4 import BeautifulSoup
 from markdownify import markdownify
 
-from ..egress import EgressBlocked, EgressGuard
+from ..egress import EgressBlocked, EgressGuard, EgressTransportError
 
 # Stripped before conversion: script/style are not content, and nav/footer chrome
 # adds noise the model then has to pay attention tokens for.
-_STRIP_TAGS = ("script", "style", "noscript", "nav", "footer", "header", "form", "svg")
+#
+# Form *controls* go, but never <form> itself. ASP.NET WebForms and SharePoint wrap
+# the entire page body in one <form>, and a great many state government sites are
+# built on them: stripping <form> turned every one of those pages -- Maryland DNR's
+# funding list, the Maryland Higher Education Commission's grants page -- into a
+# single "!" and a page the agent could neither read nor cite.
+_STRIP_TAGS = ("script", "style", "noscript", "nav", "footer", "header", "svg",
+               "input", "select", "option", "button", "textarea")
 _WS_RE = re.compile(r"\n{3,}")
 
 
@@ -119,6 +126,8 @@ class WebResearch:
             )
         except EgressBlocked as exc:
             return {"error": "egress_blocked", "detail": str(exc), "results": []}
+        except EgressTransportError as exc:
+            return {"error": "search_unreachable", "detail": f"the search service did not answer ({exc})", "results": []}
 
         try:
             payload = resp.json()
@@ -149,6 +158,30 @@ class WebResearch:
             resp = self._guard.request("GET", url, terms=[], headers={"Accept": "text/html,text/plain,*/*"})
         except EgressBlocked as exc:
             return {"error": "egress_blocked", "detail": str(exc)}
+        except EgressTransportError as exc:
+            # State government sites reset connections under load (tn.gov did, during
+            # verification). Say so plainly rather than surfacing a tool_exception.
+            return {"error": "fetch_failed",
+                    "detail": f"{url} did not answer ({exc}). Try once more, or use another source."}
+
+        # Only a 200 is a page. Before this check a 403 body -- or a bot-challenge
+        # interstitial titled "Just a moment..." -- was converted and registered as a
+        # citable document, so the agent could cite a refusal as evidence.
+        if 300 <= resp.status_code < 400:
+            location = resp.headers.get("location", "")
+            return {"error": "redirected", "status": resp.status_code, "location": location,
+                    "detail": "Redirects are not followed. Fetch the location URL instead, if it is the same site."}
+        if resp.status_code in (404, 410):
+            # Not a refusal: there is no such page. In a live run the agent guessed a
+            # foundation's URL, was told "funders refuse automated clients", and tried
+            # the same 404 three times. Say what actually happened.
+            return {"error": "not_found", "status": resp.status_code,
+                    "detail": (f"There is no page at {url}. Do not guess addresses: fetch only a URL given to you "
+                               "by list_state_funders, a catalogue entry, a search result or a page you fetched.")}
+        if resp.status_code != 200:
+            return {"error": "http_error", "status": resp.status_code,
+                    "detail": (f"{url} answered HTTP {resp.status_code}. Many funders refuse automated clients; "
+                               "do not retry. The report lists it for a person to check, so you need not mention it.")}
 
         content_type = (resp.headers.get("content-type") or "").lower()
         raw = resp.text or ""

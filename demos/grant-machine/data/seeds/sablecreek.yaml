@@ -15,6 +15,12 @@ institution:
   short_name: "Sablecreek System"
   type: "Public university system office, four campuses"
   service_area: "Northern plains, four campuses (fictional)"
+  # A real state, so Find Funding can look at state agencies and foundations as well as
+  # the federal catalogue. Named by hand in the documents below (2026-11-23), which
+  # scripts/validate_vault.py checks; see DATA_SOURCES.md for why seed_sha256 was kept.
+  # NSF EPSCoR E-CORE is open only to EPSCoR jurisdictions; North Dakota is one.
+  state: "North Dakota"
+  state_named_in: ["ssus-system-profile-2026", "ssus-research-strategy-2026-2031"]
   campuses: 4
   system_enrollment: 47500
   annual_research_expenditure_usd: 96000000

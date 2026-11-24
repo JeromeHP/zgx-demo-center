@@ -6,10 +6,11 @@ date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
 seed_sha256: 3280cd85a3e7ef5cf2d1f04d1d7ddb3452efaa56671bd206123038a5da26ef05
+revised: '2026-11-23: New Mexico named in the location sentence by hand; not regenerated, so seed_sha256 is the seed that generated the rest'
 ---
 ## Institutional Profile and Strategic Context
 
-Tierra Sandoval University operates as a public regional comprehensive university within the Inland Southwest, serving a distinct rural inland region characterized by unique geographic and socioeconomic challenges. Designated as a Hispanic-Serving Institution (HSI), Tierra Sandoval holds eligibility status confirmed for the current cycle, reflecting its deep commitment to expanding access to higher education for underrepresented student populations. As of 2026, the institution maintains a total enrollment of 9,420 students, demonstrating its role as a critical educational anchor for the region.
+Tierra Sandoval University operates as a public regional comprehensive university in New Mexico, within the Inland Southwest, serving a distinct rural inland region characterized by unique geographic and socioeconomic challenges. Designated as a Hispanic-Serving Institution (HSI), Tierra Sandoval holds eligibility status confirmed for the current cycle, reflecting its deep commitment to expanding access to higher education for underrepresented student populations. As of 2026, the institution maintains a total enrollment of 9,420 students, demonstrating its role as a critical educational anchor for the region.
 
 The demographic composition of Tierra Sandoval underscores its mission to serve diverse and economically disadvantaged communities. Sixty-three percent (63%) of the student body identifies as first-generation college students, while 58% are recipients of Pell Grants, indicating a strong alignment with the needs of low-income families. Hispanic students constitute 26.4% of the total enrollment, reinforcing the university’s HSI designation and its focus on inclusive academic environments. This demographic profile informs the strategic priorities of the administration, particularly in areas of student retention, transfer articulation, and workforce development.
 

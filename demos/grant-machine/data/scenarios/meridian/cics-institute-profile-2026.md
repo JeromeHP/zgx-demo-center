@@ -6,10 +6,11 @@ date: '2026-09-19'
 synthetic: true
 generator: generate_vault.py
 seed_sha256: d5b4f85238dac1da60dc622b8c635eb15391fbd2730e764b492672937109e120
+revised: '2026-11-23: Maryland named in the location sentence by hand; not regenerated, so seed_sha256 is the seed that generated the rest'
 ---
 ## Institutional Overview and Administrative Structure
 
-The Calderwick Institute for Coastal Systems (CICS) operates as a specialized research institute within Alderbrook State University, a public doctoral institution. Established to address complex challenges in coastal science, CICS serves the Mid-Atlantic estuarine and nearshore systems, focusing on the intersection of physical oceanography, sediment transport mechanics, and ecological resilience. The institute is governed by a clear administrative hierarchy designed to support rigorous scientific inquiry while maintaining strict fiscal compliance with federal funding standards.
+The Calderwick Institute for Coastal Systems (CICS) operates as a specialized research institute within Alderbrook State University, a public doctoral institution. Established to address complex challenges in coastal science, CICS serves the estuarine and nearshore systems of Maryland and the wider Mid-Atlantic, focusing on the intersection of physical oceanography, sediment transport mechanics, and ecological resilience. The institute is governed by a clear administrative hierarchy designed to support rigorous scientific inquiry while maintaining strict fiscal compliance with federal funding standards.
 
 Dr. Halvard Mensing serves as the Director of CICS, providing overarching strategic leadership for the institute’s research portfolio. Day-to-day operational management and grant administration are overseen by Beatrix Okonjo-Hale, who holds the title of Director of Research Administration. Ms. Okonjo-Hale ensures that all institutional expenditures align with Alderbrook State University’s indirect cost recovery policies and fringe benefit agreements. The institute currently operates under a negotiated indirect cost rate of 54.5% applied to Modified Total Direct Costs (MTDC), with a fringe benefit rate agreement of 31.5%, as documented in the FY2026 institutional rate agreement (cics-rate-agreement-fy2026).
 

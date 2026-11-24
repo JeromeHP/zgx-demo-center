@@ -72,7 +72,11 @@ budget:
 egress:
   enabled: true
   vocabulary_dir: "data/vocabulary"
-  max_requests_per_run: 40      # per run; a runaway agent cannot hammer the network
+  # Per run; a runaway agent cannot hammer the network. Was 40, which was ample while Find
+  # Funding only searched the federal catalogue (7-17 requests a run). With state and
+  # foundation pages as well, a live Sablecreek run used all 40 and had its last catalogue
+  # search refused (2026-11-23).
+  max_requests_per_run: 60
   timeout_s: 30.0
   max_response_bytes: 5000000
   max_term_words: 6             # longer phrases read as lifted text, not field names

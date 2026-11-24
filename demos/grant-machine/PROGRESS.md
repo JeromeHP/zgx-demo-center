@@ -1759,3 +1759,201 @@ Seed *facts* leak too, which `must_not_contain` now guards per document:
 - Full-scope and Grade runs of the four rebuilt scenarios.
 - Harrow Creek still has the original four issues by design: it is the baseline the saved
   replays are built on.
+
+## Phase 26 — every institution in a real state, and funders beyond the federal catalogue (2026-11-23)
+
+Find Funding found only federal money, and four things kept it that way: the institutions
+lived in regions ("Mid-South", "northern plains") rather than states; `propose_opportunity`
+accepts only an id grants.gov returned, so a state programme could not be recommended however
+good; the prompt said "federal" and never mentioned `search_web` (no past discover run had
+called the local SearXNG); and the vocabulary had no deliberate place names.
+
+### The states
+
+Harrow Creek → Tennessee, Ashgrove → Pennsylvania, Vantcross → Michigan, Calderwick →
+Maryland, Sablecreek → North Dakota (EPSCoR, which its E-CORE call requires), Tierra Sandoval →
+New Mexico. Each matches the region its documents already used, so two documents per
+institution needed one sentence each, by hand, with a front-matter `revised` line; the rest of
+the text is untouched and `seed_sha256` still names the seed that generated it (see
+DATA_SOURCES.md). Seeds declare `institution.state` and `state_named_in`;
+`validate_vault.py` now fails a vault whose listed documents stop naming the state, or a seed
+with no state at all.
+
+### What may leave
+
+About forty state names were *already* allowed, by accident — NIH RePORTER indexes projects by
+place. `field_terms.txt` now lists all 56 deliberately, plus a dozen generic non-federal funder
+terms (`community foundation`, `philanthropy`, `state agency`...). Postal codes, counties and
+cities stay refused: a state reveals the state and nothing finer.
+
+### Where to look, and what may be proposed
+
+- `data/state_funding/sources.yaml`: 4–6 funders' own pages per demo state, no aggregators,
+  found through the local SearXNG. `list_state_funders` reads it locally; nothing leaves.
+- `scripts/verify_state_sources.py` checks each page **with the request the agent makes**
+  (httpx, no redirects, same headers, same conversion). That mattered: michigan.gov answers
+  403 Access Denied to every automated client, MEDC, TEDCO and the Council of Michigan
+  Foundations serve a JavaScript bot challenge, the Chesapeake Bay Trust and the Michigan
+  Health Endowment Fund return 403, and tn.gov reset connections and then 403'd under repeated
+  checks. Those are listed `fetchable: false`: the agent may name them for a person to check
+  and cannot propose them. Changing the client identity to get past the blocks was considered
+  and rejected — this demo does not work around a site's bot protection.
+- `propose_web_opportunity` is the catalogue gate for a source with no catalogue id: the page
+  must have been fetched this run, the programme's title must be on it, any deadline or amount
+  must be on it, and the URL recorded is the page's own.
+- `draft_profile(state=...)` records the state only if the institution's own documents name it
+  (fetched `web-*` pages excluded). With a state known, `finish` is refused until the run has
+  looked past the federal catalogue once — the attempt, not a result.
+- The typed profile form gained a State field, so an uploaded institution gets the same search.
+
+### Three bugs the state pages found
+
+1. **Every ASP.NET / SharePoint page fetched as "!".** `html_to_markdown` stripped `<form>`,
+   and WebForms wraps the whole body in one. Maryland DNR's funding list and MHEC's grants
+   page were empty to the agent. Now only form *controls* are stripped.
+2. **A refusal was a citable document.** `WebResearch.fetch` never checked the status, so a 403
+   body or a "Just a moment..." challenge page was converted and registered with a `doc_id`.
+   Only a 200 is a page now; a redirect reports its location.
+3. **A dropped connection surfaced as `tool_exception`.** The guard re-raised httpx's error and
+   `web.py` cannot import httpx (the portability audit, rightly). The guard now raises its own
+   `EgressTransportError`, and every discovery caller reports it plainly.
+
+Also fixed in passing: the funding report's "N catalogue searches" counted `search_vault`
+calls. It now counts federal searches and state/private looks separately.
+
+### Live runs (qwen3.6:35b on this box, Find Funding, quick)
+
+**Sablecreek, first run (`9dea6b2ad523`): `incomplete`.** It did the job: North Dakota taken
+from the documents, `list_state_funders`, `search_web`, three state programmes accepted. Then it
+ran out of its 60 steps still recommending, with no summary. Two causes, both fixed:
+
+- *The model is never told its step budget*, and discovery has no natural last step. A discovery
+  run is now told, five steps from the end, to stop searching and call `finish`. Draft and Grade
+  are unchanged: their finish gate enforces a fixed checklist.
+- *It guessed URLs.* `ndcf.net/grants/research-grants` does not exist; the 404 came back as
+  "funders refuse automated clients", and it tried the same URL three times. A 404/410 is now
+  `not_found` ("do not guess addresses"), and the prompt says to fetch only URLs it was given.
+
+Its profile also failed citation checks four times ("$96 million" against "$96,000,000"); that
+is the existing checker's strictness, not the state, and is not changed here.
+
+**Sablecreek, second run (`dcb9e7c6a563`): `completed`, 54 steps.** 13 recommendations: 7
+federal (E-CORE, GRANTED, two AFRI, ...), 6 state or private — Autonomous Agriculture Grant
+Program, APUC Basic and Applied Research, three ND EPSCoR programmes, and the BCBSND Caring
+Foundation's Health Innovation Grants (found by `search_web`, not in the list). The page gate
+earned its place: it refused two titles and four deadlines that were not on the page (one was
+"October 1; January 1", two quarterly dates merged), and each accepted deadline — Jan 29 2027,
+Dec 18 2026, May 31 2027 — is the page's own text. The foundation's 501(c)(3)-only rule came
+back as a concern, as the prompt asks. Its summary says the ND Industrial Commission page
+"could not be read"; it was fetched (200, 1,589 chars of text) — the model's wording, not a
+fetch failure.
+
+It also used all 40 egress requests and had a final catalogue search refused, so
+`egress.max_requests_per_run` is now 60 (federal-only runs used 7–17).
+
+**Harrow Creek, first run (`13480bbe18ee`): `completed`, 32 steps**, Tennessee from the
+documents, eight non-federal looks. It followed dra.gov's own links down to the Delta Workforce
+Grant Program and WORC, and named what it could not read (CFMT, LaunchTN and the Community
+Foundation of Greater Memphis answered 403 — CFGM had passed verification twice that afternoon;
+tn.gov reset the connection). But both state-side deadlines had passed (May 15 and July 23,
+2026), and the summary said "begin Delta Workforce application drafting immediately". Two
+reasons, both fixed:
+
+- *Find Funding was told the wrong date.* Its prompt took `today` from the scenario's
+  `demo_context` — Harrow Creek's Draft storyline date, 2026-09-16 — while it searches the live
+  web. Discovery now uses the real date; Draft keeps the story's.
+- *The web path had no "posted" filter.* grants.gov returns only posted and forecasted
+  opportunities; a funder's page often still shows last cycle's deadline. A deadline that has
+  passed is still accepted (most of these run every year), but it gets a concern the model
+  cannot drop, `deadline_passed: true`, "deadline passed (…)" in the report and packet, and a
+  note telling the model to say so and not to tell anyone to apply against it.
+
+**Harrow Creek, re-run with the date fix (`56929a779bcf`): `completed`, 47 steps.** NSF ATE and
+ITYC from the catalogue, Tennessee's GIVE Grants (TBR/THEC) from the state list, and WORC —
+now carrying "the deadline on the page (July 23, 2026) has passed". The summary puts WORC and
+the Delta Workforce Grant under "Expired/Deferred — monitor for future rounds" and lists CFGM,
+THEC and the Community Foundation of West Tennessee for manual follow-up. It fetched CFGM's 403
+twice despite "do not retry"; the repeat guard only catches consecutive identical calls.
+
+### Verification
+
+- 406 tests pass (`tests/test_state_funders.py` is new: vocabulary, directory rules, the state
+  and page gates, the finish gate, refusals-are-not-pages, ASP.NET forms, passed deadlines,
+  persistence and the packet; two orchestrator tests for the wrap-up notice).
+- `validate_vault.py` passes for all six vaults, and fails a seed whose state its documents do
+  not name, a region given as a state, and a seed with no state.
+- `verify_state_sources.py`: every `fetchable` source answered 200 with readable text.
+- `audit_portability.sh` still reports one failure, and it predates this work: the
+  `startsWith("https://")` check in `web/app.js` matches its external-URL pattern (line 653 at
+  HEAD). No new URL was added to `web/` or outside `app/discovery/`.
+
+### Not done
+
+- Michigan's list is the thinnest readable one (three sources), because michigan.gov and MEDC
+  refuse automated clients. New Mexico's has nothing aimed at higher education that could be
+  read (the NM Higher Education Department page available was about Workforce Pell approval).
+- The funding report's new Source column has not been looked at in a browser; Playwright is not
+  installed in the `zgx` env. The wiring tests and a syntax check pass.
+- Funder sites block intermittently (CFGM passed verification and 403'd the agent an hour
+  later). Re-run `scripts/verify_state_sources.py` before a show.
+
+### The other four institutions (2026-11-24)
+
+One Find Funding (quick) run each, back to back. All four `completed`, well inside the budgets
+(32–46 of 60 steps, 21–36 of 60 requests), each with the state taken from its own documents
+and no search term refused.
+
+| Run | State | Federal | State / private | Could not read |
+|---|---|---|---|---|
+| Ashgrove `4e2cb02eb557`, 46 steps | Pennsylvania | 3 (NIH single-site trials R61/R33, NLM clinical informatics R01, CTSA) | PA Dept of Health CURE formula grants (high, "pending NIH funding status"), DCED Clinical Trial & Research Network (medium, "not currently open") | Highmark Foundation (no text without JavaScript), PA Health Foundation (403) |
+| Vantcross `79144c554012`, 32 | Michigan | 6 | MTRAC AgBio and Life Sciences hubs, BCBSM Foundation Investigator Initiated Research and Physician Investigator awards | — beyond the list's own blocked entries |
+| Calderwick `be10fb7babd0`, 33 | Maryland | 3 | Maryland Sea Grant Program Development Awards (high), DNR Grants Gateway (medium) | — |
+| Tierra Sandoval `b5909c3edd0b`, 32 | New Mexico | 5 | Albuquerque Community Foundation Workforce Development Grants (low: "geographic mismatch") | EDA Build to Scale (403) |
+
+The page gate refused five titles that were not on the page — "CURE Formula Grants", two MTRAC
+names, two on Tierra Sandoval's — and each time the agent switched to the page's own wording
+or dropped the recommendation.
+
+Two patterns across all seven live runs (both fixed below):
+
+- **The first `finish` always fails.** Every run's first summary exceeded the schema's
+  1,500-character limit, costing a step and a forced rewrite. Summaries now cover federal,
+  state and unreadable funders, so the limit bites every time.
+- **The summary is the one unchecked output.** Tierra Sandoval's says "several funders on the NM
+  list were flagged as unreadable"; New Mexico has none. Sablecreek's said the ND Industrial
+  Commission page could not be read; it was fetched. Every recommendation is gated, but the
+  prose around them is not.
+
+### Both fixed: no refused-for-length finish, and a summary held to the run's record (2026-11-24)
+
+- **Length.** `finish` has no schema `maxLength`; the 1,500-character target is in the tool's
+  description and the prompt, and a summary past 6,000 characters (the longest seen was 4,207) is
+  cut at a paragraph break and the report says so. Nothing is refused for length, in any mode.
+- **What could not be read** is the harness's record (`RunState.unreadable_sources`): HTTP
+  refusals, dead connections, JavaScript-only pages and the list's `fetchable: false` funders —
+  not a guessed 404, and not a page that answered on retry. The report and packet list it under
+  "Could not be read from this device — a person should check these". The model is no longer asked.
+- **Summary check.** Every opportunity number, dollar amount (any notation: "$96 million" ≡
+  "$96,000,000", "$150K" ≡ "$150,000", within 1%) and full date in the summary must appear in what
+  the run retrieved. It is refused once with each item named; a second failure, or one on the last
+  step, is accepted with the items shown as unsupported. It proves a figure came from somewhere the
+  run looked, not that the sentence uses it rightly ("NIH offers $412 million" passes, because
+  Vantcross spends $412 million).
+- **Sentences about unreadable sources are removed, not refused.** A first version refused them;
+  in a live batch three of four summaries were sent back (one rewrite landed on step 59 of 60) and
+  Harrow Creek's rewrite did it again and was flagged. Now they are cut — bullets whole,
+  paragraphs sentence by sentence, a "check these manually" follow-on with them, an emptied heading
+  dropped — and the report says how many. Checked against all 22 real summaries from the live
+  runs: none left with such a statement, none cut by more than half.
+
+Calibration before going live: replayed against the real summaries and records, the figure check
+raised one false positive ("LOI Jan 1-31" read as an identifier; day ranges are now excluded) and
+caught an injected solicitation number, amount and date.
+
+**Final live batch, all six (`8129858c84b8` `83cefe1e0554` `8d22ab2b880d` `ee8f5713efaf`
+`6104154068e1` `d71c163b1e6c`): six `completed`.** No summary refused for length or figures, none
+flagged; Calderwick had three statements removed. The only `finish` refusals (three runs) were the
+existing gate that a redrafted profile be re-verified — one step each. Calderwick used 57 of 60
+steps: the wrap-up notice fired at 56 and it finished at 57.
+
+421 tests pass.

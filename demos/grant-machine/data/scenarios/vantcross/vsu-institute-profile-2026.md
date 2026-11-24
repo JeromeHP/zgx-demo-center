@@ -6,10 +6,11 @@ date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
 seed_sha256: ad886da90abec79d7862788a5c5edb5761ebf1eeda70a2b7466bd1bee1c11887
+revised: '2026-11-23: Michigan named in the location sentence by hand; not regenerated, so seed_sha256 is the seed that generated the rest'
 ---
 ## Institutional Overview and Research Capacity
 
-Vantcross State University is a public R1 doctoral university with very high research activity, serving the Upper Midwest region. The institution comprises eleven colleges dedicated to advancing knowledge through rigorous academic inquiry and practical application. As a comprehensive research enterprise, Vantcross supports a robust ecosystem for discovery, innovation, and training. The university employs 1,840 research staff members who operate alongside 6,200 graduate students, creating a dense environment for interdisciplinary collaboration.
+Vantcross State University is a public R1 doctoral university with very high research activity, serving Michigan and the Upper Midwest region. The institution comprises eleven colleges dedicated to advancing knowledge through rigorous academic inquiry and practical application. As a comprehensive research enterprise, Vantcross supports a robust ecosystem for discovery, innovation, and training. The university employs 1,840 research staff members who operate alongside 6,200 graduate students, creating a dense environment for interdisciplinary collaboration.
 
 Annual research expenditure at Vantcross stands at $412,000,000. This funding supports a wide array of investigations across the natural sciences, engineering, humanities, and social sciences. The university’s commitment to research infrastructure ensures that faculty and students have access to state-of-the-art resources necessary for cutting-edge discovery.
 

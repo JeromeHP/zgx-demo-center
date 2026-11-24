@@ -397,3 +397,85 @@ mentoring
 outreach
 public engagement
 citizen science
+
+# -- U.S. states, D.C. and territories -----------------------------------------
+# So Find Funding can search state agencies and the foundations that fund within a
+# state. A state is public geography, and naming it reveals the state and nothing
+# finer. Full names only: postal abbreviations would put two-letter tokens into the
+# payload scan's token set, and counties, cities and partner names stay refused.
+# (About forty of these were already allowed by accident, as NIH RePORTER indexing
+# terms. Listing every one here makes the coverage complete and deliberate.)
+alabama
+alaska
+arizona
+arkansas
+california
+colorado
+connecticut
+delaware
+florida
+georgia
+hawaii
+idaho
+illinois
+indiana
+iowa
+kansas
+kentucky
+louisiana
+maine
+maryland
+massachusetts
+michigan
+minnesota
+mississippi
+missouri
+montana
+nebraska
+nevada
+new hampshire
+new jersey
+new mexico
+new york
+north carolina
+north dakota
+ohio
+oklahoma
+oregon
+pennsylvania
+rhode island
+south carolina
+south dakota
+tennessee
+texas
+utah
+vermont
+virginia
+washington
+west virginia
+wisconsin
+wyoming
+district of columbia
+puerto rico
+guam
+us virgin islands
+virgin islands
+american samoa
+northern mariana islands
+
+# -- non-federal funding sources -----------------------------------------------
+# Generic names for the kinds of funder that are not in the federal catalogue.
+state agency
+state funding
+state government
+higher education commission
+board of regents
+workforce board
+foundation
+private foundation
+community foundation
+family foundation
+corporate foundation
+health foundation
+philanthropy
+corporate giving

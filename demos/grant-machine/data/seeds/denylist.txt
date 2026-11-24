@@ -12,3 +12,9 @@ Northwest Mississippi Community College
 East Mississippi Community College
 Itawamba Community College
 Holmes Community College
+# Harrow Creek was placed in West Tennessee on 2026-11-23. Searches for its fictional
+# name with the state found no collision; these are the real West Tennessee community
+# colleges, guarded the same way as the Mississippi ones above.
+Southwest Tennessee Community College
+Jackson State Community College
+Dyersburg State Community College

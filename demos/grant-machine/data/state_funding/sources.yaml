@@ -1,0 +1,240 @@
+# Where to look for non-federal funding, by state.
+#
+# A starting point for Find Funding's `list_state_funders` tool, for the states the
+# shipped institutions are in. It is not a catalogue of open opportunities: each entry
+# is a funder's own page describing what it funds, and the agent still has to fetch
+# the page (`fetch_url`) and find a real programme on it before it can recommend
+# anything (`propose_web_opportunity` refuses a title that is not on a page it read).
+# An uploaded institution in a state not listed here falls back to `search_web`.
+#
+# Rules for an entry, checked by tests/test_state_sources.py:
+#   - The funder's own site. Never an aggregator (grantwatch, instrumentl,
+#     thegrantportal, grantsoffice...): their listings go stale and the agent must
+#     cite the funder, not a reseller's summary of it.
+#   - HTTPS, no query string, and no redirect -- the egress guard does not follow
+#     redirects, so a URL that 301s reaches the agent as an empty page.
+#   - `funds` and `applicants` say what the page itself says, not what we hope.
+#
+# `fetchable: false` marks a real, relevant funder whose site refuses an ordinary
+# automated client (HTTP 403 or a JavaScript bot challenge) as of `verified`. The
+# agent is told it may NAME these for a person to check but cannot recommend them --
+# it cannot read the page, so it has nothing to cite. Working around a site's bot
+# protection is not something this demo does.
+#
+# Re-check every URL with `python scripts/verify_state_sources.py`, which makes the
+# same request the agent makes and rewrites `verified`.
+
+kinds:
+  state_agency: "State government agency"
+  state_program: "State-funded programme run outside an agency (EPSCoR office, technology partnership)"
+  regional: "Federal-state regional partnership"
+  foundation: "Private foundation"
+  community_foundation: "Community foundation"
+  corporate: "Corporate or insurer foundation"
+
+verified: "2026-11-23"
+
+states:
+  Tennessee:
+    - funder: "Tennessee Board of Regents"
+      program: "GIVE Grants (Governor's Investment in Vocational Education)"
+      kind: state_agency
+      url: "https://www.tbr.edu/taxonomy/term/879"
+      funds: "Regional partnerships led by community and technical colleges that expand career and technical education; awarded with the Tennessee Higher Education Commission."
+      applicants: "Tennessee community colleges and colleges of applied technology, with regional partners."
+    - funder: "Delta Regional Authority"
+      program: "Programs (critical and human infrastructure)"
+      kind: regional
+      url: "https://dra.gov/programs/"
+      funds: "Federal-state investment in critical and human infrastructure in economically distressed communities of the lower Mississippi River Delta, which includes West Tennessee; administered in Tennessee with TNECD."
+      applicants: "Applicants serving DRA-designated counties; check county eligibility and each programme's applicant types."
+    - funder: "Community Foundation of Greater Memphis"
+      program: "Grants & Scholarships"
+      kind: community_foundation
+      url: "https://cfgm.org/grants-scholarships/"
+      funds: "Nonprofit grants in specific categories, each with its own criteria and deadlines, plus student scholarships."
+      applicants: "501(c)(3) organisations in West Tennessee, eastern Arkansas and northern Mississippi -- a public college would usually apply through its foundation."
+    - funder: "Community Foundation of West Tennessee"
+      program: "Community Impact Grants"
+      kind: community_foundation
+      url: "https://www.cfwtn.org/news/tag/Grants"
+      funds: "Annual Community Impact Grants to local organisations in West Tennessee."
+      applicants: "Nonprofit organisations serving West Tennessee; contact the foundation for eligibility and the next cycle."
+    - funder: "Tennessee Higher Education Commission"
+      program: "Workforce and Economic Development"
+      kind: state_agency
+      url: "https://www.tn.gov/thec/for-institutions/workforce-and-economic-development.html"
+      funds: "State higher-education workforce initiatives, including the GIVE grant programme."
+      applicants: "Tennessee public institutions of higher education."
+      fetchable: false
+      note: "tn.gov reset connections, then answered HTTP 403, under repeated requests during verification, so tn.gov pages are not offered for reading; the TBR GIVE page above covers the same programme."
+
+  Pennsylvania:
+    - funder: "Pennsylvania Department of Health"
+      program: "CURE health research grants (formula and nonformula)"
+      kind: state_agency
+      url: "https://www.pa.gov/agencies/health/research/research/cure/grants"
+      funds: "Health research from tobacco settlement funds. Formula grants go non-competitively to institutions that receive NIH or NCI funding; nonformula grants are competitive."
+      applicants: "Pennsylvania research institutions; formula eligibility depends on NIH/NCI funding received."
+    - funder: "Pennsylvania Department of Community and Economic Development"
+      program: "Clinical Trial & Research Network Program"
+      kind: state_agency
+      url: "https://dced.pa.gov/programs/clinical-trial-research-network-program/"
+      funds: "Planning grants for clinical trial and research networks that share data, standardise procedures and coordinate patient recruitment across institutions in Pennsylvania."
+      applicants: "Organisations forming a clinical trial and research network in Pennsylvania; see the programme guidelines."
+    - funder: "Ben Franklin Technology Partners of Central & Northern PA"
+      program: "Funding"
+      kind: state_program
+      url: "https://cnp.benfranklin.org/funding/"
+      funds: "Investment and funding for technology commercialisation, start-ups and innovative small manufacturers."
+      applicants: "Primarily early-stage technology companies and small manufacturers; universities usually participate as partners."
+      fetchable: false
+      note: "Answered 200 and then HTTP 403 within minutes during verification -- intermittent blocking of automated clients."
+    - funder: "Pennsylvania Office of Rural Health"
+      program: "Funding Opportunities"
+      kind: state_program
+      url: "https://www.porh.psu.edu/funding-opportunities/"
+      funds: "A curated list of federal, state and private funding for rural health in Pennsylvania."
+      applicants: "Varies by funder listed; the page links out to each one."
+
+  Michigan:
+    - funder: "Michigan Economic Development Corporation (via the MSU Innovation Center)"
+      program: "Michigan Translational Research and Commercialization (MTRAC)"
+      kind: state_program
+      url: "https://innovationcenter.msu.edu/tech-transfer-commercialization/translational-funding-initiatives/mtrac/"
+      funds: "Translational research that moves technology from Michigan institutions toward licensing or start-ups; co-funded by MEDC through the Michigan Strategic Fund and run through regional hubs."
+      applicants: "Researchers at Michigan institutions of higher learning, through the hub that covers their field."
+    - funder: "Blue Cross Blue Shield of Michigan Foundation"
+      program: "Grants and Awards"
+      kind: corporate
+      url: "https://www.bcbsm.com/foundation/grants/"
+      funds: "Health care research and community health projects that improve access to high-quality, high-value care for Michiganders."
+      applicants: "Varies by programme; community health matching grants require a nonprofit community partner as the main applicant and a matching funder."
+    - funder: "The Kresge Foundation"
+      program: "Programs & Practices"
+      kind: foundation
+      url: "https://kresge.org/"
+      funds: "National programmes in cities, health, environment, education and arts; headquartered in Michigan."
+      applicants: "Nonprofit organisations; check each programme's priorities and whether it accepts unsolicited proposals."
+    - funder: "Michigan Health Endowment Fund"
+      program: "Grantmaking"
+      kind: foundation
+      url: "https://mihealthfund.org/grantmaking"
+      funds: "Statewide grants to improve the health of Michigan residents."
+      applicants: "Michigan organisations; see the fund's current initiatives."
+      fetchable: false
+      note: "Returned HTTP 403 to an automated client, and later a near-empty page, during verification."
+    - funder: "Michigan Economic Development Corporation"
+      program: "University Programs"
+      kind: state_agency
+      url: "https://www.michiganbusiness.org/services/entrepreneurial-opportunity/university-programs/"
+      funds: "MEDC programmes for Michigan universities, including MTRAC."
+      applicants: "Michigan universities."
+      fetchable: false
+      note: "Served a JavaScript bot challenge during verification. michigan.gov agency pages also returned 403 Access Denied."
+
+  Maryland:
+    - funder: "Maryland Department of Natural Resources"
+      program: "Watershed & Climate Services funding (Grants Gateway)"
+      kind: state_agency
+      url: "https://dnr.maryland.gov/ccs/pages/funding/fundingopp.aspx"
+      funds: "Funding to restore local waterways, increase resilience to climate impacts and build environmental capacity in Maryland communities."
+      applicants: "Maryland communities and organisations; programme eligibility varies."
+    - funder: "Maryland Sea Grant"
+      program: "Funding Opportunities"
+      kind: state_program
+      url: "https://www.mdsg.umd.edu/funding-opportunities"
+      funds: "Competitive research funding for principal investigators on Maryland coastal and Chesapeake Bay priorities, plus graduate fellowships."
+      applicants: "Principal investigators at Maryland academic and research institutions; see each RFP."
+    - funder: "Maryland Higher Education Commission"
+      program: "Institutional and Organizational Funding Opportunities"
+      kind: state_agency
+      url: "https://mhec.maryland.gov/institutions_training/pages/grants/index.aspx"
+      funds: "State and federal funding opportunities that support Maryland's postsecondary education plan."
+      applicants: "Public and private Maryland institutions of higher education, nonprofits and other eligible entities."
+    - funder: "Chesapeake Bay Trust"
+      program: "Grants and Opportunities"
+      kind: foundation
+      url: "https://cbtrust.org/grants/"
+      funds: "Restoration, outreach and resilience grants in the Chesapeake Bay watershed."
+      applicants: "Nonprofits, local governments and others in Maryland and the watershed."
+      fetchable: false
+      note: "Returned HTTP 403 to an automated client during verification."
+    - funder: "TEDCO"
+      program: "Maryland Innovation Initiative"
+      kind: state_program
+      url: "https://www.tedcomd.com/mii"
+      funds: "Commercialisation funding for technologies from Maryland research universities."
+      applicants: "Researchers at participating Maryland universities."
+      fetchable: false
+      note: "Served a JavaScript bot challenge during verification."
+
+  North Dakota:
+    - funder: "North Dakota Department of Commerce"
+      program: "Grant Programs"
+      kind: state_agency
+      url: "https://www.commerce.nd.gov/services-assistance/grant-programs"
+      funds: "Workforce, economic development, community and energy grants, each with its own appropriation, e.g. the Technical Skills Training grant."
+      applicants: "Varies by programme: training providers, employers, communities."
+    - funder: "North Dakota Department of Commerce"
+      program: "Autonomous Agriculture Grant Program"
+      kind: state_agency
+      url: "https://www.commerce.nd.gov/economic-development-finance/autonomous-systems/autonomous-agriculture-grant-program"
+      funds: "Projects that advance autonomous farming technologies and North Dakota's ag-tech capacity."
+      applicants: "See the programme page; past awardees were ag-tech companies and organisations."
+    - funder: "North Dakota Department of Agriculture"
+      program: "Agricultural Products Utilization Commission (APUC)"
+      kind: state_agency
+      url: "https://www.ndda.nd.gov/divisions/business-marketing-information/ag-products-utilization-commission-apuc"
+      funds: "Quarterly grants for new and expanded uses of North Dakota agricultural products, including basic and applied research and prototype development."
+      applicants: "Qualifying applicants are invited to present proposals each quarter; see the deadlines on the page."
+    - funder: "North Dakota Industrial Commission"
+      program: "Research & Grant Programs"
+      kind: state_agency
+      url: "https://www.ndic.nd.gov/research-grant-programs"
+      funds: "State/industry energy research: Clean Sustainable Energy Authority, Lignite Research, Oil and Gas Research, Renewable Energy."
+      applicants: "Researchers and industry partners; each programme has its own rules."
+    - funder: "ND EPSCoR"
+      program: "Funding opportunities"
+      kind: state_program
+      url: "https://ndepscor.ndus.edu/funding-opportunities"
+      funds: "State EPSCoR internal programmes, e.g. NSF proposal resubmission support and STEM outreach."
+      applicants: "Faculty at North Dakota institutions; see each programme."
+    - funder: "North Dakota Community Foundation"
+      program: "Grant Programs & How to Apply"
+      kind: community_foundation
+      url: "https://www.ndcf.net/receive/grant-programs-how-to-apply.html"
+      funds: "Statewide Greatest Needs grants of up to $5,000 a year, plus local community endowment funds."
+      applicants: "Nonprofit organisations and government agencies in North Dakota."
+
+  New Mexico:
+    - funder: "New Mexico Economic Development Department"
+      program: "Grants"
+      kind: state_agency
+      url: "https://edd.newmexico.gov/grants/"
+      funds: "State economic development grants, including through the Technology and Innovation Office."
+      applicants: "Mostly businesses and communities; check each programme."
+    - funder: "New Mexico EPSCoR"
+      program: "Funding"
+      kind: state_program
+      url: "https://www.nmepscor.org/epscor-in-nm/funding"
+      funds: "Lists New Mexico's active and past NSF EPSCoR awards and the state EPSCoR office's programmes."
+      applicants: "New Mexico research institutions."
+    - funder: "Con Alma Health Foundation"
+      program: "Annual Grants"
+      kind: foundation
+      url: "https://www.conalma.org/annual-grants"
+      funds: "Statewide grants that improve health and advance health equity across New Mexico."
+      applicants: "501(c)(3) organisations or fiscal sponsors; work must benefit people living in New Mexico."
+    - funder: "Thornburg Foundation"
+      program: "K-12 Education"
+      kind: foundation
+      url: "https://www.thornburgfoundation.org/initiatives/k-12-education"
+      funds: "Education initiatives for New Mexico students."
+      applicants: "See the foundation's initiative priorities."
+    - funder: "Albuquerque Community Foundation"
+      program: "Grant Opportunities"
+      kind: community_foundation
+      url: "https://abqcf.org/grants/"
+      funds: "An annual grant cycle and other programmes for organisations serving the Greater Albuquerque area."
+      applicants: "Organisations serving Bernalillo, Sandoval, Torrance and Valencia counties; budget limits apply in some fields."

@@ -6,10 +6,11 @@ date: '2026-09-21'
 synthetic: true
 generator: generate_vault.py
 seed_sha256: 7d9981293c97085141c474296487cb2841330da8fd0e74742d170279455a55c2
+revised: '2026-11-23: North Dakota named in the location sentence by hand; not regenerated, so seed_sha256 is the seed that generated the rest'
 ---
 ## Executive Summary and Strategic Context
 
-The Sablecreek State University System (Sablecreek System), under the leadership of Chancellor Dr. Ingrid Velásquez-Moor, is positioned to leverage its unique geographic footprint across the Northern plains to address critical regional challenges. With a system enrollment of 47,500 and an annual research expenditure of $96,000,000, the System possesses the scale and capacity to drive transformative research. This document outlines the System Research Strategy for 2026-2031, identifying four priority areas: precision agriculture and working lands, rural health access, energy systems, and shared research infrastructure.
+The Sablecreek State University System (Sablecreek System), under the leadership of Chancellor Dr. Ingrid Velásquez-Moor, is positioned to leverage its unique geographic footprint across North Dakota and the Northern plains to address critical regional challenges. With a system enrollment of 47,500 and an annual research expenditure of $96,000,000, the System possesses the scale and capacity to drive transformative research. This document outlines the System Research Strategy for 2026-2031, identifying four priority areas: precision agriculture and working lands, rural health access, energy systems, and shared research infrastructure.
 
 The strategy builds upon the success of prior initiatives, specifically the Statewide Research Infrastructure for Precision Agriculture (SSUS-FICT-EPSCOR-2021), funded by the NSF EPSCoR program. That award, which concluded on August 31, 2026, successfully engaged 47 faculty members across three campuses, deployed six shared instruments, and supported 22 graduate students. Building on this foundation, the System proposes a new collaborative infrastructure project to extend these capabilities to all four member campuses and deepen industry partnerships.
 

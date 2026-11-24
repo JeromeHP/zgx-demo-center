@@ -68,6 +68,11 @@ class ProposedOpportunity:
     `opportunity_id` and `number` are not free text: the finish gate checks them
     against what the catalogue actually returned this run, so the agent cannot
     recommend a grant it never found.
+
+    A non-federal opportunity (`source == "web"`) has no catalogue id. Its guarantee
+    is the page instead: `source_doc_id` is a page this run fetched, the title was
+    found on it, and `url` is that page's address rather than anything the model
+    supplied. Defaults keep older state.json files and replays loading as federal.
     """
 
     opportunity_id: str
@@ -86,6 +91,10 @@ class ProposedOpportunity:
     award_ceiling: str = ""
     cost_sharing: bool | None = None
     concerns: list[str] = field(default_factory=list)
+    source: str = "grants.gov"   # "grants.gov" | "web"
+    funder_type: str = "federal"  # federal | state | foundation | corporate | regional
+    source_doc_id: str = ""
+    deadline_passed: bool = False  # web only: the page's deadline is before today
 
 
 @dataclass
@@ -112,6 +121,24 @@ class RunState:
     # only the orchestrator maintains -- the finish gate must hold however the tool
     # is driven.
     searches_run: int = 0
+    # The institution's state, as the profile established it from the institution's
+    # own documents -- never accepted on the model's say-so (see tool_draft_profile).
+    institution_state: str = ""
+    # Looks beyond the federal catalogue: list_state_funders and search_web calls.
+    # With a state known, the finish gate requires at least one.
+    nonfederal_lookups: int = 0
+    # Every source this run tried and could not read ({url, funder, reason}), kept by the
+    # harness from what actually happened -- the model is not asked to report it, because
+    # when it was, it reported pages as unreadable that it had read.
+    unreadable_sources: list[dict[str, str]] = field(default_factory=list)
+    # The discovery summary's figures that trace to nothing this run saw, when the summary
+    # was accepted anyway (second attempt, or the last step) rather than fail the run.
+    summary_unverified: list[str] = field(default_factory=list)
+    summary_check_refusals: int = 0
+    summary_trimmed: bool = False
+    # Sentences about unreadable sources taken out of the summary (the report's list,
+    # from the run's record, replaces them).
+    summary_statements_removed: int = 0
     egress_log: list[dict[str, Any]] = field(default_factory=list)
     steps: int = 0
     status: str = "running"  # running | completed | incomplete | cancelled | error
@@ -151,6 +178,13 @@ class RunState:
             "opportunities_seen": self.opportunities_seen,
             "proposals": [asdict(p) for p in self.proposals],
             "searches_run": self.searches_run,
+            "institution_state": self.institution_state,
+            "nonfederal_lookups": self.nonfederal_lookups,
+            "unreadable_sources": self.unreadable_sources,
+            "summary_unverified": self.summary_unverified,
+            "summary_check_refusals": self.summary_check_refusals,
+            "summary_trimmed": self.summary_trimmed,
+            "summary_statements_removed": self.summary_statements_removed,
             "egress_log": self.egress_log,
             "steps": self.steps,
             "status": self.status,
@@ -190,6 +224,13 @@ class RunState:
         state.opportunities_seen = data.get("opportunities_seen") or {}
         state.proposals = [ProposedOpportunity(**p) for p in (data.get("proposals") or [])]
         state.searches_run = data.get("searches_run", 0)
+        state.institution_state = data.get("institution_state", "")
+        state.nonfederal_lookups = data.get("nonfederal_lookups", 0)
+        state.unreadable_sources = data.get("unreadable_sources") or []
+        state.summary_unverified = data.get("summary_unverified") or []
+        state.summary_check_refusals = data.get("summary_check_refusals", 0)
+        state.summary_trimmed = data.get("summary_trimmed", False)
+        state.summary_statements_removed = data.get("summary_statements_removed", 0)
         state.egress_log = data.get("egress_log") or []
         state.steps = data.get("steps", 0)
         state.status = data.get("status", "running")
