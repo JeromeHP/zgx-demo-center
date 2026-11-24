@@ -1,0 +1,358 @@
+{
+ "bench": "metro311",
+ "format": 1,
+ "at": "2026-11-24T16:49:39+00:00",
+ "box": {
+  "profile": "nvidia-cuda",
+  "device_label": "HP ZGX Nano G1n",
+  "accelerator": "NVIDIA GB10",
+  "arch": "aarch64",
+  "memory_gb": 121.6,
+  "ollama_version": "0.34.0",
+  "model": "qwen3.6:35b",
+  "requests_loaded": 2408646,
+  "store_load_s": 2.9,
+  "text_engine": "bm25",
+  "text_index_s": 2.3,
+  "container_memory": "1.718GiB",
+  "commit": "c70acf2"
+ },
+ "quick": {
+  "score": 12,
+  "of": 12,
+  "median_s": 3.9,
+  "max_s": 14.5,
+  "numbers_checked": null,
+  "numbers_untraced": null,
+  "cases": [
+   {
+    "q": "Which years had the most illegal dumping reports?",
+    "pass": true,
+    "why": "top 2025=2924",
+    "seconds": 14.5
+   },
+   {
+    "q": "How many requests did 311 receive each year from 2010 to 2025?",
+    "pass": true,
+    "why": "16/16 reference values",
+    "seconds": 3.9
+   },
+   {
+    "q": "At what hours of the day did requests come in, 2010-2018?",
+    "pass": true,
+    "why": "peak [10, 105550]",
+    "seconds": 4.2
+   },
+   {
+    "q": "What was the median number of days to close a Streets request in each year?",
+    "pass": true,
+    "why": "5/5 reference values",
+    "seconds": 3.6
+   },
+   {
+    "q": "How many snow removal requests were there by year?",
+    "pass": true,
+    "why": "10/10 reference values",
+    "seconds": 3.8
+   },
+   {
+    "q": "Which council districts had the most high weeds and grass complaints over the whole record?",
+    "pass": true,
+    "why": "top 5=25904",
+    "seconds": 4.1
+   },
+   {
+    "q": "How many requests from 2015 are still open?",
+    "pass": true,
+    "why": "says 2015's open state is not recorded",
+    "seconds": 3.2
+   },
+   {
+    "q": "Compare missed trash pickups in 2012 and 2024.",
+    "pass": true,
+    "why": "ref [8814, 7997]",
+    "seconds": 3.8
+   },
+   {
+    "q": "What were the five most common request types in 2014?",
+    "pass": true,
+    "why": "5/5 reference values",
+    "seconds": 3.6
+   },
+   {
+    "q": "What share of each year's requests had a description?",
+    "pass": true,
+    "why": "2023 share 0.524",
+    "seconds": 4.2
+   },
+   {
+    "q": "How many graffiti reports were there each year?",
+    "pass": true,
+    "why": "17/17 reference values",
+    "seconds": 3.7
+   },
+   {
+    "q": "Which ZIP codes had the most requests in 2020?",
+    "pass": true,
+    "why": "top 40211=8769",
+    "seconds": 4.3
+   }
+  ]
+ },
+ "deep": {
+  "score": 9,
+  "of": 10,
+  "median_s": 14.0,
+  "max_s": 22.6,
+  "numbers_checked": 76,
+  "numbers_untraced": 1,
+  "cases": [
+   {
+    "q": "Which years had the most illegal dumping reports?",
+    "pass": false,
+    "why": "top 2025=2924",
+    "seconds": 15.3,
+    "turns": 6,
+    "steps": 5,
+    "tables": 2,
+    "charts": 1,
+    "end": "finished",
+    "grounding": {
+     "checked": 5,
+     "ungrounded": []
+    }
+   },
+   {
+    "q": "How many requests did 311 receive each year from 2010 to 2025?",
+    "pass": true,
+    "why": "16/16 reference values",
+    "seconds": 13.6,
+    "turns": 3,
+    "steps": 3,
+    "tables": 1,
+    "charts": 1,
+    "end": "finished",
+    "grounding": {
+     "checked": 6,
+     "ungrounded": []
+    }
+   },
+   {
+    "q": "How many snow removal requests were there by year?",
+    "pass": true,
+    "why": "10/10 reference values",
+    "seconds": 10.2,
+    "turns": 3,
+    "steps": 3,
+    "tables": 1,
+    "charts": 0,
+    "end": "finished",
+    "grounding": {
+     "checked": 10,
+     "ungrounded": []
+    }
+   },
+   {
+    "q": "What were the five most common request types in 2014?",
+    "pass": true,
+    "why": "5/5 reference values",
+    "seconds": 7.4,
+    "turns": 3,
+    "steps": 2,
+    "tables": 1,
+    "charts": 0,
+    "end": "finished",
+    "grounding": {
+     "checked": 5,
+     "ungrounded": []
+    }
+   },
+   {
+    "q": "How many graffiti reports were there each year?",
+    "pass": true,
+    "why": "17/17 reference values",
+    "seconds": 14.4,
+    "turns": 3,
+    "steps": 3,
+    "tables": 1,
+    "charts": 1,
+    "end": "finished",
+    "grounding": {
+     "checked": 9,
+     "ungrounded": []
+    }
+   },
+   {
+    "q": "How many requests mention needles, by year?",
+    "pass": true,
+    "why": "7/7 reference values",
+    "seconds": 17.5,
+    "turns": 8,
+    "steps": 7,
+    "tables": 3,
+    "charts": 1,
+    "end": "finished",
+    "grounding": {
+     "checked": 14,
+     "ungrounded": []
+    }
+   },
+   {
+    "q": "Which council district saw the biggest increase in illegal dumping requests from 2023 to 2025?",
+    "pass": true,
+    "why": "top 4=119",
+    "seconds": 13.0,
+    "turns": 5,
+    "steps": 5,
+    "tables": 2,
+    "charts": 1,
+    "end": "finished",
+    "grounding": {
+     "checked": 7,
+     "ungrounded": []
+    }
+   },
+   {
+    "q": "How many open work requests (not info calls) have been open for more than a year?",
+    "pass": true,
+    "why": "open > 1 year",
+    "seconds": 22.6,
+    "turns": 7,
+    "steps": 7,
+    "tables": 6,
+    "charts": 0,
+    "end": "finished",
+    "grounding": {
+     "checked": 7,
+     "ungrounded": [
+      "365"
+     ]
+    }
+   },
+   {
+    "q": "How many requests mention a flooded basement?",
+    "pass": true,
+    "why": "flooded basement",
+    "seconds": 15.3,
+    "turns": 3,
+    "steps": 3,
+    "tables": 1,
+    "charts": 0,
+    "end": "finished",
+    "grounding": {
+     "checked": 8,
+     "ungrounded": []
+    }
+   },
+   {
+    "q": "In which year did requests mentioning COVID peak?",
+    "pass": true,
+    "why": "top 2020=3546",
+    "seconds": 7.0,
+    "turns": 2,
+    "steps": 2,
+    "tables": 1,
+    "charts": 0,
+    "end": "finished",
+    "grounding": {
+     "checked": 5,
+     "ungrounded": []
+    }
+   }
+  ]
+ },
+ "triage": {
+  "day": "2025-08-12",
+  "sample": 60,
+  "seconds": 54.8,
+  "seconds_per_request": 0.91,
+  "processed": 60,
+  "llm": 39,
+  "rules": 21,
+  "llm_seconds_per_request": 1.31,
+  "type_agree_pct": 71.8,
+  "type_top2_pct": 76.9,
+  "routing_agree_pct": 87.5
+ },
+ "planning": {
+  "wall_s": 85.2,
+  "plans": [
+   {
+    "program": "code_enforcement",
+    "by": "agent",
+    "seconds": 20.5,
+    "turns": 4,
+    "fallback": null
+   },
+   {
+    "program": "health_apcd",
+    "by": "agent",
+    "seconds": 7.3,
+    "turns": 3,
+    "fallback": null
+   },
+   {
+    "program": "parks_forestry",
+    "by": "agent",
+    "seconds": 8.1,
+    "turns": 4,
+    "fallback": null
+   },
+   {
+    "program": "roads",
+    "by": "agent",
+    "seconds": 9.9,
+    "turns": 2,
+    "fallback": null
+   },
+   {
+    "program": "bulk_dumping",
+    "by": "agent",
+    "seconds": 13.3,
+    "turns": 3,
+    "fallback": null
+   },
+   {
+    "program": "signs_signals",
+    "by": "agent",
+    "seconds": 6.2,
+    "turns": 3,
+    "fallback": null
+   },
+   {
+    "program": "collection",
+    "by": "agent",
+    "seconds": 8.9,
+    "turns": 1,
+    "fallback": null
+   },
+   {
+    "program": "animal",
+    "by": "agent",
+    "seconds": 6.4,
+    "turns": 2,
+    "fallback": null
+   },
+   {
+    "program": "vector",
+    "by": "agent",
+    "seconds": 4.6,
+    "turns": 2,
+    "fallback": null
+   }
+  ],
+  "by_agent": 9,
+  "of": 9,
+  "median_turns": 3,
+  "median_plan_s": 8.1
+ },
+ "insights": {
+  "aging_s": 0.04,
+  "hotspots_s": 0.028,
+  "equity_s": 0.193,
+  "briefing_s": 4.5,
+  "briefing_numbers": 17,
+  "briefing_untraced": 0
+ },
+ "total_s": 345.0
+}
