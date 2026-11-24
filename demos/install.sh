@@ -50,11 +50,13 @@ Options:
   --dry-run           Show what would happen without making changes
   --force             Reinstall everything even if already present
   --skip-<demo>       Skip a specific demo by id (can be repeated)
-                      e.g. --skip-pharmacy --skip-maritime
+                      e.g. --skip-pharmacy --skip-isr
+                      ids: pharmacy pii isr medical vision spectrum pipeline
+                           grant vehicle wildfire metro311
 
 Example:
   ./install.sh --dry-run
-  ./install.sh --skip-maritime --skip-pii
+  ./install.sh --skip-isr --skip-pii
   ./install.sh --force
 EOF
 }

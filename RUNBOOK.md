@@ -102,8 +102,7 @@ and back-end ports ride whichever host you open the launcher on.
 > `run_demos.sh` plus a browser on another machine. Tracked in `KNOWN-ISSUES.md`.
 
 > **Do NOT deliver demos through VS Code Remote-SSH auto-forwarding.** It only
-> tunnels ports it *detects*, so it routinely misses demo ports and the back-end
-> ports `8191`/`8192` that demo frontends call directly — one missed port
+> tunnels ports it *detects*, so it routinely misses demo ports — one missed port
 > is a blank iframe or a dead demo. This is the "ports don't forward reliably"
 > symptom. Use VS Code for editing and the terminal only.
 
@@ -120,22 +119,14 @@ and back-end ports ride whichever host you open the launcher on.
 | searxng      | 8096         | /search                 | loopback only; optional, Discover web search |
 | vehicle      | 8097         | /                       | Vehicle Inspection — Ollama mistral-small3.2 |
 | wildfire     | 8098         | /                       | Wildfire History Atlas — Ollama qwen3.6:35b + DuckDB |
-| mission      | 8099         | /                       | Mission Continues — deterministic sim + Ollama qwen3.6:35b advisor |
 | metro311     | 8100         | /                       | Louisville 311 Service Desk — Ollama qwen3.6:35b + DuckDB |
-| maritime     | 8000         | /                       | shares 8000                            |
 | pharmacy     | 8000         | /                       | shares 8000                            |
 | pii          | 8000         | /app/                   | shares 8000 — PII Redaction Agent, Ollama qwen3.6:35b |
-| ballistics   | 8093         | /                       | NAWSCL Aircraft Classification         |
-| construction | 8091 (+8191) | /                       | back-end API on **8191**               |
-| translation  | 8092 (+8192) | /                       | back-end API on **8192**; manual "Load Models" click in the demo |
+| isr          | 8093         | /                       | Multi-Domain ISR Analyst — Ollama qwen2.5vl:7b |
 | medical      | 8090         | /                       | **disabled** — needs Reachy robot      |
 
-> maritime / pharmacy / pii share **:8000** — only one of the three runs at a
-> time; the launcher stops one before starting another on that port.
->
-> The parenthesised back-end ports (**8191**, **8192**) are *not* in
-> the launcher's `PORT_CONFLICTS` map. They resolve automatically when accessed
-> as above; only a forwarding/proxy layer would need them enumerated.
+> pharmacy / pii share **:8000** — only one of the two runs at a time; the
+> launcher stops one before starting another on that port.
 
 ## Stop / teardown
 
@@ -162,8 +153,8 @@ It keeps the services binding `0.0.0.0` on purpose and filters at the network
 layer instead — the install API's readiness checks probe `127.0.0.1`, so a demo
 bound only to the tailnet IP would read as "never started". It sets ufw to deny
 inbound except loopback, `tailscale0`, and WireGuard's UDP 41641, and adds a
-`DOCKER-USER` rule because **ufw does not filter Docker's published ports** —
-Fed-Navy publishes `8000:8000` and would otherwise stay LAN-visible. That rule is
+`DOCKER-USER` rule because **ufw does not filter Docker's published ports**. No
+demo publishes one today (all use host networking), so it is a guard. That rule is
 re-applied on boot by a small `zgx-docker-lan-block.service`, since dockerd
 flushes the chain on every restart.
 

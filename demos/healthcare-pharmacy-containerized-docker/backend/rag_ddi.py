@@ -26,10 +26,11 @@ OLLAMA_EMBED_URL = "http://localhost:11434/api/embeddings"
 EMBED_MODEL = "nomic-embed-text"
 
 # Embeds compete with the 28GB mixtral for the GPU. Give the call room (the old
-# 15s timed out while mixtral cold-loaded) and pin nomic-embed-text resident so
-# Ollama doesn't unload it between queries and force a cold reload.
+# 15s timed out while mixtral cold-loaded) and keep nomic-embed-text resident for
+# 30 min, like the other demos' models, so it isn't cold-reloaded between queries.
+# Not -1: that pinned it forever, long after the demo was stopped.
 EMBED_TIMEOUT = 60
-EMBED_KEEP_ALIVE = -1
+EMBED_KEEP_ALIVE = "30m"
 EMBED_RETRIES = 1
 
 
@@ -150,7 +151,7 @@ def warm_up(probe_pair: tuple[str, str] = ("warfarin", "aspirin")) -> bool:
     """Prime RAG so the first real query can't cold-fail.
 
     (a) Dummy embed → loads nomic-embed-text into Ollama and pins it resident
-        (keep_alive=-1), so it's already warm when the 28GB mixtral later
+        (keep_alive=30m), so it's already warm when the 28GB mixtral later
         cold-loads and saturates the GPU.
     (b) Dummy retrieve → opens the Chroma collection and builds its HNSW index.
 

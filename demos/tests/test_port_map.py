@@ -28,9 +28,9 @@ import install_plans  # noqa: E402
 PLANS = install_plans.INSTALL_PLANS
 HTML = (ROOT / "zgx-demo-launcher.html").read_text(encoding="utf-8")
 
-# maritime / pharmacy / pii share :8000 by design (RUNBOOK.md); the launcher
-# stops one before starting another. No other sharing is allowed.
-SHARED_8000 = {"maritime", "pharmacy", "pii"}
+# pharmacy / pii share :8000 by design (RUNBOOK.md); the launcher stops one
+# before starting another. No other sharing is allowed.
+SHARED_8000 = {"pharmacy", "pii"}
 # Launcher UI, install API, SearXNG (grant's side service), Ollama.
 INFRA_PORTS = {8085, 8086, 8096, 11434}
 

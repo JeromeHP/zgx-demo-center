@@ -11,7 +11,7 @@ Documents never touch disk unless the presenter saves one to My documents
 memory for the last MAX_RUNS runs and are gone when the container stops.
 
 Serves the API at the root and the frontend at /app/ on :8000 (shared with
-maritime and pharmacy; the launcher runs one at a time).
+pharmacy; the launcher runs one at a time).
 """
 
 from __future__ import annotations

@@ -23,13 +23,11 @@ SRC = ROOT / "zgx_metrics.py"
 # Containerised demos need the copy. Native demos import it from demos/ via the
 # parent-dir sys.path trick and are deliberately absent here.
 TARGETS = [
-    "ballistics-containerized-docker/backend/zgx_metrics.py",
+    "defense-isr/backend/zgx_metrics.py",
     "pii-demo-containerized-docker/backend/zgx_metrics.py",
     "healthcare-pharmacy-containerized-docker/backend/zgx_metrics.py",
-    "Fed-Navy-containerized-docker/backend/zgx_metrics.py",
     "automotive-vehicle-inspection/backend/zgx_metrics.py",
     "wildfire-atlas/backend/zgx_metrics.py",
-    "mission-continues/backend/zgx_metrics.py",
     "louisville-311/backend/zgx_metrics.py",
 ]
 

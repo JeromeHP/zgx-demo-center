@@ -49,13 +49,10 @@ multi-vendor, which is why two were not.
 
 | Demo | AMD path | Notes |
 |---|---|---|
-| grant, pii, pharmacy, ballistics, vehicle, wildfire, mission, metro311 | unchanged | host Ollama over HTTP; no GPU code at all (pii's GLiNER2 detector is CPU torch, same wheel on every profile). metro311: every pinned wheel exists for x86_64 (incl. OR-Tools, manylinux_2_28) and the image fetches DuckDB's `fts` extension for its own platform at build; `scripts/amd_check.sh` is the one-command check, `scripts/bench.py` the comparable report |
-| construction | CPU wheels | runs `device="cpu"` anyway — it was downloading a CUDA torch it never used |
-| translation | `rocm6.4` torch index | `bitsandbytes` dropped: declared, imported nowhere |
+| grant, pii, pharmacy, isr, vehicle, wildfire, metro311 | unchanged | host Ollama over HTTP; no GPU code at all (pii's GLiNER2 detector is CPU torch, same wheel on every profile). metro311: every pinned wheel exists for x86_64 (incl. OR-Tools, manylinux_2_28) and the image fetches DuckDB's `fts` extension for its own platform at build; `scripts/amd_check.sh` is the one-command check, `scripts/bench.py` the comparable report |
 | pipeline-pulse | rocm-smi telemetry | presenter narration rewritten at render time |
 | spectrum | numpy tier | `ew_infer.py` already tiered TRT → numpy → heuristic and labels the live tier |
 | vision | ONNX Runtime | same `~/yolov8s.onnx` the `.trt` engine is built from |
-| maritime | host Ollama | `docker-compose.amd.yml`; no vLLM, no GPU in the container |
 | **medical** | **none — out of scope** | nvcr vLLM + `awq_marlin` + CUDA whisper.cpp + a physical robot |
 
 ## Adding a demo

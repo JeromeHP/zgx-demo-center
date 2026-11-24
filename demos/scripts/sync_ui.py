@@ -15,7 +15,7 @@ Idempotent: re-running replaces the block between the markers.
 
     python3 scripts/sync_ui.py            # all demos with a known frontend
     python3 scripts/sync_ui.py --check    # verify only, exit 1 if out of date
-    python3 scripts/sync_ui.py ballistics # one demo
+    python3 scripts/sync_ui.py isr        # one demo
 """
 
 from __future__ import annotations
@@ -36,18 +36,14 @@ END = "<!-- zgx-ui:end -->"
 # Where each demo's presenter-facing HTML lives, and a subtitle for the bar.
 # Robotic-medical is absent by the same scope decision as everywhere else.
 FRONTENDS = {
-    "ballistics":   ("ballistics-containerized-docker/frontend/index.html", "Defense / Range Surveillance"),
+    "isr":          ("defense-isr/frontend/index.html", "Defense / Multi-Domain ISR"),
     "pii":          ("pii-demo-containerized-docker/frontend/index.html", "Security / Data Privacy"),
     "pharmacy":     ("healthcare-pharmacy-containerized-docker/frontend/index.html", "Healthcare / Clinical"),
-    "maritime":     ("Fed-Navy-containerized-docker/frontend/index.html", "Defense / Navy"),
-    "construction": ("AEC-construction-safety/frontend/index.html", "AEC / Site Safety"),
-    "translation":  ("document-translation/frontend/index.html", "Enterprise / Localization"),
     "spectrum":     ("ew-spectrum-duel/ew_demo.html", "Defense / Electronic Warfare"),
     "pipeline":     ("pipeline-pulse/pipeline_pulse_v6.html", "Energy / Industrial Monitoring"),
     "grant":        ("grant-machine/web/index.html", "Public Sector / Research Funding"),
     "vehicle":      ("automotive-vehicle-inspection/frontend/index.html", "Automotive / Port Logistics"),
     "wildfire":     ("wildfire-atlas/frontend/index.html", "Public Safety / Emergency Mgmt"),
-    "mission":      ("mission-continues/frontend/index.html", "Government / Emergency Logistics"),
     "metro311":     ("louisville-311/frontend/index.html", "Public Sector / City Services"),
 }
 

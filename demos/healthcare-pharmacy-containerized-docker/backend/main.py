@@ -91,7 +91,9 @@ def ollama_generate(prompt: str, max_tokens: int = 512) -> str:
                 "repeat_penalty": 1.1,
                 "stop": ["</s>", "[INST]"],
             },
-            "keep_alive": -1,
+            # 30 min like the other demos (a booth pause outlasts the 5 min
+            # default); never -1, which pinned the 28GB model after the demo stopped.
+            "keep_alive": "30m",
         },
         timeout=120.0,
     )

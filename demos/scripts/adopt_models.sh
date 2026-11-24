@@ -3,7 +3,7 @@
 #
 # Why this exists: ensure_demos_link.sh refuses when ~/demos is a real directory
 # that is not this checkout, and the per-demo models live INSIDE that tree
-# ({dir}/models -- maritime 11GB, pharmacy 28GB, pii 20GB, medical 4GB). A
+# ({dir}/models -- pharmacy 28GB, pii 20GB, medical 4GB). A
 # first AMD install hit this with 73GB sitting there. Re-downloading that is
 # hours; an unchecked `mv` one-liner in an error message is how you lose it.
 #

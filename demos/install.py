@@ -120,7 +120,7 @@ def parse_flags(argv: list[str]) -> Flags:
         elif arg == "--skip-preflight":
             f.skip_preflight = True
         elif arg.startswith("--skip-"):
-            # Repeatable per-demo skip. Accepted now, acted on in a later slice.
+            # Repeatable per-demo skip; ids are WEB_INSTALL_IDS (checked in main).
             f.skip_demos.append(arg[len("--skip-"):])
         elif arg in ("--help", "-h"):
             # install.sh owns the user-facing usage; ignore here.
@@ -304,8 +304,8 @@ def phase_preflight(flags: Flags) -> None:
             log_check("ROCm device access OK (/dev/kfd, /dev/dri, render+video groups)")
 
     else:
-        # Not a failure. The Ollama-backed demos (ballistics, pii, pharmacy,
-        # grant) and the CPU-only ones (construction) still install and run;
+        # Not a failure. The Ollama-backed demos (isr, pii, pharmacy,
+        # grant) still install and run;
         # only the accelerator-bound demos are unavailable. Saying so beats
         # refusing to install anything, which is what used to happen.
         log_warn(
@@ -867,7 +867,7 @@ def phase_start_servers(flags: Flags) -> None:
 # ──────────────────────────────────────────────────────────────────────────────
 # PHASE 6 — trigger the 11 web-UI demo installs (server-side, no browser)
 # ──────────────────────────────────────────────────────────────────────────────
-# All installable demos, in launcher order. vision + pipeline + grant are native
+# All installable demos, in INSTALL order (not the launcher grid order). vision + pipeline + grant are native
 # (no Docker) but DO have install steps — they pip-install their runtime deps
 # into the zgx env (see install_plans.py). vision MUST run before phase_build_engine
 # (it installs the env's tensorrt-cu13, which the in-env engine build then uses).
@@ -877,7 +877,7 @@ def phase_start_servers(flags: Flags) -> None:
 # Ollama over HTTP), so it goes last and its position is not load-bearing.
 # Every step is install-if-missing, so on a provisioned box these stream skips
 # and finish fast.
-WEB_INSTALL_IDS = ["maritime", "pharmacy", "pii", "ballistics", "medical", "construction", "translation", "vision", "spectrum", "pipeline", "grant", "vehicle", "wildfire", "mission", "metro311"]
+WEB_INSTALL_IDS = ["pharmacy", "pii", "isr", "medical", "vision", "spectrum", "pipeline", "grant", "vehicle", "wildfire", "metro311"]
 
 # ORDER IS LOAD-BEARING and must survive any profile filtering: "vision"
 # pip-installs tensorrt-cu13 into the shared zgx env, which "spectrum" and
@@ -889,8 +889,8 @@ def _installable_demos(flags) -> tuple[list, list]:
     """Split the demo list into what this box can install and what it cannot.
 
     A demo whose accelerator requirement is unmet is SKIPPED with a reason
-    rather than attempted and failed: on an AMD box the maritime and medical
-    demos pull nvcr.io NVIDIA containers that will not run, and reporting that
+    rather than attempted and failed: on an AMD box the medical
+    demo pulls nvcr.io NVIDIA containers that will not run, and reporting that
     as an install failure buries the ones that did work.
     """
     import install_plans
@@ -1182,8 +1182,15 @@ def main() -> int:
         log_info("DRY-RUN mode: no changes will be made.")
     if flags.force:
         log_info("FORCE mode: components will be reinstalled even if present.")
+    unknown = [d for d in flags.skip_demos if d not in WEB_INSTALL_IDS]
+    if unknown:
+        # A typo (or a retired id such as --skip-maritime) used to be ignored
+        # silently, so the demo it meant to skip was installed anyway.
+        log_error(f"Unknown demo id in --skip-<demo>: {', '.join(unknown)}")
+        log_info(f"Valid ids: {', '.join(WEB_INSTALL_IDS)}")
+        return 2
     if flags.skip_demos:
-        log_info(f"Will skip demos (later slice): {', '.join(flags.skip_demos)}")
+        log_info(f"Will skip demos: {', '.join(flags.skip_demos)}")
 
     # Phases that abort the run on failure (their own sys.exit): preflight, deps,
     # ollama+models, asset staging, server start.

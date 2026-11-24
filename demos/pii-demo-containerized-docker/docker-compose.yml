@@ -51,7 +51,7 @@ services:
     restart: on-failure
     stop_grace_period: 30s
     healthcheck:
-      # :8000 is shared with maritime and pharmacy, so a bare 200 proves
+      # :8000 is shared with pharmacy, so a bare 200 proves
       # nothing; grep for this service's own marker.
       test: ["CMD-SHELL", "curl -fs http://localhost:8000/api/health | grep -q pii-agent"]
       interval: 30s

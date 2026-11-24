@@ -237,6 +237,6 @@ neighbouring words under the black box. A regression test guards this.
 | "OCR unavailable" | Rebuild the image (`docker compose build`): Tesseract is installed there |
 | Timeline shows "Fixed pipeline takes over" | The model was unreachable or ran out of turns. Output is still produced and checked, but check Ollama. |
 | No **Add to My documents** button | The `my-documents/` folder isn't mounted. Launch from the launcher or `./start.sh`; both create it first. |
-| Health check fails while :8000 answers | Another demo (maritime/pharmacy) holds :8000. Stop it from the launcher. |
+| Health check fails while :8000 answers | Another demo (pharmacy) holds :8000. Stop it from the launcher. |
 
 Original fine-tuning demo by Curtis Burkhalter (HP); rebuilt as an agent in November 2026.

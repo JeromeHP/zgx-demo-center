@@ -101,7 +101,7 @@ async def demos():
     """The installable demos for THIS machine, in install order.
 
     The launcher's "Install All" hardcoded six ids and silently omitted five --
-    grant, vision, spectrum, pipeline and ballistics -- so pressing it produced
+    grant, vision, spectrum, pipeline and ballistics (now isr) -- so pressing it produced
     a Demo Center where those were never installed, with nothing saying so.
     That list was also blind to hardware, and on an AMD box would have tried the
     NVIDIA-only demos.
@@ -484,9 +484,6 @@ async def exit_kiosk():
         port = plan.get("port")
         if port:
             kill_ports.add(int(port))
-    # Native demos also bind a backend port (frontend+100) that isn't a separate
-    # registry entry: construction 8091→8191, translation 8092→8192.
-    kill_ports.update({8191, 8192})
     # process_pattern kills run FIRST (catch a still-loading proc that hasn't bound
     # its port yet — the Exit-during-load orphan), THEN port kills as fallthrough.
     proc_kill_cmds = _proc_pattern_kill(proc_patterns)
@@ -765,11 +762,10 @@ async def _teardown_plan(plan: dict):
     # merely hold an OUTBOUND connection to that port — e.g. THIS install server,
     # which probes demo ports via check_port_alive/_running/_port_check — and
     # `xargs kill -9` would then SIGKILL the install server itself (friendly fire).
-    # Every port the demo occupies, not just the user-facing one. construction and
-    # translation serve a static front end on 8091/8092 but run their real back end
-    # on 8191/8192; killing only the front end left the back end alive holding its
-    # model, invisible to /running (which probes the declared port) until the next
-    # launch happened to reclaim it.
+    # Every port the demo occupies, not just the user-facing one: a plan that runs
+    # a back end on a second port lists it in extra_ports, and killing only the
+    # front end would leave that back end alive holding its model, invisible to
+    # /running (which probes the declared port).
     ports = [plan.get("port"), *(plan.get("extra_ports") or [])]
     for port in [p for p in ports if p]:
         await asyncio.create_subprocess_shell(
@@ -779,14 +775,46 @@ async def _teardown_plan(plan: dict):
         )
 
 
+def demo_ollama_models(plan: dict) -> list[str]:
+    """Host Ollama models a demo loads: its readiness model plus `ollama_models`."""
+    models = [(plan.get("readiness_check") or {}).get("ollama_model"), *(plan.get("ollama_models") or [])]
+    return list(dict.fromkeys(m for m in models if m))
+
+
+def models_to_release(demo_id: str, running: list[str]) -> list[str]:
+    """The stopped demo's models that no other running demo still uses.
+
+    Several demos share a model (qwen3.6:35b, llama3.1:70b); unloading one out
+    from under a demo that is still up would make its next answer a cold load.
+    """
+    in_use = {m for other in running if other != demo_id
+              for m in demo_ollama_models(INSTALL_PLANS.get(other, {}))}
+    return [m for m in demo_ollama_models(INSTALL_PLANS[demo_id]) if m not in in_use]
+
+
+async def _release_models(models: list[str]) -> None:
+    # timeout-bounded like exit_kiosk: a wedged GPU can make `ollama stop` hang.
+    for m in models:
+        proc = await asyncio.create_subprocess_exec(
+            "timeout", "10", "ollama", "stop", m,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        await proc.wait()
+
+
 @app.post("/stop/{demo_id}")
 async def stop_demo(demo_id: str):
-    """Stop a running demo via its declared teardown_strategy, then port-kill fallthrough."""
+    """Stop a running demo via its declared teardown_strategy, then port-kill
+    fallthrough, then unload its Ollama models so nothing stays resident."""
     plan = INSTALL_PLANS.get(demo_id)
     if not plan:
         return {"ok": False, "error": "Unknown demo"}
     await _teardown_plan(plan)
-    return {"ok": True}
+    running = (await get_running())["running"]
+    released = models_to_release(demo_id, running)
+    await _release_models(released)
+    return {"ok": True, "released": released}
 
 @app.get("/start/{demo_id}")
 async def start_demo_stream(demo_id: str):
@@ -955,10 +983,9 @@ def _detect_versions() -> dict:
 # reboot. This one moves, so it has its own poller.
 #
 # It is served from HERE, on the host, because the browser is what reads it.
-# ballistics, pii, pharmacy and maritime's AMD stack are python:3.12-slim
-# containers with no nvidia-smi, no rocm-smi and no /dev/kfd; maritime's NVIDIA
-# stack is on bridge networking and cannot even reach this port. The browser can
-# always reach both the demo and the launcher, so every awkward case disappears.
+# isr, pii, pharmacy and vehicle are python:3.12-slim containers with no
+# nvidia-smi, no rocm-smi and no /dev/kfd. The browser can always reach both the
+# demo and the launcher, so every awkward case disappears.
 _TELEMETRY_POLLER = None
 
 

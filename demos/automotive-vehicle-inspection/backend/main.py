@@ -81,7 +81,7 @@ logger = logging.getLogger("vehicle-inspection")
 HOST = os.environ.get("HOST", "0.0.0.0")
 # 8097 is this demo's slot in the Demo Center port map (RUNBOOK.md). The
 # container runs with network_mode: host, so this is the HOST port -- upstream's
-# container-internal 8000 would land on the shared maritime/pharmacy/pii port.
+# container-internal 8000 would land on the shared pharmacy/pii port.
 PORT = int(os.environ.get("PORT", 8097))
 # Host Ollama, reached over loopback thanks to host networking.
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1")

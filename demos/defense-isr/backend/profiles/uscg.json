@@ -1,0 +1,268 @@
+{
+  "id": "uscg",
+  "branch": "U.S. Coast Guard",
+  "short": "Coast Guard",
+  "name": "Maritime Law Enforcement & SAR",
+  "domain": "maritime",
+  "summary": "Boarding-officer view of the same water: smuggling and fisheries indicators, search-and-rescue cues, enforcement priority.",
+  "mission": "You are an analyst supporting U.S. Coast Guard law enforcement and search-and-rescue patrols. You look at the vessel in the image for signs of smuggling, illegal fishing, unsafe conditions and people in distress. The vessel in the image may be any vessel, not necessarily a Coast Guard one.",
+  "area_label": "Patrol area",
+  "report_prefix": "USCG",
+  "banner": "UNCLASSIFIED // FOR DEMONSTRATION PURPOSES ONLY // LAW ENFORCEMENT SENSITIVE (SIMULATED)",
+  "areas": [
+    {
+      "id": "florida_straits",
+      "name": "Florida Straits",
+      "designation": "Migrant & drug interdiction",
+      "lat_range": [
+        23.5,
+        25.5
+      ],
+      "lon_range": [
+        -82.0,
+        -79.0
+      ],
+      "landmarks": [
+        "Key West",
+        "Cay Sal Bank",
+        "Miami"
+      ]
+    },
+    {
+      "id": "eastern_pacific",
+      "name": "Eastern Pacific transit zone",
+      "designation": "Counter-drug patrol",
+      "lat_range": [
+        5.0,
+        15.0
+      ],
+      "lon_range": [
+        -100.0,
+        -85.0
+      ],
+      "landmarks": [
+        "Clipperton Island",
+        "Galápagos approaches",
+        "Gulf of Panama approaches"
+      ]
+    },
+    {
+      "id": "gulf_of_mexico",
+      "name": "Gulf of Mexico",
+      "designation": "Fisheries & offshore energy",
+      "lat_range": [
+        26.0,
+        29.5
+      ],
+      "lon_range": [
+        -94.0,
+        -88.0
+      ],
+      "landmarks": [
+        "Galveston",
+        "Mississippi River delta",
+        "offshore platforms"
+      ]
+    },
+    {
+      "id": "bering_sea",
+      "name": "Bering Sea",
+      "designation": "Fisheries enforcement",
+      "lat_range": [
+        54.0,
+        60.0
+      ],
+      "lon_range": [
+        -175.0,
+        -165.0
+      ],
+      "landmarks": [
+        "Dutch Harbor",
+        "Pribilof Islands",
+        "Maritime Boundary Line"
+      ]
+    },
+    {
+      "id": "gulf_of_maine",
+      "name": "Gulf of Maine",
+      "designation": "Fisheries & search and rescue",
+      "lat_range": [
+        42.0,
+        44.5
+      ],
+      "lon_range": [
+        -70.5,
+        -66.5
+      ],
+      "landmarks": [
+        "Georges Bank",
+        "Cape Cod",
+        "Portland"
+      ]
+    }
+  ],
+  "known_platforms": {
+    "Vessels of interest": [
+      "go-fast vessel",
+      "self-propelled semi-submersible",
+      "migrant vessel (rustic or overloaded)",
+      "commercial fishing vessel",
+      "recreational boat"
+    ],
+    "Commercial": [
+      "container ship",
+      "tanker",
+      "bulk carrier",
+      "passenger or cruise ship"
+    ],
+    "U.S. Coast Guard (own forces)": [
+      "Legend-class national security cutter",
+      "Heritage-class offshore patrol cutter",
+      "Sentinel-class fast response cutter",
+      "Reliance- or Famous-class medium endurance cutter",
+      "Response Boat-Medium",
+      "cutter small boat (over-the-horizon)"
+    ]
+  },
+  "fields": [
+    {
+      "key": "VESSEL_TYPE",
+      "label": "Vessel type",
+      "ask": "the kind of vessel, in a few words"
+    },
+    {
+      "key": "NATIONALITY",
+      "label": "Flag and markings",
+      "ask": "any flag, name, hull number or registration you can read, or NOT VISIBLE"
+    },
+    {
+      "key": "ACTIVITY",
+      "label": "Activity",
+      "ask": "one sentence on what the vessel is doing and how fast it seems to be moving"
+    },
+    {
+      "key": "LE_INDICATORS",
+      "label": "Law-enforcement indicators",
+      "ask": "one sentence on anything suggesting smuggling or illegal fishing, or NONE"
+    },
+    {
+      "key": "SAR_INDICATORS",
+      "label": "Search-and-rescue indicators",
+      "ask": "one sentence on anything suggesting people in danger, or NONE"
+    }
+  ],
+  "threat_label": "Enforcement priority",
+  "threat_levels": [
+    "NONE",
+    "LOW",
+    "MEDIUM",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "threat_guidance": "CRITICAL when life is at risk (people in the water, sinking, fire, dangerous overcrowding); HIGH for suspected smuggling; MEDIUM for a fisheries-boarding candidate; LOW for routine commercial traffic; NONE for Coast Guard or other government vessels.",
+  "threat_rules": [
+    {
+      "keywords": [
+        "coast guard",
+        "uscg",
+        "cutter",
+        "response boat",
+        "friendly",
+        "legend-class",
+        "national security cutter",
+        "heritage-class",
+        "offshore patrol cutter",
+        "sentinel-class",
+        "fast response cutter",
+        "u.s. coast guard"
+      ],
+      "level": "NONE",
+      "category": "FRIENDLY - U.S. COAST GUARD"
+    },
+    {
+      "keywords": [
+        "person in the water",
+        "persons in the water",
+        "people in the water",
+        "sinking",
+        "capsized",
+        "fire",
+        "smoke",
+        "distress",
+        "overcrowded"
+      ],
+      "level": "CRITICAL",
+      "category": "SEARCH AND RESCUE - LIFE AT RISK",
+      "fields": [
+        "SAR_INDICATORS",
+        "ACTIVITY"
+      ]
+    },
+    {
+      "keywords": [
+        "go-fast",
+        "semi-submersible",
+        "fuel drums",
+        "no flag",
+        "packages",
+        "bales",
+        "migrant",
+        "overloaded"
+      ],
+      "level": "HIGH",
+      "category": "SUSPECTED ILLICIT TRAFFICKING"
+    },
+    {
+      "keywords": [
+        "fishing",
+        "trawler",
+        "longline",
+        "nets",
+        "gear deployed"
+      ],
+      "level": "MEDIUM",
+      "category": "FISHERIES ENFORCEMENT"
+    },
+    {
+      "keywords": [
+        "cargo",
+        "container",
+        "tanker",
+        "cruise",
+        "passenger",
+        "warship",
+        "destroyer",
+        "navy"
+      ],
+      "level": "LOW",
+      "category": "COMMERCIAL / NAVAL - ROUTINE"
+    }
+  ],
+  "threat_default": {
+    "level": "LOW",
+    "category": "VESSEL OF INTEREST - UNCONFIRMED"
+  },
+  "recommendations": {
+    "CRITICAL": [
+      "Launch the cutter small boat and begin rescue; notify the sector command center",
+      "Broadcast an urgent marine information broadcast to vessels in the area"
+    ],
+    "HIGH": [
+      "Request authorization for a law-enforcement boarding",
+      "Maintain covert track and coordinate with JIATF-South or the sector command center"
+    ],
+    "MEDIUM": [
+      "Plan a fisheries boarding and check the vessel's permits",
+      "Record gear type and position against closed areas"
+    ],
+    "LOW": [
+      "Hail the vessel and confirm its voyage particulars"
+    ],
+    "NONE": [
+      "No action required"
+    ]
+  },
+  "standing_recommendations": [
+    "Check the vessel against AIS and the vessels-of-interest list"
+  ]
+}

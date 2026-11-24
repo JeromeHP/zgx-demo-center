@@ -315,8 +315,8 @@ after some future change.
 - **Severity:** latent
 - **Area:** launcher
 - **Symptom:** none today — all three copies agree. (They did not until 2026-10-06: the
-  `DEMOS` entries for construction and translation still said `port:8080`, so their
-  Details buttons read "Launch — :8080" while opening 8091/8092.)
+  `DEMOS` entries for two since-removed demos still said `port:8080`, so their
+  Details buttons opened the wrong port.)
 - **Found:** 2026-09-04
 - **Cause:** `zgx-demo-launcher.html` holds `PORT_CONFLICTS` / `PORT_PATHS` /
   `HEALTH_CHECK_PATHS` near the top and a second copy of port+path per card in the
@@ -336,38 +336,11 @@ after some future change.
 - **Symptom:** a demo whose front end is down but whose back end is still up reports as
   stopped.
 - **Cause:** `demo_install_server.py` `/running` resolves `discovery.type: port_probe`
-  against `plan["port"]` alone. Teardown now also frees `extra_ports`
-  (8191/8192 for construction/translation), but discovery does not read
-  that key, so its view of "running" is still single-port.
+  against `plan["port"]` alone. Teardown also frees `extra_ports`,
+  but discovery does not read that key, so its view of "running" is still
+  single-port. No current plan declares `extra_ports`, so this is dormant.
 - **Workaround:** none needed — teardown is the path that mattered, and it is fixed.
 - **Fix:** have `port_probe` discovery consider `extra_ports` as well.
-
-### Launching construction or translation rewrites tracked source files
-- **Severity:** degrades-demo
-- **Area:** construction, translation
-- **Found:** 2026-09-04
-- **Symptom:** `git status` can go dirty simply because a demo was launched; after a
-  `git pull` a demo may come up on the wrong port.
-- **Cause:** `AEC-construction-safety/start_demo_8091.sh:20-24` and
-  `document-translation/start_demo_8092.sh:20-24` `sed -i` the back-end port into
-  `backend/main.py` and the API URL into `frontend/index.html` on every run; translation
-  rewrites again from its exit trap. Both are no-ops today only because the files are
-  already in their patched state — a pull that restores an original value re-arms them.
-- **Workaround:** `git diff` after launching if you are about to commit.
-- **Fix:** read `BACKEND_PORT` from the environment in both back ends and stop patching
-  source at launch time.
-
-### AEC ships three start scripts that disagree on ports
-- **Severity:** latent
-- **Area:** construction
-- **Found:** 2026-09-04
-- **Symptom:** running the wrong script starts the demo where the launcher cannot find
-  it, or against a machine that is not this one.
-- **Cause:** `start_demo.sh` targets 8000; `start_demo_remote.sh:10-11,53` targets
-  8000/8080 with a hardcoded fallback IP `192.168.10.117`; only `start_demo_8091.sh`
-  matches the 8091/8191 scheme the launcher and `install_plans.py` expect.
-- **Workaround:** only ever use `start_demo_8091.sh`, which is what the launcher calls.
-- **Fix:** delete the other two.
 
 ### The robot demo cannot install as documented
 - **Severity:** blocker (for that demo, which is disabled pending hardware)
@@ -409,7 +382,7 @@ after some future change.
 - **Workaround:** n/a.
 - **Fix:** check `event.origin` against the launcher's own host before acting.
 
-### Two install strings describe software that is not there
+### An install string describes software that is not there
 - **Severity:** cosmetic
 - **Area:** install
 - **Found:** 2026-09-04
@@ -418,11 +391,8 @@ after some future change.
 - **Cause:** `install_plans.py:58` labels the pharmacy build "~15 min — compiles
   llama.cpp CUDA sm_120", but `healthcare-pharmacy-containerized-docker/Dockerfile`
   builds no llama.cpp at all (it is a thin `python:3.12-slim` Ollama client).
-  `document-translation/install.sh` advertises a 7B Seed-X model (~14 GB) while
-  `document-translation/backend/main.py:4,20` loads
-  `facebook/nllb-200-distilled-600M` (~1.2 GB).
 - **Workaround:** trust the Dockerfile and the backend, not the labels.
-- **Fix:** correct both strings.
+- **Fix:** correct the string.
 
 ### The Chromium kiosk path cannot work on this box
 - **Severity:** degrades-demo

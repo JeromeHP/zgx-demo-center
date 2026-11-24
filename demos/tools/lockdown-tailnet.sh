@@ -17,10 +17,11 @@
 #
 # THE DOCKER EXCEPTION
 #   ufw does NOT filter Docker's published ports: dockerd DNATs them in the nat
-#   table, ahead of ufw's INPUT rules. Six demos use `network_mode: host` and
-#   are covered by ufw normally, but Fed-Navy (maritime) publishes "8000:8000",
-#   so it needs a rule in Docker's own DOCKER-USER chain. That chain is flushed
-#   on every dockerd restart, hence the systemd unit that re-applies it.
+#   table, ahead of ufw's INPUT rules. Every demo now uses `network_mode: host`
+#   and is covered by ufw (Fed-Navy, which published "8000:8000", is gone), but
+#   the rule in Docker's own DOCKER-USER chain stays as a guard for the next
+#   compose file that publishes a port. That chain is flushed on every dockerd
+#   restart, hence the systemd unit that re-applies it.
 #
 # USAGE
 #   sudo bash lockdown-tailnet.sh --dry-run     # show every change, apply none
@@ -128,7 +129,7 @@ fi
 run ufw --force enable
 ok "ufw active"
 
-# ── 2. Docker's published ports (Fed-Navy :8000) ────────────────────────────
+# ── 2. Docker's published ports (none today; kept as a guard) ──────────────
 # ufw cannot see these. DOCKER-USER is the chain dockerd consults first for
 # traffic destined to containers, and it is the supported place to filter it.
 if [[ ${#LAN_IFS[@]} -gt 0 ]]; then

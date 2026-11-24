@@ -1,0 +1,264 @@
+{
+  "id": "air",
+  "branch": "Air domain — joint test range",
+  "short": "Air",
+  "name": "Range Surveillance — NAWS China Lake",
+  "domain": "air",
+  "summary": "Range-safety report: manned or unmanned, platform match, flight status, payload and range-safety actions.",
+  "mission": "You are an AI system supporting range surveillance at Naval Air Weapons Station China Lake, a joint test and training range used by Navy, Marine Corps and Air Force aircraft. You classify aircraft over the range for range-safety officers.",
+  "area_label": "Range area",
+  "report_prefix": "RANGE",
+  "banner": "UNCLASSIFIED // FOR DEMONSTRATION PURPOSES ONLY // NAWS CHINA LAKE",
+  "areas": [
+    {
+      "id": "baker_range",
+      "name": "Baker Range",
+      "designation": "R-2508N",
+      "lat_range": [
+        35.57,
+        35.67
+      ],
+      "lon_range": [
+        -117.73,
+        -117.63
+      ],
+      "landmarks": [
+        "Echo Range",
+        "George Range",
+        "Superior Valley"
+      ]
+    },
+    {
+      "id": "charlie_range",
+      "name": "Charlie Range",
+      "designation": "R-2508S",
+      "lat_range": [
+        35.25,
+        35.35
+      ],
+      "lon_range": [
+        -117.6,
+        -117.5
+      ],
+      "landmarks": [
+        "Mojave B Range",
+        "Randsburg Wash",
+        "Searles Valley"
+      ]
+    },
+    {
+      "id": "coso_complex",
+      "name": "Coso Range Complex",
+      "designation": "Coso",
+      "lat_range": [
+        35.98,
+        36.08
+      ],
+      "lon_range": [
+        -117.8,
+        -117.7
+      ],
+      "landmarks": [
+        "Coso Hot Springs",
+        "Darwin Plateau",
+        "Haiwee Reservoir"
+      ]
+    },
+    {
+      "id": "armitage",
+      "name": "Armitage Airfield",
+      "designation": "NAF China Lake",
+      "lat_range": [
+        35.63,
+        35.73
+      ],
+      "lon_range": [
+        -117.74,
+        -117.64
+      ],
+      "landmarks": [
+        "Runway 21/03",
+        "Ridgecrest"
+      ]
+    },
+    {
+      "id": "superior_valley",
+      "name": "Superior Valley Range",
+      "designation": "Superior Valley",
+      "lat_range": [
+        35.5,
+        35.6
+      ],
+      "lon_range": [
+        -117.4,
+        -117.3
+      ],
+      "landmarks": [
+        "Panamint Valley",
+        "Trona Pinnacles",
+        "Searles Lake"
+      ]
+    },
+    {
+      "id": "north_range",
+      "name": "North Range",
+      "designation": "R-2502",
+      "lat_range": [
+        36.15,
+        36.25
+      ],
+      "lon_range": [
+        -117.8,
+        -117.7
+      ],
+      "landmarks": [
+        "Owens Valley",
+        "Darwin Hills",
+        "Centennial Flat"
+      ]
+    }
+  ],
+  "known_platforms": {
+    "Manned": [
+      "F/A-18E/F Super Hornet",
+      "F-35C Lightning II",
+      "F-35A Lightning II",
+      "EA-18G Growler",
+      "AV-8B Harrier II",
+      "F-16 Fighting Falcon",
+      "MH-60 Seahawk"
+    ],
+    "Unmanned": [
+      "MQ-1 Predator",
+      "MQ-9 Reaper",
+      "MQ-8 Fire Scout",
+      "MQ-25 Stingray",
+      "BQM-74 Chukar target drone",
+      "small quadcopter (commercial)"
+    ],
+    "Non-participating": [
+      "civil airliner",
+      "general aviation light aircraft"
+    ]
+  },
+  "fields": [
+    {
+      "key": "MANNED_UNMANNED",
+      "label": "Manned / unmanned",
+      "ask": "MANNED or UNMANNED"
+    },
+    {
+      "key": "AIRFRAME",
+      "label": "Airframe",
+      "ask": "one sentence describing the airframe as it appears in this image"
+    },
+    {
+      "key": "FLIGHT_STATUS",
+      "label": "Flight status",
+      "ask": "one sentence: is it flying or on the ground, and how high does it appear to be"
+    },
+    {
+      "key": "MISSION_PROFILE",
+      "label": "Mission profile",
+      "ask": "one sentence on the likely mission given the platform and what it carries"
+    },
+    {
+      "key": "PAYLOAD",
+      "label": "Payload",
+      "ask": "the stores, sensors or pods you can see, or NOT VISIBLE"
+    }
+  ],
+  "threat_label": "Range-safety risk",
+  "threat_levels": [
+    "NONE",
+    "LOW",
+    "MEDIUM",
+    "HIGH"
+  ],
+  "threat_guidance": "LOW for a participating military aircraft; MEDIUM for an unmanned aircraft whose range clearance must be confirmed; HIGH for a non-participating or civil aircraft inside the range, or live stores near the range boundary; NONE if the aircraft is on the ground and safe.",
+  "threat_rules": [
+    {
+      "keywords": [
+        "airliner",
+        "civil",
+        "general aviation",
+        "commercial airline",
+        "quadcopter"
+      ],
+      "level": "HIGH",
+      "category": "NON-PARTICIPATING AIRCRAFT"
+    },
+    {
+      "keywords": [
+        "bomb",
+        "missile",
+        "live",
+        "munition"
+      ],
+      "level": "HIGH",
+      "category": "ARMED - STORES VISIBLE"
+    },
+    {
+      "keywords": [
+        "unmanned",
+        "drone",
+        "uav",
+        "uas",
+        "predator",
+        "reaper",
+        "fire scout",
+        "stingray",
+        "chukar"
+      ],
+      "level": "MEDIUM",
+      "category": "UNMANNED - VERIFY RANGE CLEARANCE"
+    },
+    {
+      "keywords": [
+        "parked",
+        "on the ground",
+        "taxiing",
+        "hangar"
+      ],
+      "level": "NONE",
+      "category": "ON GROUND"
+    },
+    {
+      "keywords": [
+        "fighter",
+        "hornet",
+        "lightning",
+        "growler",
+        "harrier",
+        "falcon",
+        "seahawk",
+        "military"
+      ],
+      "level": "LOW",
+      "category": "PARTICIPATING MILITARY AIRCRAFT"
+    }
+  ],
+  "threat_default": {
+    "level": "LOW",
+    "category": "AIRCRAFT - UNCONFIRMED"
+  },
+  "recommendations": {
+    "HIGH": [
+      "Notify the range safety officer and hold live events",
+      "Coordinate with range control to identify and clear the aircraft"
+    ],
+    "MEDIUM": [
+      "Confirm the UAS range clearance and lost-link procedures with range control",
+      "Track the aircraft against its approved operating area"
+    ],
+    "LOW": [
+      "Confirm the aircraft against the day's range schedule"
+    ],
+    "NONE": [
+      "No range-safety action required"
+    ]
+  },
+  "standing_recommendations": [
+    "Log the sighting against the range schedule"
+  ]
+}

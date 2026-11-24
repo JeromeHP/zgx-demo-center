@@ -28,61 +28,6 @@ every existing consumer ignores them:
 
 # ── Install sequences per demo ─────────────────────────────────────────────
 INSTALL_PLANS = {
-    "maritime": {
-        "name": "Maritime Surveillance Intelligence",
-        "dir": "Fed-Navy-containerized-docker",
-        "steps": [
-            {"label": "Source vendored — no clone needed", "cmd": "echo 'Source vendored in monorepo — skipping upstream clone.'"},
-            {"label": "Downloading model (~9GB — Qwen3-VL-8B FP8)", "cmd": "cd {dir} && bash ./download_models.sh",
-             "heartbeat": {"label": "maritime model", "path": "{dir}/models/Qwen3-VL-8B-Instruct-FP8", "total_gb": 11}},
-            {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
-        ],
-        "launch_cmd": "cd {dir} && bash ./start.sh -d",
-        "port": 8000,
-        "health_url": "http://localhost:8000/api/health",
-        "teardown_strategy": {"type": "docker_compose"},
-        "discovery": {"type": "docker_container", "patterns": ["maritime", "navy"]},
-        # Explicit, because the fallback in /status is actively wrong here: it
-        # checks `any(models_dir.iterdir())`, and the compose bind mount
-        # (./models:/models:ro) makes Docker CREATE an empty models/ directory
-        # on first launch. On AMD -- where the FP8 checkpoint is deliberately
-        # never downloaded -- that empty directory pinned the card at
-        # "Needs Setup" permanently, no matter how many times it was installed.
-        "readiness_check": {
-            "files": [
-                "~/demos/Fed-Navy-containerized-docker/backend/main.py",
-                "~/demos/Fed-Navy-containerized-docker/models/Qwen3-VL-8B-Instruct-FP8",
-            ],
-            # vLLM serves the checkpoint in-container; nothing is pulled into Ollama.
-            "ollama_model": "",
-            "path": "~/demos/Fed-Navy-containerized-docker",
-        },
-        # Runs anywhere. The default stack is nvcr.io/nvidia/vllm serving an
-        # FP8 checkpoint, which is NVIDIA-only twice over (NGC image, and no
-        # FP8 path on gfx1151). On other profiles start.sh selects
-        # docker-compose.amd.yml, which builds a slim multi-arch image and
-        # points backend/main.py at host Ollama -- it already speaks plain
-        # OpenAI-compatible /chat/completions, so no application code changes
-        # and nothing in the container needs a GPU.
-        "profiles": {
-            "amd-rocm": {"steps": [
-                {"label": "Source vendored — no clone needed", "cmd": "echo 'Source vendored in monorepo — skipping upstream clone.'"},
-                # No FP8 download: that checkpoint cannot be served on ROCm.
-                {"label": "Pulling vision model (~6GB — qwen2.5vl:7b, shared with the ballistics demo)",
-                 "cmd": "ollama pull qwen2.5vl:7b"},
-                {"label": "Building Docker container (slim image, external endpoint)",
-                 "cmd": "cd {dir} && docker compose -f docker-compose.yml -f docker-compose.amd.yml build"},
-            ],
-            # No FP8 checkpoint on this path -- the vision model lives in host
-            # Ollama instead, so that is what readiness must actually check.
-            "readiness_check": {
-                "files": ["~/demos/Fed-Navy-containerized-docker/backend/main.py"],
-                "ollama_model": "qwen2.5vl:7b",
-                "path": "~/demos/Fed-Navy-containerized-docker",
-            },
-            },
-        },
-    },
     "medical": {
         "name": "Robotic Medical Triage Voice Agent",
         "dir": "Robotic-medical-AI-assistant",
@@ -114,13 +59,17 @@ INSTALL_PLANS = {
             # skipped if 'ollama list' already shows it. cd {dir} so the Modelfile's
             # relative `FROM ./models/medical-ft-mixtral-q4` resolves.
             {"label": "Registering Ollama model (medical-mixtral)", "cmd": "ollama list | grep -q '^medical-mixtral' || (cd {dir} && ollama create medical-mixtral -f Modelfile.medical)"},
-            {"label": "Building Docker image (~15 min — compiles llama.cpp CUDA sm_120)", "cmd": "cd {dir} && docker compose build"},
+            {"label": "Building Docker container (thin FastAPI client — inference is host Ollama)", "cmd": "cd {dir} && docker compose build"},
         ],
         "launch_cmd": "cd {dir} && bash ./start.sh -d",
         "port": 8000,
         "health_url": "http://localhost:8000/api/health",
         "teardown_strategy": {"type": "docker_compose"},
         "discovery": {"type": "docker_container", "patterns": ["pharmacy", "healthcare", "drug"]},
+        # Host Ollama models this demo loads, beyond any readiness_check model.
+        # /stop unloads them (unless another running demo uses one), so stopping
+        # the demo leaves nothing resident: mixtral for answers, nomic for RAG.
+        "ollama_models": ["medical-mixtral", "nomic-embed-text"],
     },
     "pii": {
         "name": "PII Redaction Agent",
@@ -155,9 +104,12 @@ INSTALL_PLANS = {
             "path": "~/demos/pii-demo-containerized-docker",
         },
     },
-    "ballistics": {
-        "name": "NAWSCL Aircraft Classification",
-        "dir": "ballistics-containerized-docker",
+    "isr": {
+        "name": "Multi-Domain ISR Analyst",
+        "dir": "defense-isr",
+        # Replaces two demos: Maritime (vLLM + Qwen3-VL-8B FP8 on :8000, a 3-5 min
+        # cold start) and NAWSCL aircraft classification (this thin Ollama
+        # client). One vision model, four branch profiles, auto-routing.
         "steps": [
             {"label": "Pulling vision model (~6GB — qwen2.5vl:7b)", "cmd": "ollama pull qwen2.5vl:7b"},
             {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
@@ -167,7 +119,12 @@ INSTALL_PLANS = {
         "port_path": "/",
         "health_url": "http://localhost:8093/api/health",
         "teardown_strategy": {"type": "docker_compose"},
-        "discovery": {"type": "docker_container", "patterns": ["ballistics"]},
+        "discovery": {"type": "docker_container", "patterns": ["isr-analyst"]},
+        "readiness_check": {
+            "files": ["~/demos/defense-isr/backend/main.py"],
+            "ollama_model": "qwen2.5vl:7b",
+            "path": "~/demos/defense-isr",
+        },
     },
     "spectrum": {
         "name": "Spectrum Duel — AI Electronic Warfare",
@@ -229,55 +186,6 @@ INSTALL_PLANS = {
             "ollama_model": "llama3.1:70b",
             "path": "~/demos/ew-spectrum-duel",
         },
-    },
-    "construction": {
-        "name": "Construction Safety Assistant",
-        "dir": "AEC-construction-safety",
-        "steps": [
-            {"label": "Source vendored — no clone needed", "cmd": "echo 'Source vendored in monorepo — skipping upstream clone.'"},
-            {"label": "Installing Python dependencies", "cmd": "cd {dir} && bash ./install.sh"},
-        ],
-        "launch_cmd": "bash $HOME/demos/AEC-construction-safety/start_demo_8091.sh",
-        "port": 8091,
-        # The back end on 8191, NOT the 8091 static file server: that one binds in
-        # about a second while the model is still loading, so checking it reported
-        # "ready" for a demo that could not yet answer a question.
-        "health_url": "http://localhost:8191/",
-        "log_file": None,
-        "extra_ports": [8191],   # back-end API; teardown must free it too
-        "teardown_strategy": {"type": "port_kill"},
-        "discovery": {"type": "port_probe"},
-    },
-    "translation": {
-        "name": "Private Document Translation",
-        "dir": "document-translation",
-        "steps": [
-            {"label": "Source vendored — no clone needed", "cmd": "echo 'Source vendored in monorepo — skipping upstream clone.'"},
-            {"label": "Creating Python virtual environment", "cmd": "cd {dir} && python3 -m venv document-translate-env"},
-            {"label": "Installing Python dependencies", "cmd": "cd {dir} && bash ./install.sh"},
-            # Fix 5: pre-fetch the translation model at INSTALL time so the demo has
-            # NO demo-time internet dependency (the old behavior downloaded ~1.2GB on
-            # the first 'Load Models' click — bad on a locked-down CWC network). The
-            # backend (backend/main.py) loads facebook/nllb-200-distilled-600M via
-            # transformers' from_pretrained() with NO cache_dir and the launcher sets
-            # no HF_HOME, so it reads the DEFAULT HuggingFace cache
-            # (~/.cache/huggingface/hub). We pre-fetch with the DEMO'S OWN venv python
-            # (same huggingface_hub + same default cache resolution as the backend), so
-            # the bytes land exactly where 'Load Models' later looks. snapshot_download
-            # is idempotent — a re-run is a no-op once cached.
-            {"label": "Pre-fetching translation model (~1.2GB — facebook/nllb-200-distilled-600M)",
-             "cmd": "cd {dir} && ./document-translate-env/bin/python -c \"from huggingface_hub import snapshot_download; snapshot_download('facebook/nllb-200-distilled-600M')\"",
-             "heartbeat": {"label": "translation model", "path": "~/.cache/huggingface/hub/models--facebook--nllb-200-distilled-600M", "total_gb": 1.2}},
-        ],
-        "launch_cmd": "bash $HOME/demos/document-translation/start_demo_8092.sh",
-        "port": 8092,
-        "note": "Model (facebook/nllb-200-distilled-600M, ~1.2GB) is pre-fetched into the HuggingFace cache at install time; the UI 'Load Models' button loads it from disk (no download).",
-        # Back end on 8192, not the 8092 static file server — see construction.
-        "health_url": "http://localhost:8192/",
-        "log_file": None,
-        "extra_ports": [8192],   # back-end API; teardown must free it too
-        "teardown_strategy": {"type": "port_kill"},
-        "discovery": {"type": "port_probe"},
     },
     "pipeline": {
         "name": "Pipeline Pulse — O&G AI Monitoring",
@@ -461,6 +369,9 @@ INSTALL_PLANS = {
         ],
         "launch_cmd": "bash $HOME/demos/grant-machine/start_demo_8095.sh",
         "port": 8095,
+        # Calls the internet at runtime (live grants.gov search, optional SearXNG
+        # web research), so its launcher card must never carry an Air-Gap tag.
+        "network": "online",
         "port_path": "/",
         # /api/health returns status:"ok" as soon as the process is up, with a
         # separate llm:"ok"|"unreachable" field — "app up, model cold" must not read
@@ -569,39 +480,6 @@ INSTALL_PLANS = {
         },
     },
 
-    "mission": {
-        "name": "Mission Continues",
-        "dir": "mission-continues",
-        # Thin client over host Ollama, the wildfire shape. The simulation is
-        # pure Python on the Grace CPU; the model only picks between candidates
-        # the simulation already validated. No GPU in the container, so no
-        # profile overrides and no `requires`.
-        "steps": [
-            # Shared with Grant Machine and Wildfire: a no-op when either is installed.
-            {"label": "Pulling advisor model (~22GB — qwen3.6:35b)", "cmd": "ollama pull qwen3.6:35b"},
-            {"label": "Registering Ollama model (mission-advisor, 4k context)",
-             "cmd": "ollama list | grep -q '^mission-advisor' || (cd {dir} && ollama create mission-advisor -f Modelfile.mission)"},
-            {"label": "Building Docker container", "cmd": "cd {dir} && docker compose build"},
-        ],
-        "launch_cmd": "cd {dir} && bash ./start.sh -d",
-        # 8099: next free slot after wildfire (8098). One port only -- inference
-        # is host Ollama on 11434, so there are no extra_ports to free.
-        "port": 8099,
-        "port_path": "/",
-        "health_url": "http://localhost:8099/api/health",
-        "teardown_strategy": {"type": "docker_compose"},
-        "discovery": {"type": "docker_container", "patterns": ["mission-continues"]},
-        "readiness_check": {
-            "files": [
-                "~/demos/mission-continues/backend/main.py",
-                "~/demos/mission-continues/backend/sim.py",
-                "~/demos/mission-continues/frontend/index.html",
-                "~/demos/mission-continues/scenario/town.json",
-            ],
-            "ollama_model": "mission-advisor",
-            "path": "~/demos/mission-continues",
-        },
-    },
     "metro311": {
         "name": "Louisville 311 Service Desk",
         "dir": "louisville-311",
@@ -626,8 +504,8 @@ INSTALL_PLANS = {
              "heartbeat": {"label": "basemap", "path": "{dir}/data/tiles", "total_gb": 0.035}},
         ],
         "launch_cmd": "cd {dir} && bash ./start.sh -d",
-        # 8100: 8099 went to Mission Continues, registered the same day; this is the
-        # next free slot. One port only -- inference
+        # 8100: 8099 was taken by Mission Continues (since retired; 8099 is free).
+        # One port only -- inference
         # is host Ollama on 11434, so there are no extra_ports to free.
         "port": 8100,
         "port_path": "/",

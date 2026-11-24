@@ -63,24 +63,12 @@ def test_the_robot_demo_is_refused_on_amd_with_a_reason(as_profile):
     assert PLANS["medical"]["requires"]["profiles"] == ["nvidia-cuda"]
 
 
-def test_maritime_has_a_real_amd_path_not_a_refusal(as_profile):
-    """Its default stack is nvcr.io vLLM + an FP8 checkpoint, neither of which
-    works on gfx1151 -- but backend/main.py only speaks OpenAI-compatible
-    /chat/completions, so on AMD it points at host Ollama instead."""
-    as_profile("amd-rocm")
-    assert server.plan_is_supported(PLANS["maritime"])
-    steps = " ".join(s["cmd"] for s in server.resolve_plan(PLANS["maritime"])["steps"])
-    assert "docker-compose.amd.yml" in steps
-    assert "FP8" not in steps, "the FP8 checkpoint cannot be served on ROCm"
-    assert "ollama pull" in steps
-
-
 def test_ollama_backed_demos_run_on_every_profile(as_profile):
     """These talk to host Ollama over HTTP and touch no GPU API, which is the
     whole reason they are free to port."""
     for profile in ("nvidia-cuda", "amd-rocm", "cpu-only"):
         as_profile(profile)
-        for demo_id in ("grant", "pii", "pharmacy", "ballistics", "vehicle", "wildfire", "mission", "metro311"):
+        for demo_id in ("grant", "pii", "pharmacy", "isr", "vehicle", "wildfire", "metro311"):
             assert server.plan_is_supported(PLANS[demo_id]), f"{demo_id} blocked on {profile}"
 
 
