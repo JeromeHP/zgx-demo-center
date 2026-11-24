@@ -317,7 +317,7 @@ async def api_alert(req: Request):
                 "model": OLLAMA_MODEL,
                 "prompt": prompt,
                 "stream": True,
-                "keep_alive": -1,
+                "keep_alive": "30m",  # like the other demos; -1 pinned the 70B after stop
                 "options": {"num_predict": 160, "temperature": 0.4},
             }
             try:

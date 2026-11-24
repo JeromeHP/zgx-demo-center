@@ -775,14 +775,46 @@ async def _teardown_plan(plan: dict):
         )
 
 
+def demo_ollama_models(plan: dict) -> list[str]:
+    """Host Ollama models a demo loads: its readiness model plus `ollama_models`."""
+    models = [(plan.get("readiness_check") or {}).get("ollama_model"), *(plan.get("ollama_models") or [])]
+    return list(dict.fromkeys(m for m in models if m))
+
+
+def models_to_release(demo_id: str, running: list[str]) -> list[str]:
+    """The stopped demo's models that no other running demo still uses.
+
+    Several demos share a model (qwen3.6:35b, llama3.1:70b); unloading one out
+    from under a demo that is still up would make its next answer a cold load.
+    """
+    in_use = {m for other in running if other != demo_id
+              for m in demo_ollama_models(INSTALL_PLANS.get(other, {}))}
+    return [m for m in demo_ollama_models(INSTALL_PLANS[demo_id]) if m not in in_use]
+
+
+async def _release_models(models: list[str]) -> None:
+    # timeout-bounded like exit_kiosk: a wedged GPU can make `ollama stop` hang.
+    for m in models:
+        proc = await asyncio.create_subprocess_exec(
+            "timeout", "10", "ollama", "stop", m,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        await proc.wait()
+
+
 @app.post("/stop/{demo_id}")
 async def stop_demo(demo_id: str):
-    """Stop a running demo via its declared teardown_strategy, then port-kill fallthrough."""
+    """Stop a running demo via its declared teardown_strategy, then port-kill
+    fallthrough, then unload its Ollama models so nothing stays resident."""
     plan = INSTALL_PLANS.get(demo_id)
     if not plan:
         return {"ok": False, "error": "Unknown demo"}
     await _teardown_plan(plan)
-    return {"ok": True}
+    running = (await get_running())["running"]
+    released = models_to_release(demo_id, running)
+    await _release_models(released)
+    return {"ok": True, "released": released}
 
 @app.get("/start/{demo_id}")
 async def start_demo_stream(demo_id: str):

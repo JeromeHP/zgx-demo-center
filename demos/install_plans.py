@@ -66,6 +66,10 @@ INSTALL_PLANS = {
         "health_url": "http://localhost:8000/api/health",
         "teardown_strategy": {"type": "docker_compose"},
         "discovery": {"type": "docker_container", "patterns": ["pharmacy", "healthcare", "drug"]},
+        # Host Ollama models this demo loads, beyond any readiness_check model.
+        # /stop unloads them (unless another running demo uses one), so stopping
+        # the demo leaves nothing resident: mixtral for answers, nomic for RAG.
+        "ollama_models": ["medical-mixtral", "nomic-embed-text"],
     },
     "pii": {
         "name": "PII Redaction Agent",

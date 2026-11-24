@@ -30,9 +30,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import install_plans  # noqa: E402
 
 OLLAMA = "http://127.0.0.1:11434"
-# Pharmacy's model is named in its compose file (OLLAMA_MODEL), not in a
-# readiness_check, because its readiness is the container's own /api/health.
-OVERRIDES = {"pharmacy": "medical-mixtral"}
 
 
 def _call(path: str, body: dict | None = None, timeout: float = 900) -> dict:
@@ -45,12 +42,14 @@ def _call(path: str, body: dict | None = None, timeout: float = 900) -> dict:
         return json.loads(r.read() or b"{}")
 
 
-def demo_models() -> dict[str, str]:
+def demo_models() -> dict[str, list[str]]:
+    """Same rule as demo_install_server.demo_ollama_models (what /stop unloads)."""
     out = {}
     for demo_id, plan in install_plans.INSTALL_PLANS.items():
-        model = OVERRIDES.get(demo_id) or (plan.get("readiness_check") or {}).get("ollama_model")
-        if model:
-            out[demo_id] = model
+        models = [(plan.get("readiness_check") or {}).get("ollama_model"), *(plan.get("ollama_models") or [])]
+        models = list(dict.fromkeys(m for m in models if m))
+        if models:
+            out[demo_id] = models
     return out
 
 
@@ -73,12 +72,14 @@ def main() -> int:
         print(f"Refusing: Ollama already has loaded models ({names}). Stop the demos first.")
         return 1
     cache: dict[str, tuple[float, float]] = {}
-    print(f"{'demo':<10} {'model':<22} {'resident GB':>11} {'load s':>7}")
-    for demo_id, model in demo_models().items():
-        if model not in cache:
-            cache[model] = measure(model)
-        gb, secs = cache[model]
-        print(f"{demo_id:<10} {model:<22} {gb:>11.1f} {secs:>7.1f}")
+    print(f"{'demo':<10} {'models':<36} {'resident GB':>11} {'load s':>7}")
+    for demo_id, models in demo_models().items():
+        for m in models:
+            if m not in cache:
+                cache[m] = measure(m)
+        gb = sum(cache[m][0] for m in models)
+        secs = sum(cache[m][1] for m in models)
+        print(f"{demo_id:<10} {' + '.join(models):<36} {gb:>11.1f} {secs:>7.1f}")
     return 0
 
 
