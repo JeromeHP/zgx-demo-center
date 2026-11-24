@@ -51,6 +51,8 @@ Options:
   --force             Reinstall everything even if already present
   --skip-<demo>       Skip a specific demo by id (can be repeated)
                       e.g. --skip-pharmacy --skip-isr
+                      ids: pharmacy pii isr medical vision spectrum pipeline
+                           grant vehicle wildfire mission
 
 Example:
   ./install.sh --dry-run

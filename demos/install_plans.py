@@ -59,7 +59,7 @@ INSTALL_PLANS = {
             # skipped if 'ollama list' already shows it. cd {dir} so the Modelfile's
             # relative `FROM ./models/medical-ft-mixtral-q4` resolves.
             {"label": "Registering Ollama model (medical-mixtral)", "cmd": "ollama list | grep -q '^medical-mixtral' || (cd {dir} && ollama create medical-mixtral -f Modelfile.medical)"},
-            {"label": "Building Docker image (~15 min — compiles llama.cpp CUDA sm_120)", "cmd": "cd {dir} && docker compose build"},
+            {"label": "Building Docker container (thin FastAPI client — inference is host Ollama)", "cmd": "cd {dir} && docker compose build"},
         ],
         "launch_cmd": "cd {dir} && bash ./start.sh -d",
         "port": 8000,
