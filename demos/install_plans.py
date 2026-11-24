@@ -365,6 +365,9 @@ INSTALL_PLANS = {
         ],
         "launch_cmd": "bash $HOME/demos/grant-machine/start_demo_8095.sh",
         "port": 8095,
+        # Calls the internet at runtime (live grants.gov search, optional SearXNG
+        # web research), so its launcher card must never carry an Air-Gap tag.
+        "network": "online",
         "port_path": "/",
         # /api/health returns status:"ok" as soon as the process is up, with a
         # separate llm:"ok"|"unreachable" field — "app up, model cold" must not read

@@ -124,7 +124,7 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 ## Constraints and known issues
 
 - **Port 8000 is shared.** Pharmacy and PII both listen on 8000. Only one can be running at a time. The launcher is aware of this and will warn if you try to start a second.
-- **GPU memory pressure.** llama3.1:70b alone occupies ~42 GB of unified memory. Before launching the vLLM-based demo (Robotic), call `/ollama_release` from the launcher to evict resident Ollama models.
+- **GPU memory pressure.** llama3.1:70b alone occupies ~48 GB of unified memory once loaded (42 GB on disk; measured with `scripts/measure_model_memory.py`). Before launching the vLLM-based demo (Robotic), call `/ollama_release` from the launcher to evict resident Ollama models.
 - **INT8 inference is broken on SM 12.1.** The TensorRT calibration scales are silently discarded and the engine falls back to FP16/FP32. Use FP16 baselines only.
 - **TensorRT containers 24.12 and 25.02 fail on GB10.** Use `nvcr.io/nvidia/tensorrt:25.05-py3` for any engine builds. Native engines built with host TRT 10.15.1 are not version-compatible with engines built inside the container — pick one and stick with it per demo.
 

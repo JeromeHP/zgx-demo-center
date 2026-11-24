@@ -54,3 +54,23 @@ def test_unknown_skip_id_is_refused(monkeypatch):
 def test_card_deployment_tag_matches_docker_demos(key):
     deploy = re.findall(r'data-color="slate">(Docker|Native)<', CARDS[key])
     assert deploy == (["Docker"] if key in DOCKER_DEMOS else ["Native"])
+
+
+ROW_META = dict(re.findall(r'id="row-(\w+)">.*?ir-meta">([^<]*)', HTML, re.S))
+MEM_GB = {k: int(v) for k, v in re.findall(
+    r"(\w+):(\d+)", re.search(r"const MEM_GB = \{(.*?)\};", HTML, re.S).group(1))}
+
+
+@pytest.mark.parametrize("key", sorted(CARDS))
+def test_memory_figures_agree(key):
+    """Card, install row and MEM_GB state one number (scripts/measure_model_memory.py)."""
+    card = re.search(r"</strong>~(\d+)GB", CARDS[key]).group(1)
+    row = re.search(r"~(\d+)GB", ROW_META[key]).group(1)
+    assert int(card) == int(row) == MEM_GB[key]
+
+
+@pytest.mark.parametrize("key", sorted(CARDS))
+def test_online_demos_are_not_tagged_air_gap(key):
+    online = install_plans.INSTALL_PLANS[key].get("network") == "online"
+    tagged = ">Air-Gap<" in CARDS[key]
+    assert not (online and tagged)
