@@ -28,25 +28,6 @@ every existing consumer ignores them:
 
 # ── Install sequences per demo ─────────────────────────────────────────────
 INSTALL_PLANS = {
-    "medical": {
-        "name": "Robotic Medical Triage Voice Agent",
-        "dir": "Robotic-medical-AI-assistant",
-        "steps": [
-            {"label": "Source vendored — no clone needed", "cmd": "echo 'Source vendored in monorepo — skipping upstream clone.'"},
-            {"label": "Downloading models (~4GB — Llama 3.1 8B AWQ + Piper TTS)", "cmd": "cd {dir} && bash ./scripts/download_models.sh 2>/dev/null || python3 -c \"from huggingface_hub import snapshot_download; snapshot_download('hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4', local_dir='models/Llama-3.1-8B-Instruct-AWQ-INT4')\"",
-             "heartbeat": {"label": "medical models", "path": "{dir}/models", "total_gb": 4}},
-            {"label": "Building Docker image (~10 min — compiles whisper.cpp CUDA)", "cmd": "cd {dir}/docker && docker build --no-cache -t consent-agent:latest -f Dockerfile.api ."},
-        ],
-        "launch_cmd": "cd {dir}/scripts && bash ./start_services.sh",
-        "port": 8090,
-        "note": "Requires Pollen Reachy Mini robot on same network.",
-        "health_url": "http://localhost:8090/health",
-        "teardown_strategy": {"type": "docker_compose"},
-        "discovery": {"type": "docker_container", "patterns": ["consent", "medical"]},
-        # nvcr.io/nvidia/vllm, awq_marlin (a CUDA-only kernel) and a whisper.cpp
-        # build pinned to CMAKE_CUDA_ARCHITECTURES=121. Out of scope for AMD.
-        "requires": {"profiles": ["nvidia-cuda"]},
-    },
     "pharmacy": {
         "name": "Clinical Drug Interaction Analysis",
         "dir": "healthcare-pharmacy-containerized-docker",

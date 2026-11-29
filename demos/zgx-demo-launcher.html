@@ -663,32 +663,6 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
       </div>
     </div>
 
-    <!-- ROBOTIC MEDICAL -->
-    <div class="install-row" id="row-medical">
-      <div class="ir-header">
-        <div class="ir-icon" style="--icon-color:var(--ind-robotics)"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg></div>
-        <div class="ir-info"><div class="ir-name">Robotic Medical Triage Voice Agent</div><div class="ir-meta">Healthcare · Port 8090 · ~6GB · Requires Reachy Mini robot hardware</div></div>
-        <span class="tag" style="--card-color:#0096d6">Docker + Robot</span>
-        <span class="ibadge ib-missing" id="status-medical">Needs Setup</span>
-        <div class="ir-actions">
-          <button class="btn btn-install" id="btn-medical" onclick="startInstall('medical')">⬇ Install</button>
-          
-        </div>
-      </div>
-      <div class="ir-reqs">
-        <div class="rline met"><span class="ri">✓</span> <span class="hw-docker">—</span> · <span class="hw-runtime">—</span> · <span class="hw-mem">—</span> · <span class="hw-gpu">—</span></div>
-        <div class="rline unmet"><span class="ri">✗</span> Pollen Reachy Mini robot (separate hardware — must be on same network)</div>
-        <div class="rline unmet"><span class="ri">✗</span> Llama-3.1-8B-AWQ-INT4 (~4GB) — not downloaded</div>
-        <div class="rline unmet"><span class="ri">✗</span> Docker image build ~10 min (compiles whisper.cpp CUDA)</div>
-      </div>
-      <div class="install-console" id="console-medical">
-        <div class="ic-toolbar"><span class="ic-title" id="ict-medical">Installing…</span><button class="ic-close" onclick="closeConsole('medical')">✕</button></div>
-        <div class="step-bar" id="steps-medical"></div>
-        <div class="step-label" id="steplbl-medical">Preparing…</div>
-        <div class="ic-output" id="out-medical"></div>
-      </div>
-    </div>
-
   </div><!-- /install-list -->
 
   <div class="legend-row">
@@ -730,7 +704,7 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
 <script>
 const API = `http://${window.location.hostname}:8086`;
 const nanoIP = window.location.hostname;
-const DEMO_IDS = ['pharmacy','pii','isr','medical','pipeline','vision','spectrum','grant','vehicle','wildfire','metro311'];
+// DEMO_IDS is populated from GET /demos by initDemoMap() at load.
 const STEP_COUNTS = {pharmacy:3,pii:3,isr:2,medical:3,pipeline:0,vision:0,spectrum:3,grant:4,vehicle:3,wildfire:6,metro311:5};
 
 // ── Phase 3 demo shell ────────────────────────────────────────────────────
@@ -895,17 +869,16 @@ function applyHardwareToCards(hw) {
     el.textContent = hw.docker ? hw.docker.replace(/^Docker version /, 'v').split(',')[0] : 'unknown');
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
   // Counted, not typed: the hardcoded figure said 10 while 11, then 12, cards
   // were on the page, because nobody registering a demo knew it was there.
   document.getElementById('pill-demo-count').textContent =
     '● ' + document.querySelectorAll('.card[data-demo]').length + ' Demos';
+  await initDemoMap();
   loadSysinfo();
   checkAPI();
   checkBenchStatus();
-  checkRobotStatus();
   refreshLoadTimes();
-  setInterval(checkRobotStatus, 15000);
 });
 
 async function installAll() {
@@ -915,7 +888,7 @@ async function installAll() {
   // so. It was also blind to hardware. Ask the server, which filters by the
   // detected accelerator and preserves install order (vision must precede
   // spectrum: it installs the TensorRT wheel spectrum depends on).
-  let ids = ['pharmacy','pii','medical'];
+  let ids = ['pharmacy','pii'];
   try {
     const body = await (await fetch(API + '/demos')).json();
     const usable = body.demos.filter(d => d.supported).map(d => d.id);
@@ -953,53 +926,48 @@ async function installAll() {
 }
 
 
-// All values are arrays of ports occupied by the demo. First port is the
-// primary user-facing port (used for display and for opening the demo URL).
-// Additional ports participate in collision detection and port-check polling.
-const PORT_CONFLICTS = {
-  pharmacy: [8000], pii: [8000], isr: [8093],
-  medical: [8090],
-  pipeline: [8088], vision: [8094], spectrum: [8089], grant: [8095],
-  vehicle: [8097], wildfire: [8098], metro311: [8100]
-};
+// Port / path / health map — single source of truth is install_plans.py,
+// served by the install API at GET /demos. The launcher populates these at
+// load (initDemoMap) so no port, path or health URL is maintained twice.
+let PORT_CONFLICTS = {};
+let PORT_PATHS = {};
+let HEALTH_CHECK_PATHS = {};
+let HEALTH_CHECK_DEMOS = [];
+let DEMO_IDS = [];
+
 function portsOverlap(a, b) {
   for (const p of a) if (b.includes(p)) return true;
   return false;
 }
+
 // Every demo is checked over HTTP, never by bare TCP connect. A TCP accept only
 // proves something bound the port, not that the demo can answer yet.
 // NOTE: only the PATH is sent — /health_check takes host:port from the plan's
 // health_url in install_plans.py.
-const HEALTH_CHECK_DEMOS = ['pharmacy', 'pii', 'isr', 'medical',
-                            'pipeline', 'vision', 'spectrum',
-                            'grant', 'vehicle', 'wildfire', 'metro311'];
-const HEALTH_CHECK_PATHS = {
-  'pharmacy': '/api/health',
-  'pii': '/api/health',
-  'isr': '/api/health',
-  'medical': '/health',
-  'pipeline': '/api/status',
-  'vision': '/api/status',
-  'spectrum': '/api/status',
-  // 200 as soon as the process is up; the payload's separate llm field says
-  // whether the model endpoint is reachable. "App up, model cold" is not a
-  // failed launch.
-  'grant': '/api/health',
-  'vehicle': '/api/health',
-  // Reports degraded (not an error) while the model is cold; 200 once data is loaded.
-  'wildfire': '/api/health',
-  // Same shape as wildfire: degraded while the model is cold, 200 once data is loaded.
-  'metro311': '/api/health'
-};
-const PORT_PATHS = {
-  pharmacy:'/', pii:'/app/', isr:'/',
-  medical:'/',
-  pipeline:'/', vision:'/', spectrum:'/', grant:'/', vehicle:'/', wildfire:'/', metro311:'/'
-};
+
+// Fetch the canonical demo map from the install API and populate the lookup
+// tables the rest of this page reads (PORT_CONFLICTS, PORT_PATHS,
+// HEALTH_CHECK_PATHS, HEALTH_CHECK_DEMOS, DEMO_IDS).
+async function initDemoMap() {
+  try {
+    const r = await fetch(API + '/demos', { signal: AbortSignal.timeout(3000) });
+    if (!r.ok) return;
+    const data = await r.json();
+    for (const d of data.demos || []) {
+      const id = d.id;
+      const ports = [d.port, ...(d.extra_ports || [])].filter(Boolean);
+      PORT_CONFLICTS[id] = ports;
+      PORT_PATHS[id] = d.path || '/';
+      if (d.health_path) HEALTH_CHECK_PATHS[id] = d.health_path;
+      DEMO_IDS.push(id);
+      if (d.health_path) HEALTH_CHECK_DEMOS.push(id);
+    }
+  } catch {}
+}
 const MEM_GB = {
-  pharmacy:30, pii:24, isr:7, medical:6, pipeline:48, vision:23, spectrum:48, grant:23, vehicle:16, wildfire:23, metro311:23
+  pharmacy:30, pii:24, isr:7, pipeline:48, vision:23, spectrum:48, grant:23, vehicle:16, wildfire:23, metro311:23
 };
-const DOCKER_DEMOS = ['pharmacy','pii','isr','medical','vehicle','wildfire','metro311'];
+const DOCKER_DEMOS = ['pharmacy','pii','isr','vehicle','wildfire','metro311'];
 
 // Track what is currently running
 let runningDemos = new Set();
@@ -1012,7 +980,7 @@ async function refreshRunning() {
     d.running.forEach(id => { setRunningState(id); updateCardState(id, 'live'); });
     updateStatusBar();
     // Re-enable start buttons for non-running installed demos
-    ['pharmacy','pii','medical'].forEach(id => {
+    ['pharmacy','pii'].forEach(id => {
       if (!runningDemos.has(id)) {
         const sb = document.getElementById('start-' + id);
         if (sb && sb.className.includes('btn-running')) {
@@ -1399,7 +1367,7 @@ async function loadAndOpen(id) {
   const path = PORT_PATHS[id];
 
   // Release Ollama GPU memory before starting vLLM/Ollama demos
-  const VLLM_DEMOS = ['medical', 'pharmacy'];
+  const VLLM_DEMOS = ['pharmacy'];
   const OLLAMA_DEMOS = ['pipeline', 'pii', 'vision', 'spectrum', 'grant', 'metro311'];
   if ((VLLM_DEMOS.includes(id) || OLLAMA_DEMOS.includes(id)) && !runningDemos.has(id)) {
     try {
@@ -1580,38 +1548,6 @@ function updateStatusBar() {
   txt.textContent = name + ' is loaded and running on port ' + port;
 }
 
-async function checkRobotStatus() {
-  try {
-    const r = await fetch(API+'/robot_check');
-    const d = await r.json();
-    const btn = document.getElementById('card-btn-medical');
-    const robotWarn = document.getElementById('robot-warn-medical');
-
-    if (d.robot_found) {
-      if (btn) {
-        btn.removeAttribute('disabled');
-        btn.style.background = '';
-        btn.style.color = '';
-        btn.style.border = '';
-        btn.style.cursor = '';
-        btn.style.pointerEvents = '';
-        btn.textContent = '▶ Load Demo';
-        btn.onclick = () => loadAndOpen('medical');
-        btn.className = 'btn btn-primary';
-      }
-      if (robotWarn) {
-        robotWarn.style.color = '#16a34a';
-        robotWarn.textContent = '✓ Reachy Mini detected on network';
-      }
-    } else {
-      if (robotWarn) {
-        robotWarn.style.color = '#d97706';
-        robotWarn.textContent = '⚠ Requires Reachy Mini robot';
-      }
-    }
-  } catch {}
-}
-
 async function checkBenchStatus() {
   try {
     const r = await fetch(API+'/bench_status');
@@ -1762,7 +1698,6 @@ function updateCardState(id, state){
   const badge = document.getElementById(`status-${id}`);
   const cbadge = document.getElementById(`cbadge-${id}`);
   const installBtn = document.getElementById(`btn-${id}`);
-  const isMedical = (id === 'medical');
   const card = cbadge ? cbadge.closest('.card') : null;
 
   // Ensure the running badge exists once, sitting next to cbadge
@@ -1776,21 +1711,21 @@ function updateCardState(id, state){
   if(state === 'needs-setup'){
     if(badge){badge.className='ibadge ib-warn';badge.textContent='Needs Setup';}
     if(cbadge){cbadge.className='ibadge ib-warn';cbadge.textContent='Needs Setup';}
-    if(cardBtn && !isMedical){cardBtn.className='btn btn-action';cardBtn.textContent='Install';cardBtn.style.pointerEvents='auto';cardBtn.onclick=()=>openModal(parseInt(cardBtn.closest('.card').dataset.demo));}
+    if(cardBtn){cardBtn.className='btn btn-action';cardBtn.textContent='Install';cardBtn.style.pointerEvents='auto';cardBtn.onclick=()=>openModal(parseInt(cardBtn.closest('.card').dataset.demo));}
     if(installBtn){installBtn.style.display='';installBtn.className='btn btn-install';installBtn.textContent='⬇ Install';}
     if(card){card.classList.remove('is-running');}
     clearTicker(id);
   } else if(state === 'ready'){
     if(badge){badge.className='ibadge ib-ok';badge.textContent='Installed';}
     if(cbadge){cbadge.className='ibadge ib-ok';cbadge.textContent='Installed';}
-    if(cardBtn && !isMedical){cardBtn.className='btn btn-action';cardBtn.textContent='▶ Load Demo';cardBtn.style.pointerEvents='auto';cardBtn.removeAttribute('disabled');cardBtn.onclick=()=>loadAndOpen(id);}
+    if(cardBtn){cardBtn.className='btn btn-action';cardBtn.textContent='▶ Load Demo';cardBtn.style.pointerEvents='auto';cardBtn.removeAttribute('disabled');cardBtn.onclick=()=>loadAndOpen(id);}
     if(installBtn){installBtn.style.display='none';}
     if(card){card.classList.remove('is-running');}
     clearTicker(id);
   } else if(state === 'live'){
     if(badge){badge.className='ibadge ib-live';badge.textContent='● Live';}
     if(cbadge){cbadge.className='ibadge ib-live';cbadge.textContent='● Live';}
-    if(cardBtn && !isMedical){cardBtn.className='btn btn-live';cardBtn.textContent='▶ Launch';cardBtn.style.pointerEvents='auto';cardBtn.removeAttribute('disabled');cardBtn.onclick=()=>openDemo(id);}
+    if(cardBtn){cardBtn.className='btn btn-live';cardBtn.textContent='▶ Launch';cardBtn.style.pointerEvents='auto';cardBtn.removeAttribute('disabled');cardBtn.onclick=()=>openDemo(id);}
     if(installBtn){installBtn.style.display='none';}
     if(card){card.classList.add('is-running');}
     setTickerRunning(id);
@@ -1798,7 +1733,7 @@ function updateCardState(id, state){
     // Transitional state after Return: same visual as 'live' but with "Stopping..." text.
     if(badge){badge.className='ibadge ib-live';badge.textContent='● Stopping...';}
     if(cbadge){cbadge.className='ibadge ib-live';cbadge.textContent='● Stopping...';}
-    if(cardBtn && !isMedical){cardBtn.className='btn btn-loading';cardBtn.textContent='⏳ Stopping…';cardBtn.style.pointerEvents='none';cardBtn.setAttribute('disabled','disabled');}
+    if(cardBtn){cardBtn.className='btn btn-loading';cardBtn.textContent='⏳ Stopping…';cardBtn.style.pointerEvents='none';cardBtn.setAttribute('disabled','disabled');}
     if(installBtn){installBtn.style.display='none';}
     if(card){card.classList.add('is-running');}
     setTickerRunning(id);
@@ -2020,12 +1955,7 @@ const DEMOS=[
    talk:'"47 billion parameters running entirely on-prem. Clinical DDI database embedded locally — 302,000 drug interactions retrieved in milliseconds. Enter any drug combination: severity sourced from the database, clinical narrative generated by the model. No data leaves the device."',
    pts:[{s:'RAG-augmented DDI database',t:' — 302,000 clinically validated interactions, fully on-device.'},{s:'Complex polypharmacy',t:' — multi-drug cases with age, conditions, and lab values.'},{s:'HIPAA-compliant',t:' — patient data and drug queries never leave the Nano.'},{s:'Air-gapped capable',t:' — no internet required after initial setup.'}],
    },
-  {id:9,icon:'🤖',color:'#0096d6',kicker:'Healthcare · Robotics',title:'Robotic Medical Triage Voice Agent',port:8090,path:'/',
-   desc:'Fully local voice triage on HP ZGX Nano + Pollen Robotics Reachy Mini. Whisper STT on GPU (sm_121), Llama 3.1 8B AWQ via vLLM, Piper TTS. Sub-2-second response. Zero cloud APIs.',
-   talk:'"All speech recognition, language understanding, and speech synthesis run on this HP ZGX Nano. Total response time is under two seconds. The patient\'s data never leaves this room."',
-   pts:[{s:'Sub-2-second response',t:' — whisper.cpp CUDA for Blackwell (sm_121) is 50× faster than CPU.'},{s:'Fully air-gapped',t:' — works with zero internet. Critical for HIPAA, government, and defense.'},{s:'Expressive robot presence',t:' — antenna and head movements show listening, thinking, and speaking states.'},{s:'Live transcript dashboard',t:' — real-time display with token counter, export as medical record.'}],
-   },
-  {id:10,icon:'🏙️',color:'#1d4e89',kicker:'Public Sector · City Services',title:'Louisville 311 Service Desk',port:8100,path:'/',
+  {id:9,icon:'🏙️',color:'#1d4e89',kicker:'Public Sector · City Services',title:'Louisville 311 Service Desk',port:8100,path:'/',
    desc:'Louisville Metro publishes every 311 service request as open data; this demo loads every year from 2010 to 2026 (2.4 million requests; the agents work 2025 and 2026, 55 request types) and puts local AI agents to work on them. Dispatch: replay a real day — requests arrive in the city\'s own order and a triage agent classifies each one from its description (blind to the type the city filed, then scored against it), sets a priority above the playbook\'s hazard-phrase floor, checks nearby open requests for duplicates and routes it by the playbook; anything that changes who does the work, every P1 and every sensitive case goes to a person, or to a fail-safe countdown in hands-free mode. Plan: every request type has an editable playbook (owner, mode, SLA, on-site time); a planner agent per crew program takes an OR-Tools draft and handles the exceptions — hotspot sweeps, P1 overtime or escalation, deferrals with reasons, follow-up inspections, appointment slots — then briefs each crew, and its plan is shown against first-come-first-served on the same crews before a supervisor approves, overrides or sends it back. Research: plain-English questions over 2010–2026 become checked SQL with a map; the old systems\' type codes are mapped onto today\'s types, and what each year lacks (close dates, descriptions, locations) is said. Deep mode: an agent works the question with tools — checked SQL, a BM25 full-text index over 737,000 resident descriptions, charts, the map — for up to 8 turns, and every number in its briefing is checked against what the tools returned; any that are not are underlined, never hidden. Insights: the live backlog by age (older requests still open in the records counted apart), where requests are rising (H3 cells, the last 13 weeks against the same weeks a year earlier, shown only if they rise beyond chance), and district response times adjusted for each district\'s mix of request types — computed by SQL that is shown with each figure, with a director\'s briefing from the local model whose numbers are checked the same way. Booth loop: the whole flow hands-free on repeat; every live cycle is recorded, and if the model stops answering the booth plays a recording of a real earlier cycle under a banner naming when and on what hardware it was recorded, then returns to live when the model answers. The city publishes no crew data, so crews and depots are simulated and labelled as such everywhere.',
    talk:'"This is a real city\'s 311 queue. The agent reads each call the way a dispatcher would — without peeking at how the city filed it — and when it disagrees in a way that changes who does the work, it asks a person. Then a second agent turns the backlog into tomorrow\'s routes: it sweeps the dumping hotspots, makes sure every P1 is on a truck or in front of a supervisor, and shows you how much better that is than first-come-first-served. Nothing leaves this box."',
    pts:[{s:'Blind triage, scored honestly',t:' — the agent never sees the filed type or the request id; agreement with the city\'s label is reported as agreement, not accuracy.'},{s:'Playbooks per request type',t:' — owner, mode, SLA and hazard phrases for all 55 types, editable by a supervisor; every run pins the version it used.'},{s:'Agent plans, solver routes',t:' — OR-Tools drafts; the planner agent handles sweeps, P1s, overtime and deferrals with reasons; a gate refuses an incomplete plan.'},{s:'People decide',t:' — review queue for triage, approve / override / send back for plans, and an audit log of every decision.'},{s:'Residents are told',t:' — a status note per request from the plan\'s facts; a model rewrite (or Spanish) is shown only if every date and agency survives and nothing is claimed as fixed.'}],
@@ -2034,7 +1964,7 @@ const DEMOS=[
 
 // Maps a DEMOS entry's numeric id → the string demo key used by openDemo /
 // PORT_CONFLICTS / PORT_PATHS (which are string-keyed, e.g. 'vision').
-const DEMO_KEY_BY_ID=['grant','pii','wildfire','vehicle','spectrum','pipeline','vision','isr','pharmacy','medical','metro311'];
+const DEMO_KEY_BY_ID=['grant','pii','wildfire','vehicle','spectrum','pipeline','vision','isr','pharmacy','metro311'];
 
 function openModal(idx){
   const d=DEMOS[idx];

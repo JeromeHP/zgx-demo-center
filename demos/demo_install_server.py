@@ -120,6 +120,8 @@ async def demos():
             "name": plan.get("name", demo_id),
             "port": plan.get("port"),
             "path": plan.get("port_path", "/"),
+            "health_path": (urlsplit(plan.get("health_url", "")).path or "/"),
+            "extra_ports": plan.get("extra_ports") or [],
             "supported": not needs or profile in needs,
             "requires": needs or [],
             "steps": len(resolve_plan(plan).get("steps", [])),
@@ -304,28 +306,6 @@ async def health_check(demo_id: str, path: str | None = None):
     default_path = parts.path or "/"
     url = base + (path if path else default_path)
     return await check_http_health(url)
-
-@app.get("/robot_check")
-async def robot_check():
-    """Check if a Reachy Mini robot is reachable on the local network."""
-    import httpx
-    urls_to_try = [
-        "http://reachy-mini.local:8000/api/apps/list-available",
-        "http://reachy-mini.local:8000/",
-    ]
-    async with httpx.AsyncClient(timeout=3.0) as client:
-        for url in urls_to_try:
-            try:
-                resp = await client.get(url)
-                if resp.status_code in [200, 404]:
-                    return {
-                        "robot_found": True,
-                        "url": url,
-                        "status": resp.status_code,
-                    }
-            except Exception:
-                continue
-    return {"robot_found": False}
 
 @app.get("/bench_status")
 async def bench_status():
