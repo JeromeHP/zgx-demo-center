@@ -106,27 +106,18 @@ and back-end ports ride whichever host you open the launcher on.
 > is a blank iframe or a dead demo. This is the "ports don't forward reliably"
 > symptom. Use VS Code for editing and the terminal only.
 
-## Port map (authoritative — from launcher PORT_CONFLICTS / PORT_PATHS)
+## Port map
 
-| Service      | Port         | Path                    | Notes                                  |
-|--------------|--------------|-------------------------|----------------------------------------|
-| Launcher UI  | 8085         | /zgx-demo-launcher.html |                                        |
-| Install API  | 8086         | /health                 | FastAPI/uvicorn, SSE                   |
-| pipeline     | 8088         | /                       | Pipeline Pulse                         |
-| spectrum     | 8089         | /                       | TRT jam classifier + 70B briefs        |
-| vision       | 8094         | /                       | YOLO26s-seg TRT                        |
-| grant        | 8095         | /                       | Grant Machine — Ollama qwen3.6:35b     |
-| searxng      | 8096         | /search                 | loopback only; optional, Discover web search |
-| vehicle      | 8097         | /                       | Vehicle Inspection — Ollama mistral-small3.2 |
-| wildfire     | 8098         | /                       | Wildfire History Atlas — Ollama qwen3.6:35b + DuckDB |
-| metro311     | 8100         | /                       | Louisville 311 Service Desk — Ollama qwen3.6:35b + DuckDB |
-| pharmacy     | 8000         | /                       | shares 8000                            |
-| pii          | 8000         | /app/                   | shares 8000 — PII Redaction Agent, Ollama qwen3.6:35b |
-| isr          | 8093         | /                       | Multi-Domain ISR Analyst — Ollama qwen2.5vl:7b |
-| medical      | 8090         | /                       | **disabled** — needs Reachy robot      |
+The canonical port / path / health map is served live by the install API at
+`GET /demos` (built from `demos/install_plans.py`, the single source of truth).
+The launcher reads it at load via `initDemoMap()`, so no port is maintained by
+hand in the HTML anymore. Run `bash demos/run_demos.sh` then hit
+`http://<host>:8086/demos` to see the current map for this box.
 
-> pharmacy / pii share **:8000** — only one of the two runs at a time; the
-> launcher stops one before starting another on that port.
+Pharmacy and PII share **:8000** — only one runs at a time; the launcher stops
+one before starting another on that port.
+
+Medical (Robotic) on **:8090** is disabled pending a Reachy Mini.
 
 ## Stop / teardown
 

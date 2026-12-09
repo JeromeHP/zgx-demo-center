@@ -23,8 +23,9 @@
 | vehicle | Port-of-Entry Vehicle Inspection | automotive-vehicle-inspection | 8097 | yes | yes |
 | wildfire | Wildfire History Atlas | wildfire-atlas | 8098 | yes | yes |
 | metro311 | Louisville 311 Service Desk | louisville-311 | 8100 | yes | yes |
+| fraud | Fraud Sentinel — Private Pattern Detection | fraud-sentinel | 8091 | yes | yes |
 
-On disk there is an 11th demo dir, `Robotic-medical-AI-assistant` (port 8090), listed in `demos/README.md` but NOT in `install_plans.py`; `KNOWN-ISSUES.md` marks it disabled/blocked pending a Reachy Mini.
+On disk there are 12 demo dirs: the 11 above are all in `install_plans.py`; `Robotic-medical-AI-assistant` (port 8090) is listed in `demos/README.md` but NOT in `install_plans.py`, and `KNOWN-ISSUES.md` marks it disabled/blocked pending a Reachy Mini.
 
 Ports: pharmacy + pii share 8000 (only one runs at a time). Launcher 8085, install API 8086, SearXNG optional on 8096.
 

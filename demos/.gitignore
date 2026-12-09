@@ -53,7 +53,6 @@ demo_dashcam.mp4
 # not committed to the repo. The tracked icon (assets/ZGX_Demo_Center_icon_512.png)
 # is unaffected.
 assets/zgx-videos.tar.gz
-assets/yolov8s-onnx.tar.gz
 assets/yolo26s-seg-onnx.tar.gz
 
 # Kelsey clean-install sprint — explicit artifact guards
