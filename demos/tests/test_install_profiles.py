@@ -52,17 +52,6 @@ def test_amd_vision_installs_an_onnx_runtime(as_profile):
     assert "onnxruntime" in steps, "the AMD vision path needs an ONNX Runtime to detect with"
 
 
-def test_the_robot_demo_is_refused_on_amd_with_a_reason(as_profile):
-    """Robotic-medical is the one demo left out of AMD scope: nvcr.io vLLM,
-    the CUDA-only awq_marlin kernel, a whisper.cpp build pinned to
-    CMAKE_CUDA_ARCHITECTURES=121, and a physical Reachy Mini. Attempting it on
-    AMD would pull images that cannot run, and a mid-install failure buries the
-    demos that did work -- so it is skipped with a reason instead."""
-    as_profile("amd-rocm")
-    assert not server.plan_is_supported(PLANS["medical"])
-    assert PLANS["medical"]["requires"]["profiles"] == ["nvidia-cuda"]
-
-
 def test_ollama_backed_demos_run_on_every_profile(as_profile):
     """These talk to host Ollama over HTTP and touch no GPU API, which is the
     whole reason they are free to port."""

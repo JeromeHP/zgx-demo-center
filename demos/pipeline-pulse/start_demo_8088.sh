@@ -1,13 +1,15 @@
 #!/bin/bash
 DEMO_DIR="$(cd "$(dirname "$0")" && pwd)"
 DEMO_LINK="$HOME/demos"
+# The kit root (demos/) — ~/demos must point here, not at this demo's subfolder.
+KIT_DIR="$(dirname "$DEMO_DIR")"
 # Guard: ~/demos must resolve to this checkout before we create anything under it.
 # A plain mkdir -p "$HOME/demos/logs" here would silently create ~/demos as a
 # real directory, which then blocks ensure_demos_link.sh and the whole stack.
-if [[ ! -e "$DEMO_LINK" ]] || [[ "$(readlink -f "$DEMO_LINK")" != "$(readlink -f "$DEMO_DIR")" ]]; then
-    echo "ERROR: ~/demos does not point at this checkout ($DEMO_DIR)."
+if [[ ! -e "$DEMO_LINK" ]] || [[ "$(readlink -f "$DEMO_LINK")" != "$(readlink -f "$KIT_DIR")" ]]; then
+    echo "ERROR: ~/demos does not point at this checkout ($KIT_DIR)."
     echo "ERROR: Run run_demos.sh first (it creates the ~/demos link), or fix with:"
-    echo "  ln -sfn '$DEMO_DIR' '$DEMO_LINK'"
+    echo "  ln -sfn '$KIT_DIR' '$DEMO_LINK'"
     exit 1
 fi
 LOG_DIR="$DEMO_LINK/logs"

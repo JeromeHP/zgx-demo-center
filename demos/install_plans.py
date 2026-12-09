@@ -533,8 +533,11 @@ INSTALL_PLANS = {
              "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 'fastapi>=0.141.1' 'uvicorn[standard]>=0.53.0' 'httpx>=0.28.1' 'openai>=2.29.0' 'pydantic>=2.13.5' 'pypdf>=6.19.0' 'rank-bm25>=0.2.2' 'sse-starlette>=3.4.11' 'jsonschema>=4.26.0' 'psutil>=7.2.2' 'pyyaml>=6.0.3' 'python-multipart>=0.0.32' 'reportlab>=4.0' 'markdownify>=1.2.3' 'beautifulsoup4>=4.15.0'"},
             {"label": "Verifying Fraud Sentinel imports",
              "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import fastapi, uvicorn, httpx, openai, pydantic, pypdf, rank_bm25, sse_starlette, jsonschema, psutil, yaml, reportlab, markdownify, bs4; print(\\\"fraud imports OK\\\")'"},
+            # The checker is Grant Machine's (it imports grant-machine's app package), so it
+            # runs from that dir; it verifies the same host Ollama + qwen3.6:35b contract
+            # Fraud Sentinel uses. Its report lands in grant-machine/reports/ (gitignored).
             {"label": "Verifying Ollama endpoint contract (tool calls, streaming, thinking — E1-E12)",
-             "cmd": "cd {dir} && GM_LLM__THINKING_CONTROL=reasoning_effort $HOME/miniforge3/envs/zgx/bin/python3 scripts/endpoint_check.py --base-url http://127.0.0.1:11434/v1 --model qwen3.6:35b --reps 1 --label fraud-install"},
+             "cmd": "cd $HOME/demos/grant-machine && GM_LLM__THINKING_CONTROL=reasoning_effort $HOME/miniforge3/envs/zgx/bin/python3 scripts/endpoint_check.py --base-url http://127.0.0.1:11434/v1 --model qwen3.6:35b --reps 1 --label fraud-install"},
         ],
         "launch_cmd": "bash $HOME/demos/fraud-sentinel/start_demo_8091.sh",
         "port": 8091,

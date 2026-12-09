@@ -84,6 +84,7 @@ Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher
 | 8085 | Demo Center launcher (static HTML, served by `python3 -m http.server`) | `zgx-demo-launcher.html` |
 | 8086 | Install / launch API (FastAPI + uvicorn, SSE-streamed) | `demo_install_server.py` |
 | 8088 | Pipeline Pulse (native, no Docker) | `pipeline-pulse/` |
+| 8091 | Fraud Sentinel (native, no Docker) | `fraud-sentinel/` |
 | 8089 | Spectrum Duel (native, no Docker) | `ew-spectrum-duel/` |
 | 8094 | AI Vision (native, no Docker) | `ai-vision/` |
 | 8095 | Grant Machine (native, no Docker) | `grant-machine/` |
@@ -92,7 +93,6 @@ Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher
 | 8100 | Louisville 311 Service Desk | `louisville-311/` |
 | 8000 | Pharmacy or PII (one at a time — they share the port by design) | their subdirs |
 | 8093 | Multi-Domain ISR Analyst | `defense-isr/` |
-| 8090 | Robotic Medical Triage | `Robotic-medical-AI-assistant/` |
 
 Both port-8085 and port-8086 services are started by `run_demos.sh` and run in the background. Stop them with `pkill -f "demo_install_server|http.server 8085"`.
 
@@ -110,7 +110,7 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 | Port-of-Entry Vehicle Inspection | Docker, Ollama | 8097 | A simulated RoRo vessel discharges Stellantis vehicles through a multi-camera portal: 2–4 views per vehicle, triaged live in one call and routed to Cleared / Needs inspection / Hold, with an inspector queue that shows which camera caught the damage, and a CSV report. Mistral Small 3.2 (24B). 20 vehicles in ~2:45 live, plus a labelled 57-vehicle replay. |
 | Wildfire History Atlas | Docker, Ollama + DuckDB | 8098 | 2.3M US wildfires (USFS FPA-FOD, 1992–2020) on an interactive map: H3 hex bins zoomed out, real burned-area circles zoomed in, year-by-year playback. Plain-English questions become DuckDB SQL via qwen3.6:35b; the briefing is written from the query result only. Offline basemap. |
 | Louisville 311 Service Desk | Docker, Ollama + DuckDB + OR-Tools | 8100 | Louisville Metro's real 311 record (2010–2026, 2.4M requests; the agents work 2025–26) worked by local agents. A triage agent replays a real day blind to the city's labels (classify, prioritise, de-duplicate, route; a person reviews what changes who does the work). Per-type playbooks drive a planner agent per crew program on an OR-Tools draft (sweeps, inspections + follow-ups, appointment slots, partner hand-offs), compared with first-come-first-served; a supervisor approves. Plus a research chatbot over the record (a deep mode with SQL, full-text search, charts and number-checked answers) and leadership insights (backlog aging, where requests are rising, type-adjusted district response). Crews are simulated and labelled. qwen3.6:35b. |
-| Robotic Medical Triage | Docker, vLLM + Whisper + Piper | 8090 | Voice triage. Requires a Pollen Robotics Reachy Mini on the same network. |
+| Fraud Sentinel | Native FastAPI + SSE + Ollama | 8091 | A fraud analyst's control room: pattern clusters (velocity, MCC deviation, amount banding, unsupervised anomaly, entity links) scored by deterministic rules, explained by qwen3.6:35b; the analyst approves or blocks. Features tokenized by default, full detail gated behind a logged reviewer action. Synthetic data, labelled. |
 
 ## First-run notes
 

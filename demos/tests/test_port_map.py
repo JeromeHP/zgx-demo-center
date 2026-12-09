@@ -94,9 +94,11 @@ def test_no_demo_sits_on_an_infrastructure_port():
         assert not clash, f"{demo_id} uses reserved port(s) {sorted(clash)}"
 
 
-def test_runbook_port_map_lists_every_primary_port():
+def test_runbook_port_map_defers_to_the_live_demo_map():
+    """RUNBOOK.md no longer hand-copies the port table (a fifth copy that drifted);
+    it must point readers at the install API's GET /demos, built from install_plans."""
     runbook = (ROOT.parent / "RUNBOOK.md").read_text(encoding="utf-8")
-    table = runbook.split("## Port map", 1)[1].split("\n## ", 1)[0]
-    for demo_id, plan in PLANS.items():
-        assert re.search(rf"\|\s*{demo_id}\s*\|\s*{plan['port']}\b", table), \
-            f"RUNBOOK.md port map has no row '{demo_id} | {plan['port']}'"
+    assert "## Port map" in runbook, "RUNBOOK.md lost its '## Port map' section"
+    section = runbook.split("## Port map", 1)[1].split("\n## ", 1)[0]
+    assert "GET /demos" in section and "install_plans.py" in section, \
+        "RUNBOOK.md port map must defer to GET /demos / install_plans.py"
