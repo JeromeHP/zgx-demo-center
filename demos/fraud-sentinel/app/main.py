@@ -314,3 +314,15 @@ async def reset() -> dict[str, Any]:
 def _now() -> str:
     from datetime import datetime, timezone
     return datetime.now(timezone.utc).isoformat()
+
+
+def main() -> None:
+    """Entry point for `python -m app.main` (start_demo_8091.sh) and `python -m app`."""
+    import uvicorn
+
+    cfg = Settings.load()
+    uvicorn.run(app, host=cfg.server.host, port=cfg.server.port)
+
+
+if __name__ == "__main__":
+    main()
