@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraud Sentinel — Private Pattern Detection</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#0b1020;color:#e8eef6;height:100vh;overflow:hidden}
+  .shell{display:flex;flex-direction:column;height:100vh}
+  header{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:#121a2e;border-bottom:1px solid #22304a;color:#c9d6e8}
+  header .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:0.04em;font-size:13px}
+  header .brand .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
+  header .meta{display:flex;gap:18px;font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,consolas,monospace;color:#8fa3bd}
+  .wrap{display:flex:flex:1;overflow:hidden}
+  .sidebar{width:340px;border-right:1px solid #22304a;display:flex;flex-direction:column;overflow:hidden;background:#0f1628}
+  .sidebar .title{padding:14px 16px;font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#93a3bd;border-bottom:1px solid #22304a}
+  .patterns{flex:1;overflow-y:auto;padding:8px}
+  .pattern{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #1e2a3e;cursor:pointer;transition:background .15s}
+  .pattern:hover{background:#17213a}
+  .pattern.selected{background:#1d2a46;border-left:3px solid #22c55e}
+  .pattern.score{font-weight:800;font-size:13px}
+  .pattern.critical{color:#f87171}
+  .pattern.high{color:#fbbf24}
+  .pattern.medium{color:#93c5fd}
+  .pattern.low{color:#8fa3bd}
+  .pattern .chip{width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff;background:#374151}
+  .pattern .chip.critical{background:#f87171}.pattern .chip.high{background:#fbbf24}.pattern .chip.medium{background:#93c5fd;color:#0b1020}.pattern .chip.low{background:#8fa3bd;color:#0b1020}
+  .pattern .info{flex:1;min-width:0}
+  .pattern .id{font-family:ui-monospace,monospace;font-size:11px;color:#8fa3bd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pattern .desc{font-size:12px;color:#c9d6e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+  .pattern .meta{font-size:10px;font-family:ui-monospace,monospace;color:#6b7a95;margin-top:2px}
+  .main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden;background:#0b1020}
+  .main .toolbar{height:56px;border-bottom:1px solid #22304a;display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:#121a2e}
+  .main .toolbar .left{display:flex;align-items:center;gap:16px}
+  .main .toolbar h2{font-size:15px;font-weight:700;letter-spacing:-0.01em}
+  .main .toolbar .priv{display:flex;align-items:center;gap:8px;font-size:12px;color:#93a3bd}
+  .main .toolbar .priv input{width:16px;height:16px;accent-color:#22c55e;cursor:pointer}
+  .main .toolbar .count{font-size:11px;font-family:ui-monospace,monospace;color:#6b7a95}
+  .detail{flex:1;overflow-y:auto;padding:22px}
+  .detail.empty{display:flex;align-items:center;justify-content:center;color:#6b7a95;font-size:13px}
+  .cluster-header{margin-bottom:18px}
+  .cluster-header .kind{font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#22c55e;margin-bottom:6px}
+  .cluster-header h1{font-size:20px;font-weight:800;letter-spacing:-0.02em;color:#fff;margin-bottom:6px}
+  .cluster-header .score-row{display:flex;gap:12px;align-items:center;font-size:13px;color:#c9d6e8}
+  .cluster-header .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:500px;font-size:11px;font-weight:700}
+  .cluster-header .badge.critical{background:#7f1d1d;color:#fecaca}.cluster-header .badge.high{background:#713f12;color:#fde68a}
+  .cluster-header .badge.medium{background:#1e3a8a;color:#bfdbfe}.cluster-header .badge.low{background:#334155;color:#cbd5e1}
+  .members{display:grid;gap:10px}
+  .member{border:1px solid #22304a;border-radius:8px;padding:12px 14px;background:#0f1628}
+  .member.revealed{border-color:#22c55e;background:#0d1b24}
+  .member .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .member .id{font-family:ui-monospace,monospace;font-size:11px;font-weight:700;color:#93a3bd}
+  .member .score{font-size:12px;font-weight:800}
+  .member .score.critical{color:#f87171}.member .score.high{color:#fbbf24}.member .score.medium{color:#93c5fd}.member .score.low{color:#8fa3bd}
+  .member .band{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em}
+  .member .band.critical{color:#f87171}.member .band.high{color:#fbbf24}.member .band.medium{color:#93c5fd}.member .band.low{color:#8fa3bd}
+  .member .feat{font-size:12px;color:#c9d6e8;margin:4px 0 0 0;line-height:1.4}
+  .member .feat .name{font-weight:700;color:#8fa3bd}
+  .member .reveal{margin-top:8px;display:flex;gap:8px}
+  .actions{display:flex;gap:8px;margin-top:14px}
+  button{height:34px;padding:0 16px;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;color:#fff;background:#374151}
+  button.primary{background:#22c55e;color:#0b1020}
+  button.danger{background:#f87171;color:#7f1d1d}
+  button.warn{background:#fbbf24;color:#713f12}
+  button.secondary{background:#475569}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .log{border-top:1px solid #22304a;padding:10px 16px;font-size:11px;font-family:ui-monospace,monospace;color:#8fa3bd;max-height:120px;overflow-y:auto;background:#0f1628}
+  .log .entry{margin:2px 0}
+  .replay{margin-left:auto;font-size:11px;color:#f59e0b;font-weight:700}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand"><div class="dot"></div><span>Fraud Sentinel</span></div>
+    <div class="meta" id="meta"></div>
+  </header>
+  <div class="wrap">
+    <div class="sidebar">
+      <div class="title">Pattern clusters</div>
+      <div class="patterns" id="patterns"></div>
+    </div>
+    <div class="main">
+      <div class="toolbar">
+        <div class="left">
+          <h2 id="detail-title">Select a cluster</h2>
+          <div class="priv"><label><input type="checkbox" id="privToggle" checked> Audit view (full detail)</label></div>
+          <div class="count" id="count">0 clusters</div>
+        </div>
+        <div class="replay" id="replay"></div>
+      </div>
+      <div class="detail">
+        <div class="detail-empty detail empty">Select a cluster to investigate.</div>
+        <div class="detail-content" id="detail-content" style="display:none"></div>
+      </div>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</div>
+<script>
+const API = "";
+let state = { runId: null, patterns: [], open: null, privacy: "investigator", decisions: {}, revealed: new Set() };
+let es = null;
+const patternsEl = document.getElementById("patterns");
+const detailEmpty = document.getElementById("detail-empty");
+const detailContent = document.getElementById("detail-content");
+const detailTitle = document.getElementById("detail-title");
+const metaEl = document.getElementById("meta");
+const countEl = document.getElementById("count");
+const privToggle = document.getElementById("privToggle");
+const logEl = document.getElementById("log");
+const replayEl = document.getElementById("replay");
+
+function log(msg){ const d=document.createElement("div"); d.className="entry"; d.textContent=new Date().toLocaleTimeString()+" "+msg; logEl.prepend(d); }
+
+async function fetchJson(path, opts={}){ const r=await fetch(path, opts); if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }
+
+async function startRun(){
+  const r=await fetchJson("/api/runs",{method:"POST"});
+  state.runId=r.runId;
+  log("run started "+r.runId);
+  await loadState();
+  setupSSE();
+}
+
+function render(){
+  patternsEl.innerHTML="";
+  state.patterns.forEach(p=>{
+    const el=document.createElement("div");
+    el.className="pattern"+(state.open===p.cluster_id?" selected":"")+" "+p.kind;
+    el.innerHTML=`<div class="chip ${p.score>=0.7?'critical':p.score>=0.45?'high':p.score>=0.2?'medium':'low'}">${Math.round(p.score*100)}</div><div class="info"><div class="id">${p.cluster_id}</div><div class="desc">${p.description}</div><div class="meta">${p.accounts.length} accts · ${p.member_count} txns · ${p.kind}</div></div>`;
+    el.onclick=()=>openPattern(p.cluster_id);
+    patternsEl.appendChild(el);
+  });
+  countEl.textContent=state.patterns.length+" clusters";
+  renderDetail();
+}
+
+async function openPattern(cid){
+  state.open=cid;
+  const r=await fetchJson(`/api/runs/${state.runId}/action`,{method:"POST",body:JSON.stringify({action:"open_pattern",cluster_id:cid})});
+  render();
+}
+
+async function setPrivacy(){
+  const view=privToggle.checked?"audit":"investigator";
+  state.privacy=view;
+  await fetchJson(`/api/runs/${state.runId}/action`,{method:"POST",body:JSON.stringify({action:"set_privacy",view,actor:"investigator"})});
+  log("privacy → "+view);
+  render();
+}
+
+function bandCls(b){return b;}
+
+function renderDetail(){
+  if(!state.open){ detailEmpty.style.display="block"; detailContent.style.display="none"; return; }
+  const p=state.patterns.find(x=>x.cluster_id===state.open);
+  if(!p){ detailEmpty.style.display="block"; detailContent.style.display="none"; return; }
+  detailEmpty.style.display="none"; detailContent.style.display="block";
+  detailTitle.textContent=p.cluster_id+" · "+p.kind;
+  let html=`
+    <div class="cluster-header">
+    <div class="kind">${p.kind.toUpperCase()}</div>
+    <h1>${p.cluster_id}</h1>
+    <div class="score-row">
+      <span class="badge ${p.score>=0.7?'critical':p.score>=0.45?'high':p.score>=0.2?'medium':'low'}">${Math.round(p.score*100)} · ${p.member_count} txns · ${p.accounts.length} accounts</span>
+      <span>${p.first_seen||""} → ${p.last_seen||""}</span>
+    </div>
+    <div style="margin-top:8px;color:#93a3bd;font-size:12px">${p.description}</div>
+    ${p.ai_summary ? `<div style="margin-top:8px;padding:10px;border-left:3px solid #22c55e;background:#0d1b24;color:#d1fae5;font-size:13px;"><strong>AI read:</strong> ${p.ai_summary}</div>` : ``}
+    </div>
+  `;
+  // Members would come from open_pattern; here we show cluster summary + decision buttons.
+  const decided=state.decisions[state.open];
+  html+=`<div class="members"><div class="member"><div class="head"><div class="id">Cluster ${state.open}</div><div class="score">${Math.round(p.score*100)}</div></div><div class="feat"><span class="name">Pattern:</span> ${p.description}</div><div class="feat"><span class="name">Accounts:</span> ${p.accounts.map(a=>"tok_"+a.slice(-4)).join(", ")}</div><div class="feat"><span class="name">Kind:</span> ${p.kind}</div></div></div>`;
+  html+=`<div class="actions"><button class="${decided?'secondary':'primary'}" id="btnApprove" ${decided?'disabled':''}>Approve</button><button class="${decided?'secondary':'danger'}" id="btnBlock" ${decided?'disabled':''}>Block</button><button class="${decided?'secondary':'warn'}" id="btnFP" ${decided?'disabled':''}>False positive</button></div>`;
+  detailContent.innerHTML=html;
+  const bA=document.getElementById("btnApprove"); const bB=document.getElementById("btnBlock"); const bF=document.getElementById("btnFP");
+  bA.onclick=()=>decide("approve"); bB.onclick=()=>decide("block"); bF.onclick=()=>decide("false_positive");
+}
+
+async function decide(action){
+  await fetchJson(`/api/runs/${state.runId}/action`,{method:"POST",body:JSON.stringify({action,cluster_id:state.open,actor:"investigator"})});
+  log(action+" → "+state.open);
+  loadState();
+}
+
+async function loadState(){
+  const s=await fetchJson(`/api/runs/${state.runId}/state`);
+  state.patterns=s.patterns||[];
+  state.open=s.open_cluster||null;
+  state.privacy=s.privacy_view||"investigator";
+  state.decisions=s.decisions||{};
+  state.revealed=new Set(s.revealed_txns||[]);
+  privToggle.checked = state.privacy==="audit";
+  render();
+}
+
+function setupSSE(){
+  if(typeof EventSource==="undefined") return;
+  if(es){ es.close(); es=null; }
+  es=new EventSource(`/api/runs/${state.runId}/events`);
+  es.onmessage=()=>{}; // keepalive
+  es.onerror=()=>{ setTimeout(setupSSE,3000); };
+  es.addEventListener("patterns",e=>{ try{state.patterns=JSON.parse(e.data).patterns||[];render();}catch{} });
+  es.addEventListener("cluster_opened",e=>{ try{const d=JSON.parse(e.data).cluster; if(d&&d.cluster_id===state.open){ const idx=state.patterns.findIndex(p=>p.cluster_id===d.cluster_id); if(idx>=0) state.patterns[idx]={...state.patterns[idx],ai_summary:d.ai_summary,score:d.score}; render(); } }catch{} });
+  es.addEventListener("decision",e=>{ try{const d=JSON.parse(e.data); if(d.cluster_id) state.decisions[d.cluster_id]=d.decision; render(); }catch{} });
+  es.addEventListener("run_finished",e=>{ try{const d=JSON.parse(e.data); replayEl.textContent="REPLAY · "+(d.summary||"run finished"); render(); }catch{} });
+  es.addEventListener("heartbeat",()=>{});
+}
+
+privToggle.onchange=setPrivacy;
+
+async function pollEvents(){
+  try{ await loadState(); }catch(e){}
+  setTimeout(pollEvents, 2000);
+}
+
+startRun().then(()=>{}).catch(e=>{ log("start failed: "+e); });
+</script>
+</body>
+</html>

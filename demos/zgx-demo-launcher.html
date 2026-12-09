@@ -383,7 +383,8 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
     <div class="card" style="--card-color:#0096d6;--icon-color:var(--ind-robotics)" data-industry="healthcare" data-demo="9"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg></div><div class="card-tg"><div class="card-title">Robotic Medical Triage Voice Agent</div><div class="card-industry">Healthcare · Robotics</div></div><span class="ibadge ib-missing" id="cbadge-medical">Needs Setup</span></div><div class="card-desc">Fully local voice triage agent running on HP ZGX Nano + Reachy Mini robot. Patient speaks to the robot — Whisper STT (GPU, &lt;0.2s), Llama 3.1 8B AWQ via vLLM, Piper TTS — total response under 2s. Live transcript dashboard with medical record export. HIPAA-ready, air-gapped capable.</div><div class="card-tags"><span class="tag" data-color="cyan">Whisper STT</span><span class="tag">Llama 3.1 8B AWQ</span><span class="tag" data-color="blue">vLLM</span><span class="tag" data-color="indigo">Piper TTS</span><span class="tag" data-color="slate">Docker</span><span class="tag" data-color="red">HIPAA-Ready</span><span class="tag" data-color="orange">Reachy Mini Required</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8090</strong>~6GB VRAM · vLLM<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~2–4 min to load</div><div id="robot-warn-medical" style="color:#d97706;font-size:10px;font-weight:600;">⚠ Requires Reachy Mini robot</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(9)">Details</button><button class="btn" id="card-btn-medical" style="background:var(--sur);color:var(--dim);box-shadow:inset 2px 2px 4px var(--shadow-dark),inset -2px -2px 4px var(--shadow-light);cursor:not-allowed;pointer-events:none;" disabled>Requires Reachy Mini</button></div></div><div class="status-ticker" id="status-ticker-medical"></div></div>
     <div class="card" style="--card-color:#1d4e89;--icon-color:var(--ind-robotics)" data-industry="government" data-demo="10"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/><circle cx="12" cy="10.5" r="1.6"/></svg></div><div class="card-tg"><div class="card-title">Louisville 311 Service Desk</div><div class="card-industry">Public Sector · City Services</div></div><span class="ibadge ib-missing" id="cbadge-metro311">Needs Setup</span></div><div class="card-desc">Louisville Metro&#39;s real 311 record (2.4 million requests, 2010&ndash;2026) worked by local AI agents. <strong>Triage</strong>: replay a real day and an agent classifies each request blind to the city&#39;s label, sets a priority above the playbook&#39;s hazard floor, spots duplicates and routes it &mdash; anything that changes who does the work goes to a person. <strong>Plan</strong>: per-type playbooks drive a planner agent per crew program (routes, inspections with follow-ups, appointment slots, hotspot sweeps, partner hand-offs) on an OR-Tools draft, compared with first-come-first-served; a supervisor approves. <strong>Citizens</strong>: every request gets a status note from the plan (checked model rewrite, English or Spanish), and a visitor can report an issue that is triaged on the spot. <strong>Research</strong>: plain-English questions over 17 years and five record systems, with each year&#39;s gaps stated; deep mode hands the model SQL, full-text search of residents&#39; descriptions, charts and the map, and checks every number in its answer. <strong>Insights</strong>: backlog aging, where requests are rising beyond chance, and district response times adjusted for request mix, each shown with its SQL. Booth loop runs it all hands-free, and plays a labelled recording of a real earlier cycle if the model stops answering. Crews are simulated and labelled; qwen3.6:35b via Ollama.</div><div class="card-tags"><span class="tag" data-color="cyan">qwen3.6:35b</span><span class="tag" data-color="green">Ollama</span><span class="tag" data-color="violet">Agentic · triage + planning</span><span class="tag" data-color="amber">Human-in-the-loop</span><span class="tag" data-color="orange">OR-Tools routing</span><span class="tag" data-color="slate">Docker</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8100</strong>~23GB · Ollama<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~10–20 sec to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(10)">Details</button><button class="btn btn-primary" id="card-btn-metro311" onclick="loadAndOpen('metro311')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-metro311"></div></div>
 
-  </div></div>
+  </div>    <div class="card" style="--card-color:#b45309;--icon-color:#b45309" data-industry="finance" data-demo="11"><div class="card-top"></div><div class="card-body"><div class="card-hdr"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 2L3 7v6a6 6 0 0 0 6 6 6 6 0 0 0 6-6V7z"/><path d="M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></div><div class="card-tg"><div class="card-title">Fraud Sentinel — Private Pattern Detection</div><div class="card-industry">Financial Services · Fraud Detection</div></div><span class="ibadge ib-missing" id="cbadge-fraud">Needs Setup</span></div><div class="card-desc">A fraud analyst's control room, not a single-transaction view. Pattern clusters score first (velocity, MCC deviation, amount banding, unsupervised anomaly), then an AI interface explains the ring and the analyst decides Approve or Block. Privacy is a visible toggle: investigator sees tokenized features; full detail is gated behind a reviewer action and every reveal is logged. Synthetic data, labelled.</div><div class="card-tags"><span class="tag" data-color="cyan">qwen3.6:35b</span><span class="tag" data-color="green">Ollama</span><span class="tag" data-color="violet">Agentic · triage</span><span class="tag" data-color="orange">Private pattern recognition</span><span class="tag" data-color="amber">Human-in-the-loop</span><span class="tag" data-color="slate">Native</span><span class="tag" data-color="teal">Air-Gap</span></div></div><div class="card-foot"><div class="card-meta"><strong>Port 8091</strong>~23GB · Ollama<div style="color:var(--dim);font-size:10px;margin-top:2px;">⏱ ~10 sec to load</div></div><div class="card-btns"><button class="btn btn-outline" onclick="openModal(11)">Details</button><button class="btn btn-primary" id="card-btn-fraud" onclick="loadAndOpen('fraud')">▶ Load Demo</button></div></div><div class="status-ticker" id="status-ticker-fraud"></div></div>
+</div>
 </div>
 
 <!-- INSTALL READINESS -->
@@ -660,6 +661,26 @@ nav{display:flex;padding:0 22px;background:var(--sur);border-bottom:1px solid va
         <div class="step-bar" id="steps-metro311"></div>
         <div class="step-label" id="steplbl-metro311">Preparing…</div>
         <div class="ic-output" id="out-metro311"></div>
+      </div>
+    <div class="install-row" id="row-fraud">
+      <div class="ir-header">
+        <div class="ir-icon" style="--icon-color:#b45309"><svg viewBox="0 0 24 24"><path d="M12 2L3 7v6a6 6 0 0 0 6 6 6 6 0 0 0 6-6V7z"/><path d="M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></div>
+        <div class="ir-info"><div class="ir-name">Fraud Sentinel — Private Pattern Detection</div><div class="ir-meta">Financial Services · Port 8091 · ~23GB model</div></div>
+        <span class="tag" style="--card-color:#b45309">Native</span>
+        <span class="ibadge ib-missing" id="status-fraud">Needs Setup</span>
+        <div class="ir-actions">
+          <button class="btn btn-install" id="btn-fraud" onclick="startInstall('fraud')">⬇ Install</button>
+        </div>
+      </div>
+      <div class="ir-reqs">
+        <div class="rline met"><span class="ri">✓</span> <span class="hw-docker">—</span> · <span class="hw-runtime">—</span> · <span class="hw-mem">—</span></div>
+        <div class="rline unmet"><span class="ri">✗</span> qwen3.6:35b (~22GB, shared with Grant Machine and PII) · synthetic fraud transaction stream</div>
+      </div>
+      <div class="install-console" id="console-fraud">
+        <div class="ic-toolbar"><span class="ic-title" id="ict-fraud">Installing…</span><button class="ic-close" onclick="closeConsole('fraud')">✕</button></div>
+        <div class="step-bar" id="steps-fraud"></div>
+        <div class="step-label" id="steplbl-fraud">Preparing…</div>
+        <div class="ic-output" id="out-fraud"></div>
       </div>
     </div>
 
@@ -965,7 +986,7 @@ async function initDemoMap() {
   } catch {}
 }
 const MEM_GB = {
-  pharmacy:30, pii:24, isr:7, pipeline:48, vision:23, spectrum:48, grant:23, vehicle:16, wildfire:23, metro311:23
+  pharmacy:30, pii:24, isr:7, pipeline:48, vision:23, spectrum:48, grant:23, vehicle:16, wildfire:23, metro311:23, fraud:23
 };
 const DOCKER_DEMOS = ['pharmacy','pii','isr','vehicle','wildfire','metro311'];
 
@@ -1964,7 +1985,7 @@ const DEMOS=[
 
 // Maps a DEMOS entry's numeric id → the string demo key used by openDemo /
 // PORT_CONFLICTS / PORT_PATHS (which are string-keyed, e.g. 'vision').
-const DEMO_KEY_BY_ID=['grant','pii','wildfire','vehicle','spectrum','pipeline','vision','isr','pharmacy','metro311'];
+const DEMO_KEY_BY_ID=['grant','pii','wildfire','vehicle','spectrum','pipeline','vision','isr','pharmacy','metro311','fraud'];
 
 function openModal(idx){
   const d=DEMOS[idx];

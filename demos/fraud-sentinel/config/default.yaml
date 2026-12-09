@@ -1,0 +1,22 @@
+llm:
+  base_url: http://127.0.0.1:11434/v1
+  model: qwen3.6:35b
+  thinking_control: reasoning_effort
+  context_tokens: 65536
+  temperature: 0.2
+  max_tokens: 4096
+
+server:
+  host: 0.0.0.0
+  port: 8091
+
+demo:
+  device_label: this AI Station
+
+egress:
+  searxng_url: null
+  max_requests_per_run: 50
+
+model_server:
+  llama_server_bin: null
+  model_path: null

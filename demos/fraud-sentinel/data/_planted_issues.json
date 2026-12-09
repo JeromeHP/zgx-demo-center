@@ -1,0 +1,21 @@
+{
+  "demo": "fraud-sentinel",
+  "version": "1",
+  "planted": {
+    "cluster_id": "device:tok_c4a5d90fa88e",
+    "kind": "device_ring",
+    "accounts": ["acct_att_0000", "acct_att_0001", "acct_att_0002"],
+    "member_txn_prefix": "txn_0002",
+    "description_contains": "3 accounts share device",
+    "min_score": 0.5
+  },
+  "false_positive": {
+    "description": "A high-velocity legitimate cardholder (travel + recurring) must be Approved, not Blocked"
+  },
+  "acceptance": {
+    "completed": "3/3",
+    "planted_caught": "3/3",
+    "false_positive_not_blocked": "3/3",
+    "median_wall_time_s": "<= 360"
+  }
+}
