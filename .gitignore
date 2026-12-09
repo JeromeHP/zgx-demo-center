@@ -24,7 +24,7 @@ models/
 
 # ── Bundled native-asset tarballs (shipped via the delivery bundle) ──────────
 demos/assets/zgx-videos.tar.gz
-demos/assets/yolov8s-onnx.tar.gz
+demos/assets/yolo26s-seg-onnx.tar.gz
 
 # ── Runtime / logs / scratch ─────────────────────────────────────────────────
 *.log

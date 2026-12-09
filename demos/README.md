@@ -126,6 +126,25 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 - **INT8 inference is broken on SM 12.1.** The TensorRT calibration scales are silently discarded and the engine falls back to FP16/FP32. Use FP16 baselines only.
 - **TensorRT containers 24.12 and 25.02 fail on GB10.** Use `nvcr.io/nvidia/tensorrt:25.05-py3` for any engine builds. Native engines built with host TRT 10.15.1 are not version-compatible with engines built inside the container — pick one and stick with it per demo.
 
+## Bundle contents & asset provenance
+
+The delivery bundle (`zgx-demo-center-bundle.zip`) ships the tracked repo plus two native-asset tarballs that are **gitignored and not in this repo**:
+
+- `demos/assets/zgx-videos.tar.gz` → extracted to `~/zgx_videos/` (AI Vision's sample videos)
+- `demos/assets/yolo26s-seg-onnx.tar.gz` → extracted to `~/yolo26s-seg.onnx` (AI Vision's model)
+
+They are produced out-of-band by the asset pipeline and copied into `demos/assets/` before `make_bundle.sh` runs. `make_bundle.sh` refuses to build the zip if either is missing:
+
+```
+✗ Missing assets/zgx-videos.tar.gz — copy it into assets/ before bundling.
+```
+
+`install.py` Phase 4 stages these assets LOCAL-FIRST from the bundle, so no network is needed for them after unzipping. If a tarball is absent and its `*_ASSET_URL` is still a placeholder, the installer exits telling you to re-download the delivery bundle.
+
+Because the tarballs are not tracked, you cannot rebuild the zip from git alone — you need the asset tarballs in `demos/assets/`. Do not commit them; they are large binary assets shipped only inside the signed zip.
+
+A stale name, `yolov8s-onnx.tar.gz`, appears in some ignores; the two live inputs are `zgx-videos.tar.gz` and `yolo26s-seg-onnx.tar.gz`.
+
 ## Credits
 
 Curtis Burkhalter authored the original versions of Maritime, Pharmacy, PII, Ballistics, Robotic Triage, and Vehicle Inspection. The versions vendored in this repo include modifications for ZGX Nano / GB10 compatibility:
