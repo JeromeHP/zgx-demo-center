@@ -1,0 +1,10 @@
+# Copy this file to config/local.yaml (gitignored) and override machine-specific values.
+# Settings load order: default.yaml -> local.yaml -> GM_<SECTION>__<KEY> env vars.
+
+# llm:
+#   base_url: http://127.0.0.1:11434/v1
+#   model: qwen3.6:35b
+#   thinking_control: reasoning_effort
+
+# server:
+#   port: 8091

@@ -1,0 +1,5 @@
+{"action": "approve", "actor": "investigator", "detail": "", "run_id": "run_63ea74d68d02", "target": "device:tok_c4a5d90fa88e", "ts": "2026-12-04T06:23:58.308209+00:00"}
+{"action": "approve", "actor": "investigator", "detail": "", "run_id": "run_a493a40bfef9", "target": "device:tok_c4a5d90fa88e", "ts": "2026-12-04T17:53:10.900138+00:00"}
+{"action": "block", "actor": "investigator", "detail": "", "run_id": "run_03f1e1e9dcf7", "target": "device:tok_c4a5d90fa88e", "ts": "2026-12-04T17:53:49.083482+00:00"}
+{"action": "block", "actor": "investigator", "detail": "", "run_id": "run_3e05dde8d2b0", "target": "device:tok_c4a5d90fa88e", "ts": "2026-12-04T17:55:29.843736+00:00"}
+{"action": "block", "actor": "investigator", "detail": "", "run_id": "run_eee647663476", "target": "device:tok_c4a5d90fa88e", "ts": "2026-12-04T17:55:29.849630+00:00"}

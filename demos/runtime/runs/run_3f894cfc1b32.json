@@ -1,0 +1,15 @@
+{
+  "run_id": "run_3f894cfc1b32",
+  "status": "running",
+  "created_at": "2026-12-04T06:23:26.433555+00:00",
+  "finished_at": null,
+  "patterns": [],
+  "open_cluster": null,
+  "decisions": {},
+  "privacy_view": "investigator",
+  "revealed_txns": [],
+  "threshold_nudge": 0.0,
+  "steps": 0,
+  "max_steps": 40,
+  "summary": null
+}

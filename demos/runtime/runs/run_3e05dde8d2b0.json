@@ -1,0 +1,58 @@
+{
+  "run_id": "run_3e05dde8d2b0",
+  "status": "completed",
+  "created_at": "2026-12-04T17:55:29.836483+00:00",
+  "finished_at": "2026-12-04T17:55:29.844372+00:00",
+  "patterns": [
+    {
+      "cluster_id": "device:tok_c4a5d90fa88e",
+      "kind": "device_ring",
+      "score": 0.7,
+      "member_count": 12,
+      "accounts": [
+        "acct_att_0000",
+        "acct_att_0001",
+        "acct_att_0002"
+      ],
+      "description": "3 accounts share device tok_c4a5d90fa88e",
+      "first_seen": "2026-12-04T06:04:59.246589+00:00",
+      "last_seen": "2026-12-04T06:17:59.246589+00:00"
+    },
+    {
+      "cluster_id": "beneficiary:tok_70dfd317f171",
+      "kind": "beneficiary_ring",
+      "score": 0.65,
+      "member_count": 12,
+      "accounts": [
+        "acct_att_0000",
+        "acct_att_0001",
+        "acct_att_0002"
+      ],
+      "description": "3 accounts pay the same beneficiary tok_70dfd317f171",
+      "first_seen": "2026-12-04T06:04:59.246589+00:00",
+      "last_seen": "2026-12-04T06:17:59.246589+00:00"
+    },
+    {
+      "cluster_id": "velocity:burst",
+      "kind": "velocity",
+      "score": 0.6,
+      "member_count": 12,
+      "accounts": [
+        "acct_att_0000",
+        "acct_att_0001",
+        "acct_att_0002"
+      ],
+      "description": "3 accounts with rapid repeated transactions within 60 minutes",
+      "first_seen": "2026-12-04T06:04:59.246589+00:00",
+      "last_seen": "2026-12-04T06:17:59.246589+00:00"
+    }
+  ],
+  "open_cluster": null,
+  "decisions": {},
+  "privacy_view": "investigator",
+  "revealed_txns": [],
+  "threshold_nudge": 0.0,
+  "steps": 1,
+  "max_steps": 40,
+  "summary": "Reviewed 3 pattern clusters; 1 decision(s) recorded; privacy view: investigator."
+}

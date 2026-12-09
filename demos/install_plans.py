@@ -521,4 +521,37 @@ INSTALL_PLANS = {
             "path": "~/demos/louisville-311",
         },
     },
+    "fraud": {
+        "name": "Fraud Sentinel — Private Pattern Detection",
+        "dir": "fraud-sentinel",
+        # Native FastAPI + SSE over host Ollama, like Grant Machine / Pipeline / Vision.
+        # Detects fraud pattern clusters (velocity, MCC deviation, amount banding,
+        # unsupervised anomaly, entity links) and exposes them through an AI
+        # triage interface with a gated privacy toggle. Synthetic data, labelled.
+        "steps": [
+            {"label": "Installing Fraud Sentinel deps into zgx env (fastapi, uvicorn, httpx, openai, pydantic, pypdf, rank-bm25, sse-starlette, jsonschema, psutil, pyyaml, python-multipart, reportlab, markdownify, beautifulsoup4)",
+             "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -m pip install --timeout 60 --retries 10 'fastapi>=0.141.1' 'uvicorn[standard]>=0.53.0' 'httpx>=0.28.1' 'openai>=2.29.0' 'pydantic>=2.13.5' 'pypdf>=6.19.0' 'rank-bm25>=0.2.2' 'sse-starlette>=3.4.11' 'jsonschema>=4.26.0' 'psutil>=7.2.2' 'pyyaml>=6.0.3' 'python-multipart>=0.0.32' 'reportlab>=4.0' 'markdownify>=1.2.3' 'beautifulsoup4>=4.15.0'"},
+            {"label": "Verifying Fraud Sentinel imports",
+             "cmd": "$HOME/miniforge3/envs/zgx/bin/python3 -c 'import fastapi, uvicorn, httpx, openai, pydantic, pypdf, rank_bm25, sse_starlette, jsonschema, psutil, yaml, reportlab, markdownify, bs4; print(\\\"fraud imports OK\\\")'"},
+            {"label": "Verifying Ollama endpoint contract (tool calls, streaming, thinking — E1-E12)",
+             "cmd": "cd {dir} && GM_LLM__THINKING_CONTROL=reasoning_effort $HOME/miniforge3/envs/zgx/bin/python3 scripts/endpoint_check.py --base-url http://127.0.0.1:11434/v1 --model qwen3.6:35b --reps 1 --label fraud-install"},
+        ],
+        "launch_cmd": "bash $HOME/demos/fraud-sentinel/start_demo_8091.sh",
+        "port": 8091,
+        "port_path": "/",
+        "health_url": "http://localhost:8091/api/health",
+        "log_file": "fraud_sentinel_demo.log",
+        "teardown_strategy": {"type": "port_kill"},
+        "discovery": {"type": "port_probe"},
+        "readiness_check": {
+            "files": [
+                "~/demos/fraud-sentinel/app/main.py",
+                "~/demos/fraud-sentinel/web/index.html",
+                "~/demos/fraud-sentinel/start_demo_8091.sh",
+                "~/demos/fraud-sentinel/data/vault",
+            ],
+            "ollama_model": "qwen3.6:35b",
+            "path": "~/demos/fraud-sentinel",
+        },
+    },
 }
