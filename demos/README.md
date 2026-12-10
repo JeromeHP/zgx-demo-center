@@ -83,15 +83,15 @@ Then open `http://<host>:8085/zgx-demo-launcher.html` in a browser. The launcher
 |------|---------|--------|
 | 8085 | Demo Center launcher (static HTML, served by `python3 -m http.server`) | `zgx-demo-launcher.html` |
 | 8086 | Install / launch API (FastAPI + uvicorn, SSE-streamed) | `demo_install_server.py` |
-| 8088 | Pipeline Pulse (native, no Docker) | `pipeline-pulse/` |
-| 8091 | Fraud Sentinel (native, no Docker) | `fraud-sentinel/` |
-| 8089 | Spectrum Duel (native, no Docker) | `ew-spectrum-duel/` |
-| 8094 | AI Vision (native, no Docker) | `ai-vision/` |
-| 8095 | Grant Machine (native, no Docker) | `grant-machine/` |
+| 8088 | Drilling Rig Monitoring — Pipeline Pulse (native, no Docker) | `pipeline-pulse/` |
+| 8091 | Fraud Pattern Detection — Fraud Sentinel (native, no Docker) | `fraud-sentinel/` |
+| 8089 | AI Electronic Warfare — Spectrum Duel (native, no Docker) | `ew-spectrum-duel/` |
+| 8094 | Real-Time Object Detection — AI Vision (native, no Docker) | `ai-vision/` |
+| 8095 | Grant Writing Agent — Grant Machine (native, no Docker) | `grant-machine/` |
 | 8097 | Port-of-Entry Vehicle Inspection | `automotive-vehicle-inspection/` |
 | 8098 | Wildfire History Atlas | `wildfire-atlas/` |
 | 8100 | Louisville 311 Service Desk | `louisville-311/` |
-| 8000 | Pharmacy or PII (one at a time — they share the port by design) | their subdirs |
+| 8000 | Drug Interaction Analysis or PII Redaction Agent (one at a time — they share the port by design) | their subdirs |
 | 8093 | Multi-Domain ISR Analyst | `defense-isr/` |
 
 Both port-8085 and port-8086 services are started by `run_demos.sh` and run in the background. Stop them with `pkill -f "demo_install_server|http.server 8085"`.
@@ -100,17 +100,17 @@ Both port-8085 and port-8086 services are started by `run_demos.sh` and run in t
 
 | Demo | Stack | Port | Notes |
 |------|-------|------|-------|
-| Pipeline Pulse | Native FastAPI + Ollama | 8088 | Live oil-rig dashboard with LLM-written incident briefs (llama3.1:70b). Real GPU telemetry from pynvml. |
-| Spectrum Duel | Native FastAPI + WebSocket + TensorRT + Ollama | 8089 | AI jammer vs. AI radar over a synthetic X-band spectrum. 5-class jam classifier (TensorRT FP16, trained on-device at install), reactive counter-EW agents, llama3.1:70b EW briefs. |
-| AI Vision | Native FastAPI + WebSocket + TensorRT | 8094 | Real-time multi-camera object detection + instance segmentation. YOLO26s-seg FP16 on GB10; live Boxes / Outlines / Shaded overlay toggle. LLM alert engine (llama3.1:70b). |
-| Grant Machine | Native FastAPI + SSE + Ollama | 8095 | Agentic grant work in four modes: **Discover** (searches the live federal catalogue for grants matching your uploaded documents), **Explore** (extracts requirements from any uploaded solicitation), **Story** (the built-in NSF 24-584 scenario), **Grade** (scores a proposal you already wrote and cross-checks its figures). Uploaded documents never leave the device; every outbound term is validated and audited. qwen3.6:35b. Optional SearXNG on 8096 for web search. |
-| Clinical Drug Interaction | Docker, Ollama | 8000 | Mixtral-8x7B with RAG over a 302K-record DDI database (ChromaDB). |
+| Drilling Rig Monitoring (Pipeline Pulse) | Native FastAPI + Ollama | 8088 | Drilling-rig operations dashboard: 12 simulated sensors with scripted incidents, LLM-written incident briefs (llama3.1:70b). Real GPU telemetry from pynvml. |
+| AI Electronic Warfare (Spectrum Duel) | Native FastAPI + WebSocket + TensorRT + Ollama | 8089 | A learning AI jammer (contextual bandit) against a rule-based defender protecting a datalink, over a synthetic X-band spectrum. 5-class jam classifier (TensorRT FP16, trained on-device at install) whose verdict alone drives the counter; llama3.1:70b EW briefs. |
+| Real-Time Object Detection (AI Vision) | Native FastAPI + WebSocket + TensorRT | 8094 | Real-time multi-camera object detection + instance segmentation. YOLO26s-seg FP16 on GB10; live Boxes / Outlines / Shaded overlay toggle. LLM alert engine (qwen3.6:35b). |
+| Grant Writing Agent (Grant Machine) | Native FastAPI + SSE + Ollama | 8095 | Agentic grant work in four modes: **Draft** (works a solicitation end to end: the built-in NSF 24-584 sample or any uploaded one), **Find Funding** (searches the live federal catalogue for grants matching your uploaded documents), **Grade** (scores a proposal you already wrote and cross-checks its figures), **Replay** (plays back a recorded run). Uploaded documents never leave the device; every outbound term is validated and audited. qwen3.6:35b. Optional SearXNG on 8096 for web search. |
+| Drug Interaction Analysis | Docker, Ollama | 8000 | Mixtral-8x7B with RAG over a curated drug-interaction set (51 records, ChromaDB); where a pair is on file its stored severity is used. |
 | PII Redaction Agent | Docker, Ollama | 8000 | One agent on qwen3.6:35b (shared with Grant Machine) plus a CPU-side GLiNER2 PII detector (~1.2GB): plans, detects, verifies, pauses for human review; PDF/Word/scanned pages in, redacted file + audit report out. |
 | Multi-Domain ISR Analyst | Docker, Ollama | 8093 | One vision model, four branch profiles (Navy maritime, Air range surveillance, Army ground vehicles, Coast Guard maritime law enforcement). On Auto the model decides whether the image shows a vessel, aircraft or ground vehicle and routes it to a profile, showing its reasoning. qwen2.5vl:7b. Replaces the separate Maritime and NAWSCL demos. |
 | Port-of-Entry Vehicle Inspection | Docker, Ollama | 8097 | A simulated RoRo vessel discharges Stellantis vehicles through a multi-camera portal: 2–4 views per vehicle, triaged live in one call and routed to Cleared / Needs inspection / Hold, with an inspector queue that shows which camera caught the damage, and a CSV report. Mistral Small 3.2 (24B). 20 vehicles in ~2:45 live, plus a labelled 57-vehicle replay. |
 | Wildfire History Atlas | Docker, Ollama + DuckDB | 8098 | 2.3M US wildfires (USFS FPA-FOD, 1992–2020) on an interactive map: H3 hex bins zoomed out, real burned-area circles zoomed in, year-by-year playback. Plain-English questions become DuckDB SQL via qwen3.6:35b; the briefing is written from the query result only. Offline basemap. |
 | Louisville 311 Service Desk | Docker, Ollama + DuckDB + OR-Tools | 8100 | Louisville Metro's real 311 record (2010–2026, 2.4M requests; the agents work 2025–26) worked by local agents. A triage agent replays a real day blind to the city's labels (classify, prioritise, de-duplicate, route; a person reviews what changes who does the work). Per-type playbooks drive a planner agent per crew program on an OR-Tools draft (sweeps, inspections + follow-ups, appointment slots, partner hand-offs), compared with first-come-first-served; a supervisor approves. Plus a research chatbot over the record (a deep mode with SQL, full-text search, charts and number-checked answers) and leadership insights (backlog aging, where requests are rising, type-adjusted district response). Crews are simulated and labelled. qwen3.6:35b. |
-| Fraud Sentinel | Native FastAPI + SSE + Ollama | 8091 | A fraud analyst's control room: pattern clusters (velocity, MCC deviation, amount banding, unsupervised anomaly, entity links) scored by deterministic rules, explained by qwen3.6:35b; the analyst approves or blocks. Features tokenized by default, full detail gated behind a logged reviewer action. Synthetic data, labelled. |
+| Fraud Pattern Detection (Fraud Sentinel) | Native FastAPI + SSE + Ollama | 8091 | A fraud analyst's control room: pattern clusters (accounts linked by device, network address or payee; card bursts) scored by deterministic rules (velocity, MCC deviation, structuring) and an unsupervised amount model, explained by qwen3.6:35b; the analyst approves, blocks or marks a false positive. Features tokenized by default, full detail gated behind a logged reviewer action. Synthetic data, labelled. |
 
 ## First-run notes
 
@@ -149,7 +149,7 @@ A stale name, `yolov8s-onnx.tar.gz`, appears in some ignores; the two live input
 
 Curtis Burkhalter authored the original versions of Maritime, Pharmacy, PII, Ballistics, Robotic Triage, and Vehicle Inspection. The versions vendored in this repo include modifications for ZGX Nano / GB10 compatibility:
 
-- Pharmacy: ported from llama-cpp-python (broken on SM 12.1) to Ollama, with a 302K-row DDI ChromaDB
+- Pharmacy: ported from llama-cpp-python (broken on SM 12.1) to Ollama, with RAG over a curated DDI ChromaDB (51-record seed)
 - PII: ported from llama-cpp-python (broken on SM 12.1) to Ollama; later rebuilt as the PII Redaction Agent: one qwen3.6:35b tool-calling agent with GLiNER2, rules and OCR, policy presets, human review and an audit report, replacing the base-vs-fine-tuned comparison
 - Maritime + Ballistics: Ballistics was vendored from `Fed-air-ballistics-identification-containerized` and ported to a thin Ollama client (same pattern as Pharmacy and PII). Both were later merged into the Multi-Domain ISR Analyst (`defense-isr/`): Ballistics' aircraft report became the Air profile, Maritime's operating areas, threat rules and recommendations became the Navy profile, and Army and Coast Guard profiles were added
 - Vehicle Inspection: vendored from `automotive-vehicle-inspection-demo` @ `61f7c46`, ported from in-container vLLM to a thin host-Ollama client (same pattern as the ISR Analyst), port remapped from 8095 (Grant Machine's) to 8097, rebranded from Mercedes-Benz to Stellantis

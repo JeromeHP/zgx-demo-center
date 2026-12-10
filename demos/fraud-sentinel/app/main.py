@@ -1,185 +1,205 @@
-"""Fraud Sentinel — FastAPI app with SSE triage loop.
+"""Fraud Sentinel — FastAPI app.
 
 Endpoints:
-- GET /api/health
-- GET /api/config/public
-- POST /api/runs (start a run; one active at a time)
-- GET /api/runs/{run_id}/state
-- POST /api/runs/{run_id}/action  (tool action: get_patterns/open_pattern/set_privacy/approve/block/false_positive/finish)
-- GET /api/runs/{run_id}/events (SSE)
+- GET  /                                  the control room (web/index.html)
+- GET  /api/health                        liveness + the active run id (a reloaded page re-attaches to it)
+- GET  /api/config/public                 device label, model, alert-line settings
+- GET  /api/metrics                       session token totals for the shared ZGX chrome
+- POST /api/runs                          start a run (one active at a time)
+- GET  /api/runs/{run_id}/state           run state (decisions, threshold, privacy view)
+- GET  /api/runs/{run_id}/clusters/{cid}  one cluster's detail, privacy applied
+- GET  /api/runs/{run_id}/audit           this run's privacy / decision log
+- POST /api/runs/{run_id}/action          get_patterns | open_pattern | set_privacy | reveal_txn |
+                                          approve | block | false_positive | finish
+- GET  /api/runs/{run_id}/events          SSE: patterns, ai_start/ai_delta/ai_done, decision, threshold, ...
 - POST /api/runs/{run_id}/cancel
-- POST /api/reset
+- POST /api/reset                         cancel the active run (the page then starts a fresh one)
 """
 
 from __future__ import annotations
 
 import json
-import queue
+import sys
 import threading
+import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import uvicorn
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse, PlainTextResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse, StreamingResponse
 
 from .settings import Settings, REPO_ROOT, SettingsError
 from .orchestrator import (
-    RunState,
-    save_state,
-    load_state,
-    build_patterns,
-    open_cluster,
     BUS,
-    transactions,
+    THRESHOLD_MAX,
+    THRESHOLD_START,
+    THRESHOLD_STEP,
+    RunState,
+    build_patterns,
+    cluster_detail,
+    find_cluster,
+    load_state,
+    save_state,
+    stream_brief,
+    update_state,
 )
 from .privacy import PrivacyLayer
 from .llm_client import LLMClient
+
+# The shared token ledger lives at the kit root (demos/zgx_metrics.py).
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+try:
+    from zgx_metrics import TokenLedger  # noqa: E402
+except ImportError:  # running outside the kit: keep working, meter stays hidden
+    TokenLedger = None  # type: ignore[assignment,misc]
+
+LEDGER = TokenLedger() if TokenLedger else None
 
 settings: Settings | None = None
 llm: LLMClient | None = None
 _active_run_id: str | None = None
 _run_lock = threading.Lock()
 
-
-def _new_run_id() -> str:
-    return f"run_{uuid.uuid4().hex[:12]}"
+DECISIONS = ("approve", "block", "false_positive")
 
 
-def _emit(bus_event: dict[str, Any]) -> None:
-    pass  # BUS.emit used directly with run_id
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
-class RunManager:
-    def __init__(self) -> None:
-        self._thread: threading.Thread | None = None
-        self._stop = threading.Event()
+def _model_name() -> str:
+    return settings.llm.model if settings else "unknown"
 
-    def start(self, run_id: str) -> None:
-        global _active_run_id
-        with _run_lock:
-            _active_run_id = run_id
-        self._stop.clear()
-        self._thread = threading.Thread(target=self._run_loop, args=(run_id,), daemon=True)
-        self._thread.start()
 
-    def _run_loop(self, run_id: str) -> None:
-        state = load_state(run_id) or RunState(run_id=run_id)
-        save_state(state)
-        BUS.emit(run_id, "run_started", {"run_id": run_id})
-        privacy = PrivacyLayer(run_id)
+def _record_usage(usage: dict | None, text: str, wall_s: float) -> None:
+    if LEDGER is not None:
+        LEDGER.record({"usage": usage} if usage else None, fallback_text=text, wall_s=wall_s)
 
-        # Auto-generate patterns at start
+
+def _require(run_id: str) -> RunState:
+    state = load_state(run_id)
+    if state is None:
+        raise HTTPException(status_code=404, detail="run not found")
+    return state
+
+
+def _actor(payload: dict[str, Any], default: str) -> str:
+    return str(payload.get("actor") or default).strip()[:60] or default
+
+
+# ── actions ─────────────────────────────────────────────────────────────
+
+
+def apply_action(run_id: str, action: str, payload: dict[str, Any]) -> dict[str, Any]:
+    state = _require(run_id)
+    if state.status != "running" and action != "finish":
+        raise HTTPException(status_code=409, detail=f"run is {state.status}")
+    privacy = PrivacyLayer(run_id)
+
+    if action == "get_patterns":
         patterns = build_patterns()
-        state.patterns = patterns
-        state.steps += 1
-        save_state(state)
+        update_state(run_id, lambda s: setattr(s, "patterns", patterns))
         BUS.emit(run_id, "patterns", {"patterns": patterns})
+        return {"patterns": patterns}
 
-        # Wait for actions via the action endpoint; the loop just keeps state alive
-        # and emits a final run_finished when finish is called.
-        while not self._stop.is_set():
-            # reload state to pick up actions applied by the endpoint
-            current = load_state(run_id)
-            if current and current.status != "running":
-                state.status = current.status
-                state.finished_at = current.finished_at
-                state.summary = current.summary
-                save_state(state)
-                BUS.emit(run_id, "run_finished", {"status": state.status, "summary": state.summary})
-                break
-            self._stop.wait(0.5)
+    if action == "open_pattern":
+        cid = payload.get("cluster_id")
+        if find_cluster(cid) is None:
+            raise HTTPException(status_code=404, detail="cluster not found")
+        state, _ = update_state(run_id, lambda s: setattr(s, "open_cluster", cid))
+        BUS.emit(run_id, "cluster_opened", {"cluster_id": cid})
+        if cid not in state.briefs:
+            threading.Thread(
+                target=stream_brief, args=(run_id, cid, llm, _model_name(), _record_usage), daemon=True
+            ).start()
+        return {"cluster": cluster_detail(state, cid)}
 
-    def cancel(self, run_id: str) -> None:
-        self._stop.set()
-        current = load_state(run_id)
-        if current:
-            current.status = "cancelled"
-            current.finished_at = _now()
-            save_state(current)
-        BUS.emit(run_id, "run_finished", {"status": "cancelled"})
+    if action == "set_privacy":
+        view = payload.get("view")
+        if view not in ("investigator", "audit"):
+            raise HTTPException(status_code=400, detail="view must be investigator or audit")
+        actor = str(payload.get("actor") or "").strip()[:60]
+        if view == "audit" and not actor:
+            raise HTTPException(status_code=403, detail="the audit view needs a named reviewer")
 
-    def apply_action(self, run_id: str, action: str, payload: dict[str, Any]) -> dict[str, Any]:
-        state = load_state(run_id)
-        if not state:
-            raise HTTPException(status_code=404, detail="run not found")
-        privacy = PrivacyLayer(run_id)
-        result: dict[str, Any] = {}
+        def _set(s: RunState) -> None:
+            s.privacy_view = view
+            s.reviewer = actor if view == "audit" else None
 
-        if action == "get_patterns":
-            patterns = build_patterns()
-            state.patterns = patterns
-            state.steps += 1
-            save_state(state)
-            result = {"patterns": patterns}
-            BUS.emit(run_id, "patterns", {"patterns": patterns})
+        state, _ = update_state(run_id, _set)
+        privacy.toggle_privacy(actor or "investigator", f"view:{view}",
+                               "reviewer unlocked the audit view" if view == "audit" else "returned to investigator view")
+        BUS.emit(run_id, "privacy_changed", {"view": view, "reviewer": state.reviewer})
+        return {"privacy_view": view, "reviewer": state.reviewer}
 
-        elif action == "open_pattern":
-            cluster_id = payload.get("cluster_id")
-            detail = open_cluster(cluster_id, llm)
-            if not detail:
-                raise HTTPException(status_code=404, detail="cluster not found")
-            state.open_cluster = cluster_id
-            state.steps += 1
-            save_state(state)
-            result = {"cluster": detail}
-            BUS.emit(run_id, "cluster_opened", {"cluster": detail})
+    if action == "reveal_txn":
+        txn_id = str(payload.get("txn_id") or "")
+        if state.privacy_view != "audit" or not state.reviewer:
+            raise HTTPException(status_code=403, detail="reveal needs the audit view and a named reviewer")
+        cid = state.open_cluster
+        c = find_cluster(cid) if cid else None
+        if c is None or txn_id not in c.member_txns:
+            raise HTTPException(status_code=404, detail="transaction is not in the open cluster")
+        reason = str(payload.get("reason") or "full detail requested for review")[:200]
 
-        elif action == "set_privacy":
-            view = payload.get("view", "investigator")
-            state.privacy_view = view
-            actor = payload.get("actor", "investigator")
-            privacy.toggle_privacy(actor, f"view:{view}", f"switched to {view} view")
-            state.steps += 1
-            save_state(state)
-            result = {"privacy_view": view}
-            BUS.emit(run_id, "privacy_changed", {"view": view})
+        def _reveal(s: RunState) -> None:
+            if txn_id not in s.revealed_txns:
+                s.revealed_txns.append(txn_id)
 
-        elif action == "reveal_txn":
-            txn_id = payload.get("txn_id")
-            actor = payload.get("actor", "reviewer")
-            privacy.reveal(txn_id, actor, "reviewer requested full detail")
-            if txn_id not in state.revealed_txns:
-                state.revealed_txns.append(txn_id)
-            state.steps += 1
-            save_state(state)
-            result = {"txn_id": txn_id, "revealed": True}
-            BUS.emit(run_id, "txn_revealed", {"txn_id": txn_id})
+        state, _ = update_state(run_id, _reveal)
+        privacy.reveal(txn_id, state.reviewer, reason)
+        BUS.emit(run_id, "txn_revealed", {"txn_id": txn_id, "reviewer": state.reviewer})
+        return {"cluster": cluster_detail(state, cid)}
 
-        elif action in ("approve", "block", "false_positive"):
-            cluster_id = payload.get("cluster_id")
-            actor = payload.get("actor", "investigator")
-            detail = payload.get("detail", "")
-            getattr(privacy, action)(actor, cluster_id, detail)
-            state.decisions[cluster_id] = action
-            state.steps += 1
-            save_state(state)
-            result = {"cluster_id": cluster_id, "decision": action}
-            BUS.emit(run_id, "decision", {"cluster_id": cluster_id, "decision": action})
+    if action in DECISIONS:
+        cid = payload.get("cluster_id")
+        if find_cluster(cid) is None:
+            raise HTTPException(status_code=404, detail="cluster not found")
+        actor = _actor(payload, "investigator")
+        old = state.threshold
 
-        elif action == "finish":
-            state.status = "completed"
-            state.finished_at = _now()
-            decided = len(state.decisions)
-            state.summary = (
-                f"Reviewed {len(state.patterns)} pattern clusters; "
-                f"{decided} decision(s) recorded; privacy view: {state.privacy_view}."
-            )
-            save_state(state)
-            BUS.emit(run_id, "run_finished", {"status": "completed", "summary": state.summary})
-            result = {"status": "completed", "summary": state.summary}
-        else:
-            raise HTTPException(status_code=400, detail=f"unknown action {action}")
+        def _decide(s: RunState) -> None:
+            s.decisions[cid] = action
+            if action == "false_positive":
+                s.threshold = round(min(THRESHOLD_MAX, s.threshold + THRESHOLD_STEP), 2)
 
-        return result
+        state, _ = update_state(run_id, _decide)
+        getattr(privacy, action)(actor, cid, str(payload.get("detail") or ""))
+        BUS.emit(run_id, "decision", {"cluster_id": cid, "decision": action})
+        if state.threshold != old:
+            privacy.threshold(actor, "alert_line", f"{old:.2f} → {state.threshold:.2f} after false positive on {cid}")
+            BUS.emit(run_id, "threshold", {"old": old, "new": state.threshold, "cluster_id": cid})
+        return {"cluster_id": cid, "decision": action, "threshold": state.threshold}
 
-    def get_state(self, run_id: str) -> RunState | None:
-        return load_state(run_id)
+    if action == "finish":
+        def _finish(s: RunState) -> None:
+            s.status = "completed"
+            s.finished_at = _now()
+            s.summary = (f"Reviewed {len(s.patterns)} clusters; {len(s.decisions)} decision(s); "
+                         f"alert line {s.threshold:.2f}.")
+
+        state, _ = update_state(run_id, _finish)
+        BUS.emit(run_id, "run_finished", {"status": "completed", "summary": state.summary})
+        return {"status": "completed", "summary": state.summary}
+
+    raise HTTPException(status_code=400, detail=f"unknown action {action}")
 
 
-manager = RunManager()
+def _cancel(run_id: str) -> None:
+    try:
+        def _c(s: RunState) -> None:
+            if s.status == "running":
+                s.status = "cancelled"
+                s.finished_at = _now()
+
+        update_state(run_id, _c)
+    except KeyError:
+        return
+    BUS.emit(run_id, "run_finished", {"status": "cancelled"})
 
 
 # ── app ─────────────────────────────────────────────────────────────────
@@ -190,34 +210,32 @@ async def lifespan(app: FastAPI):
     global settings, llm
     try:
         settings = Settings.load()
-    except SettingsError as exc:
+    except SettingsError:
         settings = None
     if settings is not None:
         try:
             llm = LLMClient(settings)
-        except Exception:
+        except Exception:  # noqa: BLE001 - the demo still runs; briefs are labelled rules-only
             llm = None
     yield
 
 
-app = FastAPI(lifespan=lifespan, title="Fraud Sentinel", version="0.1.0")
+app = FastAPI(lifespan=lifespan, title="Fraud Sentinel", version="0.2.0")
 
-WEB_DIR = REPO_ROOT / "web"
-INDEX_HTML = WEB_DIR / "index.html"
+INDEX_HTML = REPO_ROOT / "web" / "index.html"
 
 
 @app.get("/")
-async def index() -> PlainTextResponse:
-    return PlainTextResponse(INDEX_HTML.read_text(encoding="utf-8"), media_type="text/html")
+async def index() -> HTMLResponse:
+    return HTMLResponse(INDEX_HTML.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/health")
 async def health() -> dict[str, Any]:
-    llm_status = "unknown" if settings is None else "ok"
     return {
         "status": "ok",
-        "llm": llm_status,
-        "model": settings.llm.model if settings else None,
+        "llm": "configured" if llm is not None else "unavailable",
+        "model": _model_name() if settings else None,
         "active_run": _active_run_id,
     }
 
@@ -230,8 +248,18 @@ async def config_public() -> dict[str, Any]:
         "device_label": settings.demo.device_label,
         "port": settings.server.port,
         "model": settings.llm.model,
-        "thinking_control": settings.llm.thinking_control,
+        "threshold_start": THRESHOLD_START,
+        "threshold_step": THRESHOLD_STEP,
+        "synthetic": True,
     }
+
+
+@app.get("/api/metrics")
+async def api_metrics() -> dict[str, Any]:
+    """Session token totals for the shared Demo Center chrome — real counts from Ollama."""
+    if LEDGER is None:
+        raise HTTPException(status_code=404, detail="token ledger unavailable")
+    return LEDGER.snapshot()
 
 
 @app.post("/api/runs")
@@ -242,63 +270,76 @@ async def create_run() -> dict[str, Any]:
             st = load_state(_active_run_id)
             if st and st.status == "running":
                 raise HTTPException(status_code=409, detail=f"run {_active_run_id} already active")
-            # Previous run finished/cancelled — free the slot.
             _active_run_id = None
-        run_id = _new_run_id()
-        state = RunState(run_id=run_id)
+        run_id = f"run_{uuid.uuid4().hex[:12]}"
+        state = RunState(run_id=run_id, patterns=build_patterns())
         save_state(state)
         _active_run_id = run_id
-    manager.start(run_id)
+    BUS.emit(run_id, "run_started", {"run_id": run_id})
+    BUS.emit(run_id, "patterns", {"patterns": state.patterns})
     return {"run_id": run_id, "status": "running"}
 
 
 @app.get("/api/runs/{run_id}/state")
 async def get_run_state(run_id: str) -> dict[str, Any]:
-    state = manager.get_state(run_id)
-    if not state:
-        raise HTTPException(status_code=404, detail="run not found")
-    return state.to_dict()
+    return _require(run_id).to_dict()
+
+
+@app.get("/api/runs/{run_id}/clusters/{cluster_id}")
+async def get_cluster(run_id: str, cluster_id: str) -> dict[str, Any]:
+    detail = cluster_detail(_require(run_id), cluster_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="cluster not found")
+    return detail
+
+
+@app.get("/api/runs/{run_id}/audit")
+async def get_audit(run_id: str) -> dict[str, Any]:
+    _require(run_id)
+    return {"records": PrivacyLayer(run_id).records()}
 
 
 @app.post("/api/runs/{run_id}/action")
-async def run_action(run_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+def run_action(run_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     action = payload.get("action")
     if not action:
         raise HTTPException(status_code=400, detail="action required")
-    return manager.apply_action(run_id, action, payload)
+    return apply_action(run_id, action, payload)
 
 
 @app.get("/api/runs/{run_id}/events")
 async def run_events(run_id: str) -> StreamingResponse:
-    if load_state(run_id) is None:
-        raise HTTPException(status_code=404, detail="run not found")
+    _require(run_id)
     q, ready = BUS.subscribe(run_id)
 
-    def event_stream() -> Any:
-        # Send buffered history first, then block on live events.
+    def event_stream():
         idx = 0
-        while True:
-            if idx < len(q):
-                ev = q[idx]
-                idx += 1
-                yield f"event: {ev['type']}\ndata: {json.dumps(ev)}\n\n"
-                if ev["type"] == "run_finished":
-                    return
-                continue
-            # Wait for the next event.
-            ready.wait(2.0)
-            ready.clear()
-            # After wake, loop will re-read q.
-            if load_state(run_id) is None:
-                yield "event: error\ndata: {\"error\":\"run not found\"}\n\n"
-                return
+        last = time.monotonic()
+        try:
+            while True:
+                while idx < len(q):
+                    ev = q[idx]
+                    idx += 1
+                    last = time.monotonic()
+                    yield f"event: {ev['type']}\ndata: {json.dumps(ev)}\n\n"
+                    if ev["type"] == "run_finished":
+                        return
+                ready.wait(1.0)
+                ready.clear()
+                if time.monotonic() - last > 15:
+                    last = time.monotonic()
+                    yield ": ping\n\n"   # keeps proxies open; a dead client ends the generator here
+        finally:
+            BUS.unsubscribe(run_id, q)
 
-    return StreamingResponse(event_stream(), media_type="text/event-stream")
+    return StreamingResponse(event_stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @app.post("/api/runs/{run_id}/cancel")
 async def cancel_run(run_id: str) -> dict[str, Any]:
-    manager.cancel(run_id)
+    _require(run_id)
+    _cancel(run_id)
     return {"status": "cancelled"}
 
 
@@ -306,20 +347,14 @@ async def cancel_run(run_id: str) -> dict[str, Any]:
 async def reset() -> dict[str, Any]:
     global _active_run_id
     with _run_lock:
-        manager.cancel(_active_run_id) if _active_run_id else None
+        if _active_run_id:
+            _cancel(_active_run_id)
         _active_run_id = None
     return {"status": "reset"}
 
 
-def _now() -> str:
-    from datetime import datetime, timezone
-    return datetime.now(timezone.utc).isoformat()
-
-
 def main() -> None:
     """Entry point for `python -m app.main` (start_demo_8091.sh) and `python -m app`."""
-    import uvicorn
-
     cfg = Settings.load()
     uvicorn.run(app, host=cfg.server.host, port=cfg.server.port)
 

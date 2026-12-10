@@ -9,17 +9,28 @@ differed between card and modal), so this pins them together.
 It also pins the index contract: DEMOS is addressed by position (DEMOS[idx],
 openModal(n), data-demo="n"), so ids must be 0..n-1 in order and every card's
 openModal(n) must open its own entry.
+
+The title is also repeated in the Install tab row and in install_plans.py's
+"name", and those drifted too (the PII row still said "PII Detection & Masking"
+after the card was renamed), so all four are pinned to the card title. Every
+card's data-industry must be one a filter button offers, or the card can only
+be reached through "All".
 """
 
 from __future__ import annotations
 
 import html
 import re
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import install_plans  # noqa: E402
+
 HTML = (ROOT / "zgx-demo-launcher.html").read_text(encoding="utf-8")
 
 KEYS = re.findall(r"'(\w+)'", re.search(r"const DEMO_KEY_BY_ID=\[(.*?)\];", HTML).group(1))
@@ -52,3 +63,21 @@ def test_card_matches_its_modal_and_ticker(key):
     assert card_ind == html.unescape(kicker)
     load = re.search(r"⏱ ~?(.*?) to load", card).group(1)
     assert load == LOAD_TIMES[key].lstrip("~")
+
+
+FILTERS = set(re.findall(r'class="fbtn[^"]*" data-filter="(\w+)"', HTML)) - {"all"}
+
+
+@pytest.mark.parametrize("key", sorted(CARDS))
+def test_title_matches_install_row_and_plan(key):
+    title = html.unescape(re.search(r'class="card-title">(.*?)<', CARDS[key]).group(1))
+    row = re.search(r'id="row-%s".*?class="ir-name">(.*?)<' % key, HTML, re.S)
+    assert row, f"no Install-tab row for {key}"
+    assert html.unescape(row.group(1)) == title
+    assert install_plans.INSTALL_PLANS[key]["name"] == title
+
+
+@pytest.mark.parametrize("key", sorted(CARDS))
+def test_card_industry_has_a_filter(key):
+    ind = re.search(r'data-industry="(\w+)"', CARDS[key]).group(1)
+    assert ind in FILTERS, f"{key}: data-industry={ind!r} has no filter button ({sorted(FILTERS)})"

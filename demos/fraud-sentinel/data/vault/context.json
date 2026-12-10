@@ -1,0 +1,281 @@
+{
+ "synthetic": true,
+ "anchor": "2026-12-04T18:00:00+00:00",
+ "accounts": {
+  "acct_0001": {
+   "opened": "2023-11-10T18:00:00+00:00",
+   "home_city": "Phoenix",
+   "home_country": "US",
+   "household": "hh_0001"
+  },
+  "acct_0002": {
+   "opened": "2018-09-18T18:00:00+00:00",
+   "home_city": "Seattle",
+   "home_country": "US",
+   "household": "hh_0002"
+  },
+  "acct_0003": {
+   "opened": "2024-11-19T18:00:00+00:00",
+   "home_city": "Boston",
+   "home_country": "US",
+   "household": "hh_0003"
+  },
+  "acct_0004": {
+   "opened": "2021-10-19T18:00:00+00:00",
+   "home_city": "Denver",
+   "home_country": "US",
+   "household": "hh_0004"
+  },
+  "acct_0005": {
+   "opened": "2019-09-26T18:00:00+00:00",
+   "home_city": "Chicago",
+   "home_country": "US",
+   "household": "hh_0005"
+  },
+  "acct_0006": {
+   "opened": "2025-10-25T18:00:00+00:00",
+   "home_city": "Seattle",
+   "home_country": "US",
+   "household": "hh_0006"
+  },
+  "acct_0007": {
+   "opened": "2022-02-07T18:00:00+00:00",
+   "home_city": "Portland",
+   "home_country": "US",
+   "household": "hh_0007"
+  },
+  "acct_0008": {
+   "opened": "2019-06-23T18:00:00+00:00",
+   "home_city": "Denver",
+   "home_country": "US",
+   "household": "hh_0008"
+  },
+  "acct_0009": {
+   "opened": "2022-02-04T18:00:00+00:00",
+   "home_city": "Atlanta",
+   "home_country": "US",
+   "household": "hh_0009"
+  },
+  "acct_0010": {
+   "opened": "2024-11-28T18:00:00+00:00",
+   "home_city": "Boston",
+   "home_country": "US",
+   "household": "hh_0010"
+  },
+  "acct_0011": {
+   "opened": "2020-02-26T18:00:00+00:00",
+   "home_city": "Atlanta",
+   "home_country": "US",
+   "household": "hh_0011"
+  },
+  "acct_0012": {
+   "opened": "2023-10-15T18:00:00+00:00",
+   "home_city": "Denver",
+   "home_country": "US",
+   "household": "hh_0012"
+  },
+  "acct_0013": {
+   "opened": "2025-03-07T18:00:00+00:00",
+   "home_city": "Seattle",
+   "home_country": "US",
+   "household": "hh_0013"
+  },
+  "acct_0014": {
+   "opened": "2020-08-28T18:00:00+00:00",
+   "home_city": "Chicago",
+   "home_country": "US",
+   "household": "hh_0014"
+  },
+  "acct_0015": {
+   "opened": "2024-02-16T18:00:00+00:00",
+   "home_city": "Atlanta",
+   "home_country": "US",
+   "household": "hh_0015"
+  },
+  "acct_0016": {
+   "opened": "2019-04-12T18:00:00+00:00",
+   "home_city": "Atlanta",
+   "home_country": "US",
+   "household": "hh_0016"
+  },
+  "acct_0017": {
+   "opened": "2023-09-15T18:00:00+00:00",
+   "home_city": "Phoenix",
+   "home_country": "US",
+   "household": "hh_0017"
+  },
+  "acct_0018": {
+   "opened": "2025-07-26T18:00:00+00:00",
+   "home_city": "Austin",
+   "home_country": "US",
+   "household": "hh_0018"
+  },
+  "acct_0019": {
+   "opened": "2020-11-26T18:00:00+00:00",
+   "home_city": "Denver",
+   "home_country": "US",
+   "household": "hh_0019"
+  },
+  "acct_0020": {
+   "opened": "2021-09-22T18:00:00+00:00",
+   "home_city": "Chicago",
+   "home_country": "US",
+   "household": "hh_0020"
+  },
+  "acct_0021": {
+   "opened": "2020-02-07T18:00:00+00:00",
+   "home_city": "Boston",
+   "home_country": "US",
+   "household": "hh_0021"
+  },
+  "acct_0022": {
+   "opened": "2023-02-19T18:00:00+00:00",
+   "home_city": "Denver",
+   "home_country": "US",
+   "household": "hh_0022"
+  },
+  "acct_0023": {
+   "opened": "2019-07-17T18:00:00+00:00",
+   "home_city": "Boston",
+   "home_country": "US",
+   "household": "hh_0023"
+  },
+  "acct_0024": {
+   "opened": "2024-09-02T18:00:00+00:00",
+   "home_city": "Phoenix",
+   "home_country": "US",
+   "household": "hh_0024"
+  },
+  "acct_0025": {
+   "opened": "2022-10-10T18:00:00+00:00",
+   "home_city": "Phoenix",
+   "home_country": "US",
+   "household": "hh_0025"
+  },
+  "acct_0026": {
+   "opened": "2018-12-27T18:00:00+00:00",
+   "home_city": "Phoenix",
+   "home_country": "US",
+   "household": "hh_0026"
+  },
+  "acct_0027": {
+   "opened": "2019-11-16T18:00:00+00:00",
+   "home_city": "Austin",
+   "home_country": "US",
+   "household": "hh_0027"
+  },
+  "acct_0028": {
+   "opened": "2021-12-08T18:00:00+00:00",
+   "home_city": "Chicago",
+   "home_country": "US",
+   "household": "hh_0028"
+  },
+  "acct_0029": {
+   "opened": "2019-12-07T18:00:00+00:00",
+   "home_city": "Portland",
+   "home_country": "US",
+   "household": "hh_0029"
+  },
+  "acct_0030": {
+   "opened": "2024-11-19T18:00:00+00:00",
+   "home_city": "Atlanta",
+   "home_country": "US",
+   "household": "hh_0030"
+  },
+  "acct_0031": {
+   "opened": "2024-06-19T18:00:00+00:00",
+   "home_city": "Austin",
+   "home_country": "US",
+   "household": "hh_0031"
+  },
+  "acct_0032": {
+   "opened": "2020-05-05T18:00:00+00:00",
+   "home_city": "Austin",
+   "home_country": "US",
+   "household": "hh_0031"
+  },
+  "acct_0033": {
+   "opened": "2023-11-29T18:00:00+00:00",
+   "home_city": "Chicago",
+   "home_country": "US",
+   "household": "hh_0033"
+  },
+  "acct_0034": {
+   "opened": "2020-05-06T18:00:00+00:00",
+   "home_city": "Boston",
+   "home_country": "US",
+   "household": "hh_0034"
+  },
+  "acct_0035": {
+   "opened": "2019-12-25T18:00:00+00:00",
+   "home_city": "Atlanta",
+   "home_country": "US",
+   "household": "hh_0035"
+  },
+  "acct_0036": {
+   "opened": "2024-03-30T18:00:00+00:00",
+   "home_city": "Phoenix",
+   "home_country": "US",
+   "household": "hh_0036"
+  },
+  "acct_0037": {
+   "opened": "2025-06-09T18:00:00+00:00",
+   "home_city": "Seattle",
+   "home_country": "US",
+   "household": "hh_0037"
+  },
+  "acct_0038": {
+   "opened": "2023-01-07T18:00:00+00:00",
+   "home_city": "Seattle",
+   "home_country": "US",
+   "household": "hh_0038"
+  },
+  "acct_0039": {
+   "opened": "2021-05-16T18:00:00+00:00",
+   "home_city": "Phoenix",
+   "home_country": "US",
+   "household": "hh_0039"
+  },
+  "acct_0040": {
+   "opened": "2020-11-12T18:00:00+00:00",
+   "home_city": "Denver",
+   "home_country": "US",
+   "household": "hh_0040"
+  },
+  "acct_9101": {
+   "opened": "2026-11-30T18:00:00+00:00",
+   "home_city": "Miami",
+   "home_country": "US",
+   "household": "hh_m0"
+  },
+  "acct_9102": {
+   "opened": "2026-11-29T18:00:00+00:00",
+   "home_city": "Miami",
+   "home_country": "US",
+   "household": "hh_m1"
+  },
+  "acct_9103": {
+   "opened": "2026-11-28T18:00:00+00:00",
+   "home_city": "Miami",
+   "home_country": "US",
+   "household": "hh_m2"
+  }
+ },
+ "travel_notices": [
+  {
+   "account_id": "acct_0023",
+   "country": "GB",
+   "filed": "2026-11-28T18:00:00+00:00",
+   "from": "2026-12-02T18:00:00+00:00",
+   "to": "2026-12-12T18:00:00+00:00"
+  }
+ ],
+ "recurring": [
+  {
+   "account_id": "acct_0023",
+   "merchant": "StreamFlix",
+   "amount": 15.99,
+   "months": 11
+  }
+ ]
+}

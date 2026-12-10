@@ -81,21 +81,8 @@ class LLMClient:
         temperature: float | None = None,
         max_tokens: int | None = None,
         thinking: bool | None = None,
-        stream: bool = True,
     ) -> ChatResult:
-        """Single non-streaming chat; convenience wrapper around stream_chat."""
-        chunks = list(
-            self.stream_chat(
-                messages,
-                tools=tools,
-                tool_choice=tool_choice,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                thinking=thinking,
-            )
-        )
-        # Last chunk carries the full result when streaming; here we re-emit
-        # as a full message to keep the shape uniform.
+        """One complete (non-streaming) chat call."""
         return self._complete_non_streaming(
             messages,
             tools=tools,
@@ -108,14 +95,52 @@ class LLMClient:
     def stream_chat(
         self,
         messages: list[dict[str, Any]],
-        tools: list[dict[str, Any]] | None = None,
-        tool_choice: str | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
         thinking: bool | None = None,
     ) -> Iterator[dict[str, Any]]:
-        """Yield SSE-style delta events: {'type': 'content'|'reasoning'|'tool_call'|'done'}."""
-        raise NotImplementedError("use chat() for now; streaming wired in agent loop")
+        """Stream a reply. Yields {'type': 'content'|'reasoning', 'text'} as deltas
+        arrive, then one {'type': 'done', 'usage': {...} | None, 'model'}.
+
+        Connection errors before the first token are retried like chat();
+        a failure mid-stream raises LLMError (the caller falls back, labelled).
+        """
+        params = self._request_params(
+            messages, None, None, temperature, max_tokens, thinking, stream=True
+        )
+        stream = None
+        for attempt in range(3):
+            try:
+                stream = self._client.chat.completions.create(**params)
+                break
+            except Exception as exc:  # noqa: BLE001
+                if attempt < 2:
+                    time.sleep(0.5 * (attempt + 1))
+                    continue
+                raise LLMError(f"LLM request failed after retries: {exc}") from exc
+        usage: dict[str, Any] | None = None
+        model = self.settings.llm.model
+        try:
+            for chunk in stream:
+                if getattr(chunk, "model", None):
+                    model = chunk.model
+                u = getattr(chunk, "usage", None)
+                if u:
+                    usage = {
+                        "prompt_tokens": getattr(u, "prompt_tokens", None),
+                        "completion_tokens": getattr(u, "completion_tokens", None),
+                    }
+                if not chunk.choices:
+                    continue
+                delta = chunk.choices[0].delta
+                reasoning = getattr(delta, "reasoning", None) or getattr(delta, "reasoning_content", None)
+                if reasoning:
+                    yield {"type": "reasoning", "text": reasoning}
+                if delta.content:
+                    yield {"type": "content", "text": delta.content}
+        except Exception as exc:  # noqa: BLE001
+            raise LLMError(f"LLM stream failed: {exc}") from exc
+        yield {"type": "done", "usage": usage, "model": model}
 
     # ── internals ───────────────────────────────────────────────────────
 
@@ -137,8 +162,9 @@ class LLMClient:
             else self.settings.llm.temperature,
             "max_tokens": max_tokens if max_tokens is not None
             else self.settings.llm.max_tokens,
-            "stream_options": {"include_usage": True},
         }
+        if stream:
+            params["stream_options"] = {"include_usage": True}
         if tools:
             params["tools"] = tools
             params["tool_choice"] = tool_choice or "auto"

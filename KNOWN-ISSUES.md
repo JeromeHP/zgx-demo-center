@@ -38,6 +38,23 @@ after some future change.
 
 ## Open
 
+### The drug-interaction demo ships 51 interaction records, not a full database
+- **Severity:** degrades-demo
+- **Area:** pharmacy
+- **Found:** 2026-12-09
+- **Symptom:** most drug pairs a visitor types are not on file, so their severity comes
+  from the model rather than a stored record (`db_match: false` in the API response).
+  The launcher used to advertise "302,000 clinically validated interactions"; that copy
+  was removed on 2026-12-09.
+- **Cause:** the committed `healthcare-pharmacy-containerized-docker/ddi_chromadb/` holds
+  the 51-record curated seed (`ddi_interactions` collection). `build_ddi_db.py` can
+  download and embed the full DDInter set, but neither `install_plans.py`, the
+  Dockerfile nor `start.sh` runs it.
+- **Workaround:** demo with pairs in the seed set (e.g. warfarin + aspirin, warfarin +
+  amiodarone).
+- **Fix:** not scheduled. Add an install step that runs `build_ddi_db.py` into a
+  gitignored store, then restate the record count on the tile.
+
 ### Louisville 311's speed on AMD (ROCm) is unmeasured
 - **Severity:** latent
 - **Area:** metro311

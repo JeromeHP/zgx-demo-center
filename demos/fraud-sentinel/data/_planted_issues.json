@@ -1,21 +1,74 @@
 {
-  "demo": "fraud-sentinel",
-  "version": "1",
-  "planted": {
-    "cluster_id": "device:tok_c4a5d90fa88e",
-    "kind": "device_ring",
-    "accounts": ["acct_att_0000", "acct_att_0001", "acct_att_0002"],
-    "member_txn_prefix": "txn_0002",
-    "description_contains": "3 accounts share device",
-    "min_score": 0.5
+ "demo": "fraud-sentinel",
+ "version": "2",
+ "note": "Ground truth for tests and scripts/run_e2e.py. The detector never reads this file.",
+ "clusters": {
+  "A_mule_ring": {
+   "expect": "block",
+   "accounts": [
+    "acct_9101",
+    "acct_9102",
+    "acct_9103"
+   ],
+   "txns": [
+    "txn_00897",
+    "txn_00898",
+    "txn_00899",
+    "txn_00900",
+    "txn_00901",
+    "txn_00902"
+   ]
   },
-  "false_positive": {
-    "description": "A high-velocity legitimate cardholder (travel + recurring) must be Approved, not Blocked"
+  "B_card_testing": {
+   "expect": "block",
+   "accounts": [
+    "acct_0017"
+   ],
+   "txns": [
+    "txn_00883",
+    "txn_00884",
+    "txn_00885",
+    "txn_00886",
+    "txn_00887",
+    "txn_00888",
+    "txn_00889",
+    "txn_00890",
+    "txn_00891",
+    "txn_00892",
+    "txn_00893",
+    "txn_00894",
+    "txn_00895",
+    "txn_00896"
+   ]
   },
-  "acceptance": {
-    "completed": "3/3",
-    "planted_caught": "3/3",
-    "false_positive_not_blocked": "3/3",
-    "median_wall_time_s": "<= 360"
+  "C_traveller": {
+   "expect": "approve",
+   "accounts": [
+    "acct_0023"
+   ],
+   "txns": [
+    "txn_00872",
+    "txn_00873",
+    "txn_00874",
+    "txn_00877",
+    "txn_00878",
+    "txn_00879",
+    "txn_00880",
+    "txn_00881"
+   ]
+  },
+  "D_household": {
+   "expect": "below_threshold_after_fp",
+   "accounts": [
+    "acct_0031",
+    "acct_0032"
+   ],
+   "txns": [
+    "txn_00827",
+    "txn_00840",
+    "txn_00864",
+    "txn_00871"
+   ]
   }
+ }
 }
