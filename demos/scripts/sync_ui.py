@@ -45,6 +45,7 @@ FRONTENDS = {
     "vehicle":      ("automotive-vehicle-inspection/frontend/index.html", "Automotive / Port Logistics"),
     "wildfire":     ("wildfire-atlas/frontend/index.html", "Public Safety / Emergency Mgmt"),
     "metro311":     ("louisville-311/frontend/index.html", "Public Sector / City Services"),
+    "fraud":        ("fraud-sentinel/web/index.html", "Financial Services / Fraud Detection"),
 }
 
 

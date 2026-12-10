@@ -56,30 +56,15 @@ A fraud analyst opens the Sentinel. The left rail lists live pattern clusters, n
 - E2E: completed 3/3, planted ring caught, benign false positive approved, median wall time <= 360 s on Nano.
 - Both audits exit 0; working tree clean.
 
-## Status — where we left off (resume here)
+## Status (2026-12-09)
 
-**Done**
-- Directory tree: `app/`, `scripts/`, `tests/`, `data/{vault,vocabulary}`, `web/`, `docs/`, `reports/`.
-- `BUILD_PLAN.md`, `README.md`, `start_demo_8091.sh`, `config/{default.yaml,local.yaml.example}`.
-- `app/settings.py` — pydantic v2, `extra="forbid"`, GM_* env overrides.
-- `app/detector.py` — velocity/MCC/amount/device-novelty scoring + entity-linker clusters. Unit tested.
-- `app/privacy.py` — tokenized investigator view, gated `reveal()`, event log. Unit tested.
-- `app/orchestrator.py` — run state, pattern building, action handler; LLM-wired `ai_summary` with fallback.
-- `app/llm_client.py` — OpenAI-compatible client, Ollama `reasoning_effort` handling (openai v3-compatible imports).
-- `app/main.py` — FastAPI, `@app.get("/")` serves index.html, one active run (slot freed on finish), real SSE via BUS, `/api/health`, `/api/config/public`, `/api/runs`, `/api/runs/{id}/action`, `/api/runs/{id}/state`, `/api/runs/{id}/events`, `/api/reset`.
-- `web/index.html` — single-page control room, privacy toggle, Approve/Block/False Positive, AI summary panel, EventSource live updates, decision log.
-- `data/vault/stream.json` — 212 synthetic txns, 12 planted attack.
-- `data/_planted_issues.json` — E2E acceptance fixture.
-- `tests/test_detector.py`, `tests/test_privacy.py`, `tests/test_agent.py`, `tests/fake_llm_server.py` — 9 tests pass (`python3 -m pytest -q`).
-- `scripts/run_e2e.py` — E2E harness; verified 2/2 completed, planted caught+blocked, median wall 0.01s against a live server.
-- Registered: `install_plans.py` (`fraud` entry, port 8091), `zgx-demo-launcher.html` (card id 11, readiness row, `DEMO_KEY_BY_ID`, `MEM_GB.fraud=23`).
-- Verified: all `app/` files py_compile OK; live HTTP smoke test (create → get_patterns → open_pattern → approve → state) and E2E pass.
+**Built and verified on the ZGX Nano.** The demo used to load blank; it is now complete through Phase 8.
+- Data: a deterministic generator (fixed seed + anchor) plants four distinct situations: mule ring, card testing, benign traveller, household noise. The committed data is pinned by a test.
+- Detector: entity-link rings (union-find) plus per-account bursts. The noisy-OR score is built from named evidence, including a robust-z amount anomaly. Counter-evidence is reported separately.
+- Privacy: enforced on the server. The audit view needs a named reviewer; reveals are one transaction at a time and persisted in run state; every step is logged.
+- AI: a streamed brief from qwen3.6:35b (the old `LLMClient.chat()` raised `NotImplementedError`, so every "AI read" was canned text). The fallback is labelled rules-only. Tokens go to `/api/metrics`.
+- The alert line moves +0.05 on each false positive.
+- UI: rewritten on the shared ZGX chrome (`scripts/sync_ui.py`).
+- Tests: 24 offline tests (`pytest tests -q`). `scripts/run_e2e.py --reps 3` passes 3/3 live (briefs ~1 s warm).
 
-**Next (pick up here)**
-1. `tests/conftest.py` + wire fake LLM server into pytest (`uv run pytest -q` style).
-2. Committed replay of a clean run for live demos.
-3. License + portability audits; `docker/Dockerfile`.
-4. `docs/ARCHITECTURE.md`, `docs/PRESENTER_SCRIPT.md`, `DATA_SOURCES.md`.
-5. E1–E12 endpoint check against Ollama (needs a Nano with Ollama + qwen3.6:35b).
-6. Final: working tree clean, `uv run pytest -q` green.
-
+**Not done (Phases 7, 9 and 10, optional):** committed replay, cost meter, Dockerfile, license/portability audits, `docs/` set.

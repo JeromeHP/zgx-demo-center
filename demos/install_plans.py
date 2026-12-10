@@ -29,7 +29,7 @@ every existing consumer ignores them:
 # ── Install sequences per demo ─────────────────────────────────────────────
 INSTALL_PLANS = {
     "pharmacy": {
-        "name": "Clinical Drug Interaction Analysis",
+        "name": "Drug Interaction Analysis",
         "dir": "healthcare-pharmacy-containerized-docker",
         "steps": [
             {"label": "Source vendored — no clone needed", "cmd": "echo 'Source vendored in monorepo — skipping upstream clone.'"},
@@ -108,7 +108,7 @@ INSTALL_PLANS = {
         },
     },
     "spectrum": {
-        "name": "Spectrum Duel — AI Electronic Warfare",
+        "name": "AI Electronic Warfare",
         "dir": "ew-spectrum-duel",
         # Native demo: runs under the zgx env python (see start_demo_8089.sh), so
         # its imports must be installed INTO that env. ew_engine/ew_infer need
@@ -169,7 +169,7 @@ INSTALL_PLANS = {
         },
     },
     "pipeline": {
-        "name": "Pipeline Pulse — O&G AI Monitoring",
+        "name": "Drilling Rig Monitoring",
         "dir": "pipeline-pulse",
         # Native demo: runs under the zgx env python (see start_demo_8088.sh), so its
         # imports must be installed INTO that env. pipeline_pulse_v6.py imports httpx
@@ -204,7 +204,7 @@ INSTALL_PLANS = {
         },
     },
     "vision": {
-        "name": "AI Vision — Real-Time Object Detection",
+        "name": "Real-Time Object Detection",
         "dir": "ai-vision",
         # Native demo: runs under the zgx env python (see start_demo_8094.sh), so its
         # imports must be installed INTO that env. vision_engine.py imports cv2 +
@@ -302,7 +302,7 @@ INSTALL_PLANS = {
         },
     },
     "grant": {
-        "name": "Grant Machine — Agentic Grant Writing",
+        "name": "Grant Writing Agent",
         "dir": "grant-machine",
         # Native demo: runs under the zgx env python (see start_demo_8095.sh).
         # Unlike the other native demos this one needs almost nothing installed —
@@ -522,7 +522,7 @@ INSTALL_PLANS = {
         },
     },
     "fraud": {
-        "name": "Fraud Sentinel — Private Pattern Detection",
+        "name": "Fraud Pattern Detection",
         "dir": "fraud-sentinel",
         # Native FastAPI + SSE over host Ollama, like Grant Machine / Pipeline / Vision.
         # Detects fraud pattern clusters (velocity, MCC deviation, amount banding,
